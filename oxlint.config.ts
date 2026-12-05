@@ -50,9 +50,12 @@ export default defineConfig({
     // ESLint's newer Unicorn rule prefer-global-number-constants asks for the
     // opposite: NaN rather than Number.NaN.
     "unicorn/prefer-number-properties": "off",
-    "typescript/no-unsafe-type-assertion": "off", // Temporary during migration
     // Matches ESLint: error callbacks name their argument `cause`.
     "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],
+    // Assertions are allowed when a SAFETY comment justifies them, which
+    // anti-slop/require-safety-comment-for-type-assertion enforces. The
+    // remaining ones sit at HA, DOM and JSON boundaries.
+    "typescript/no-unsafe-type-assertion": "off",
   },
   overrides: [
     ...(cloudflare.overrides ?? []),
