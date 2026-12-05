@@ -52,7 +52,6 @@ export default defineConfig({
     "unicorn/prefer-number-properties": "off",
     "typescript/no-unsafe-type-assertion": "off", // Temporary during migration
     "typescript/no-non-null-assertion": "off", // Temporary during migration
-    "prefer-promise-reject-errors": "off", // Temporary during migration
     "typescript/no-unsafe-assignment": "off", // Temporary during migration
     "typescript/no-unsafe-return": "off", // Temporary during migration
     // Matches ESLint: error callbacks name their argument `cause`.
@@ -72,6 +71,9 @@ export default defineConfig({
         "typescript/no-unsafe-member-access": "off",
         "typescript/only-throw-error": "off",
         "typescript/unbound-method": "off",
+        // Home Assistant's callWS rejects with plain { code, message }
+        // objects, and fixtures reproduce that.
+        "prefer-promise-reject-errors": "off",
       },
     },
     {
