@@ -58,7 +58,6 @@ export default defineConfig({
     "typescript/no-unsafe-return": "off", // Temporary during migration
     // Matches ESLint: error callbacks name their argument `cause`.
     "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],
-    "@nkzw/no-instanceof": "off", // Temporary during migration
   },
   overrides: [
     ...(cloudflare.overrides ?? []),

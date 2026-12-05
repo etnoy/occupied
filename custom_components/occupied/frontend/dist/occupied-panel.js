@@ -15868,7 +15868,7 @@ function EditorField($$anchor, $$props) {
     }
     $$props.update(String(control.value ?? ""));
     get(changed)($$props.key);
-    if (control instanceof HTMLSelectElement) {
+    if (!get(nativeTime) && options().choices) {
       control.value = String($$props.value);
     }
     if (options().render) {
