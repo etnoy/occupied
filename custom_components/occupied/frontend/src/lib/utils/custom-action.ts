@@ -13,7 +13,7 @@ import {
   entitySettingsData,
 } from "./entity-settings.js";
 
-export function actionTargets(source?: Action): string[] {
+export function actionTargets(source?: Action): Array<string> {
   if (!source) {
     return [];
   }
@@ -41,7 +41,7 @@ export function actionTargetSummary(
 }
 
 export function actionYaml(
-  value: Action | ActionForm | Action[] | import("../types.js").JsonValue,
+  value: Action | ActionForm | Array<Action> | import("../types.js").JsonValue,
   level = 0,
 ): string {
   const pad = "  ".repeat(level);

@@ -20,8 +20,8 @@ test("create, preview, delete and protect YAML edits in the installed release", 
   request,
 }) => {
   // Capture errors throughout HA setup and the installed panel, including reload.
-  const errors: string[] = [];
-  const saves: { steps?: ProgramDocument["program"]["steps"] }[] = [];
+  const errors: Array<string> = [];
+  const saves: Array<{ steps?: ProgramDocument["program"]["steps"] }> = [];
   page.on("websocket", (socket) => {
     socket.on("framesent", ({ payload }) => {
       // SAFETY: The panel sends these modeled request fields; the command type is checked before their payload is used.
@@ -35,7 +35,7 @@ test("create, preview, delete and protect YAML edits in the installed release", 
       }
     });
   });
-  const actionPreviews: { action: Action; execute?: boolean }[] = [];
+  const actionPreviews: Array<{ action: Action; execute?: boolean }> = [];
   page.on("websocket", (socket) => {
     socket.on("framesent", ({ payload }) => {
       // SAFETY: The panel sends these modeled request fields; the command type is checked before their payload is used.
@@ -1036,7 +1036,7 @@ test("create, preview, delete and protect YAML edits in the installed release", 
       chart.evaluate((element) => {
         // SAFETY: The fixture or queried native element supplies the DOM members exercised by this test.
         const timeline = element as HTMLElement & {
-          _chartData: { id: string; data: unknown[] }[];
+          _chartData: Array<{ id: string; data: Array<unknown> }>;
         };
 
         return timeline._chartData.find(
@@ -1053,7 +1053,9 @@ test("create, preview, delete and protect YAML edits in the installed release", 
           "ha-chart-base",
         ) as HTMLElement & {
           chart: {
-            getOption(): { series: { id: string; data: unknown[] }[] };
+            getOption(): {
+              series: Array<{ id: string; data: Array<unknown> }>;
+            };
           };
         };
 
@@ -1070,10 +1072,10 @@ test("create, preview, delete and protect YAML edits in the installed release", 
   const markerSeries = await chart.evaluate((element) => {
     // SAFETY: The fixture or queried native element supplies the DOM members exercised by this test.
     const timeline = element as HTMLElement & {
-      _chartData: {
+      _chartData: Array<{
         id: string;
-        data: { value: [string, number, string] }[];
-      }[];
+        data: Array<{ value: [string, number, string] }>;
+      }>;
     };
 
     const seriesIndex = timeline._chartData.findIndex(
@@ -1085,11 +1087,11 @@ test("create, preview, delete and protect YAML edits in the installed release", 
       "ha-chart-base",
     ) as HTMLElement & {
       chart: {
-        getOption(): { series: { id: string }[] };
+        getOption(): { series: Array<{ id: string }> };
         convertToPixel(
           finder: { xAxisIndex: number; yAxisIndex: number },
-          value: (string | number)[],
-        ): number[];
+          value: Array<string | number>,
+        ): Array<number>;
       };
     };
 
@@ -1137,7 +1139,7 @@ test("create, preview, delete and protect YAML edits in the installed release", 
       chart.evaluate((element) => {
         // SAFETY: The fixture or queried native element supplies the DOM members exercised by this test.
         const timeline = element as HTMLElement & {
-          data: { data: unknown[]; markers?: unknown[] }[];
+          data: Array<{ data: Array<unknown>; markers?: Array<unknown> }>;
         };
 
         return (
@@ -1240,10 +1242,13 @@ test("create, preview, delete and protect YAML edits in the installed release", 
         ) as HTMLElement & {
           chart: {
             getOption(): {
-              series: ({
+              series: Array<{
                 id: string;
-                data: { value: unknown[]; itemStyle?: { color: string } }[];
-              } | null)[];
+                data: Array<{
+                  value: Array<unknown>;
+                  itemStyle?: { color: string };
+                }>;
+              } | null>;
             };
           };
         };
@@ -1266,7 +1271,7 @@ test("create, preview, delete and protect YAML edits in the installed release", 
     await chart.evaluate((element) => {
       // SAFETY: The fixture or queried native element supplies the DOM members exercised by this test.
       const timeline = element as HTMLElement & {
-        data: { markers?: unknown[] }[];
+        data: Array<{ markers?: Array<unknown> }>;
       };
 
       return timeline.data.some((row) => row.markers?.length);
@@ -1282,9 +1287,9 @@ test("create, preview, delete and protect YAML edits in the installed release", 
           chart: {
             getZr(): {
               storage: {
-                getDisplayList(): {
+                getDisplayList(): Array<{
                   style?: { text?: string; fill?: string };
-                }[];
+                }>;
               };
             };
           };
@@ -1319,7 +1324,7 @@ test("create, preview, delete and protect YAML edits in the installed release", 
     // SAFETY: The fixture or queried native element supplies the DOM members exercised by this test.
     const timeline = controller.shadowRoot.querySelector(
       "state-history-chart-timeline",
-    ) as HTMLElement & { data: unknown[] };
+    ) as HTMLElement & { data: Array<unknown> };
 
     timeline.data = [...timeline.data];
     controller.navigate("steps");

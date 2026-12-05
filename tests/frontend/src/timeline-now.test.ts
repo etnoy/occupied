@@ -24,24 +24,27 @@ void test("now marker follows the clock and native regeneration, clips to the vi
 
   interface Marker {
     id: string;
-    data?: number[][];
+    data?: Array<Array<number>>;
     renderItem?: (
       params: {
         coordSys: { x: number; y: number; width: number; height: number };
       },
-      api: { coord(value: number[]): number[]; value(index: number): number },
+      api: {
+        coord(value: Array<number>): Array<number>;
+        value(index: number): number;
+      },
     ) => {
       type: string;
-      children: {
-        style: { text?: string; stroke?: string; lineDash?: number[] };
-      }[];
+      children: Array<{
+        style: { text?: string; stroke?: string; lineDash?: Array<number> };
+      }>;
     };
   }
 
   // SAFETY: The fixture defines marker series with the renderItem contract exercised below.
   const chart = {
     isConnected: true,
-    _chartData: [{ id: "light.a" }] as Marker[],
+    _chartData: [{ id: "light.a" }] as Array<Marker>,
     _generateData() {
       chart._chartData = [{ id: "light.a" }];
     },
@@ -70,7 +73,7 @@ void test("now marker follows the clock and native regeneration, clips to the vi
     type: "group",
     children: [],
   });
-  const positions: ({ x: number; alignRight: boolean } | null)[] = [];
+  const positions: Array<{ x: number; alignRight: boolean } | null> = [];
   action.update({
     label: "Now",
     onNowPosition: (position) => {

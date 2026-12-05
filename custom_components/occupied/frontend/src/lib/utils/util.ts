@@ -66,7 +66,7 @@ export function entityName(catalog: Pick<Catalog, "entities">, id: string) {
 
 export function entitySummary(
   catalog: Pick<Catalog, "entities">,
-  entities: string[],
+  entities: Array<string>,
   t: Translate = translator(),
 ): string {
   if (entities.length < 5) {
@@ -129,7 +129,7 @@ export function durationLabel(
       [hours, "hour", "hours"],
       [mins, "minute", "minutes"],
       [seconds, "second", "seconds"],
-    ] as [number, string, string][]
+    ] as Array<[number, string, string]>
   )
     .flatMap(([amount, singular, plural]) =>
       amount > 0 ? `${amount} ${t(amount === 1 ? singular : plural)}` : [],
@@ -210,7 +210,7 @@ export function offsetErrors(
 A short label for the days a schedule runs, or "" when it runs daily.
 */
 export function scheduleDaysLabel(
-  selected: string[] | undefined,
+  selected: Array<string> | undefined,
   t: Translate = translator(),
 ) {
   if (!selected || days.every((day) => selected.includes(day))) {
@@ -237,7 +237,7 @@ export function scheduleDaysLabel(
         .join(" ");
 }
 
-function scheduleDaySuffix(selected: string[] | undefined, t: Translate) {
+function scheduleDaySuffix(selected: Array<string> | undefined, t: Translate) {
   if (!selected) {
     return "";
   }
@@ -287,9 +287,9 @@ function scheduleDaySuffix(selected: string[] | undefined, t: Translate) {
 
 export function timingSummary(
   entry: Pick<StepEntry, "timing"> & Partial<Pick<StepEntry, "days">> & Action,
-  entries: Pick<StepEntry, "id" | "name">[],
+  entries: Array<Pick<StepEntry, "id" | "name">>,
   t: Translate = translator(),
-  sources: Pick<TimeSource, "value" | "name">[] = [],
+  sources: Array<Pick<TimeSource, "value" | "name">> = [],
   locale?: HomeAssistantLocale,
 ) {
   if (!entry.timing) {
@@ -316,9 +316,9 @@ function clockSeconds(value: string | undefined) {
 
 export function timingExplanation(
   input: Pick<TimingForm, "mode"> & Partial<Omit<TimingForm, "mode">>,
-  entries: Pick<StepEntry, "id" | "name">[] = [],
+  entries: Array<Pick<StepEntry, "id" | "name">> = [],
   t: Translate = translator(),
-  sources: Pick<TimeSource, "value" | "name">[] = [],
+  sources: Array<Pick<TimeSource, "value" | "name">> = [],
   options: Parameters<typeof baseTimingExplanation>[4] = {},
 ) {
   const modified = input.latestAt || input.onlyBefore;
@@ -371,9 +371,9 @@ export function timingExplanation(
 
 function baseTimingExplanation(
   input: Pick<TimingForm, "mode"> & Partial<Omit<TimingForm, "mode">>,
-  entries: Pick<StepEntry, "id" | "name">[] = [],
+  entries: Array<Pick<StepEntry, "id" | "name">> = [],
   t: Translate = translator(),
-  sources: Pick<TimeSource, "value" | "name">[] = [],
+  sources: Array<Pick<TimeSource, "value" | "name">> = [],
   {
     includeHints = true,
     subject = "runs",
@@ -383,7 +383,7 @@ function baseTimingExplanation(
     includeHints?: boolean;
     subject?: "runs" | "window_starts" | "window_ends" | "starts" | "ends";
     locale?: HomeAssistantLocale;
-    days?: string[];
+    days?: Array<string>;
   } = {},
 ) {
   const runs = `${t(subject)}${scheduleDaySuffix(selectedDays, t)}`;

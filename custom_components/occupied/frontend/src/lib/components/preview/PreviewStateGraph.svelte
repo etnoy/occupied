@@ -21,7 +21,7 @@
     eventTime = null,
   }: {
     plan: Plan;
-    schedulePlans?: Plan[];
+    schedulePlans?: Array<Plan>;
     program: Program;
     hass: HomeAssistant;
     names?: Record<string, string>;

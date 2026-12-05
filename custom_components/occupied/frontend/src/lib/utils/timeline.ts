@@ -11,7 +11,10 @@ import {
 } from "./cover.js";
 import { formatTimestamp, formatEventTime } from "./time-format.js";
 
-export function calendarDayPlan(plans: Plan[], date: string): Plan | undefined {
+export function calendarDayPlan(
+  plans: Array<Plan>,
+  date: string,
+): Plan | undefined {
   const current = plans.find((plan) => plan.simulation_date === date);
 
   if (!current) {
@@ -38,13 +41,13 @@ export function calendarDayPlan(plans: Plan[], date: string): Plan | undefined {
 export interface PreviewHistoryEntity {
   entity_id: string;
   name: string;
-  markers?: { time: number; description: string }[];
-  data: {
+  markers?: Array<{ time: number; description: string }>;
+  data: Array<{
     state: string;
     state_localize: string;
     last_changed: number;
     end_time?: number;
-  }[];
+  }>;
 }
 
 function onOffState(event: PlannedEvent, entity: string) {
@@ -90,7 +93,7 @@ export function previewTimelineData(
   names: Record<string, string> = {},
   t: Translate = translator(),
   locale?: HomeAssistantLocale,
-): PreviewHistoryEntity[] {
+): Array<PreviewHistoryEntity> {
   const states = previewStateHistory(plan, program, names, t);
   const rows = new Map<string, PreviewHistoryEntity>();
 
@@ -154,7 +157,7 @@ export function previewStateHistory(
   program: Program,
   names: Record<string, string> = {},
   t: Translate = translator(),
-): PreviewHistoryEntity[] {
+): Array<PreviewHistoryEntity> {
   const start = Date.parse(plan.start),
     end = Date.parse(plan.end);
 
@@ -241,7 +244,7 @@ export function previewStateHistory(
       if (entity.startsWith("cover.")) {
         const target = coverTarget(event.action, covers.get(entity));
         covers.set(entity, target);
-        const parts: string[] = [];
+        const parts: Array<string> = [];
 
         if (target.position !== undefined) {
           let position = t("cover_position_summary").replace("{position}", () =>
@@ -316,12 +319,12 @@ export function previewStateHistory(
 // Calendar slices retain prior planned actions as chart context only. They do
 // not become executable events or appear in the selected day's event details.
 export function calendarStateHistory(
-  plans: Plan[],
+  plans: Array<Plan>,
   day: Plan,
   program: Program,
   names: Record<string, string> = {},
   t: Translate = translator(),
-): PreviewHistoryEntity[] {
+): Array<PreviewHistoryEntity> {
   const start = Date.parse(day.start),
     end = Date.parse(day.end);
 
@@ -411,7 +414,7 @@ export function eventDetails(
 // Absolute instants also distinguish repeated clock times on DST transition days.
 export function previewNowIndex(
   plan: Plan | undefined,
-  groups: { event: Pick<PlannedEvent, "time"> }[],
+  groups: Array<{ event: Pick<PlannedEvent, "time"> }>,
   now: number,
 ) {
   if (
@@ -427,18 +430,18 @@ export function previewNowIndex(
   return index === -1 ? groups.length : index;
 }
 
-export function groupPreviewEvents(events: PlannedEvent[]) {
+export function groupPreviewEvents(events: Array<PlannedEvent>) {
   const groups = new Map<
     string,
     {
       key: string;
       event: PlannedEvent;
-      actions: {
+      actions: Array<{
         key: string;
         event: PlannedEvent;
-        events: PlannedEvent[];
-        entities: string[];
-      }[];
+        events: Array<PlannedEvent>;
+        entities: Array<string>;
+      }>;
     }
   >();
 

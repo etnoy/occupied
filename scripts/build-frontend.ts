@@ -130,7 +130,7 @@ execFileSync(
   { cwd: root, stdio: "inherit" },
 );
 
-const stale: string[] = [];
+const stale: Array<string> = [];
 
 for (const directory of [
   "custom_components/occupied/frontend/src",

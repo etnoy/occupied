@@ -146,7 +146,7 @@
       : ({ variant: "neutral", label: "disabled" } as const);
   }
 
-  const primaryTabs: [Tab, string][] = [
+  const primaryTabs: Array<[Tab, string]> = [
     ["steps", "activity"],
     ["preview", "preview"],
     ["settings", "settings"],

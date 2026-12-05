@@ -5,7 +5,7 @@ interface RenderParameters {
 }
 
 interface RenderApi {
-  coord(value: number[]): number[];
+  coord(value: Array<number>): Array<number>;
   value(index: number): number;
 }
 
@@ -31,14 +31,14 @@ interface MarkerOptions {
 export function timelineNow(
   node: Pick<HTMLElement, "isConnected"> & {
     _generateData?: () => void;
-    _chartData?: TimelineSeries[];
+    _chartData?: Array<TimelineSeries>;
   },
   options: string | MarkerOptions,
 ) {
   // SAFETY: The queried native HA element owns these documented DOM members; optional extension methods are checked before use.
   const chart = node as HTMLElement & {
     _generateData?: () => void;
-    _chartData?: TimelineSeries[];
+    _chartData?: Array<TimelineSeries>;
   };
 
   const generate = chart._generateData;

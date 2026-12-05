@@ -35,7 +35,7 @@
     onOpenSource,
   }: {
     plan?: Plan;
-    schedulePlans?: Plan[];
+    schedulePlans?: Array<Plan>;
     program: Program;
     t?: Translate;
     locale?: HomeAssistantLocale;

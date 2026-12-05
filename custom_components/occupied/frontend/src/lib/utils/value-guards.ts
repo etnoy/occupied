@@ -13,6 +13,6 @@ export function isObject(value: unknown): value is object {
 
 export function isFunction(
   value: unknown,
-): value is (...args: never[]) => void {
+): value is (...args: Array<never>) => void {
   return typeof value === "function";
 }

@@ -44,7 +44,7 @@ import {
 } from "../utils/entity-settings.js";
 import { staggerPeriodError } from "../utils/stagger.js";
 
-const sorted = (values: string[]) => [...new Set(values)].sort();
+const sorted = (values: Array<string>) => [...new Set(values)].sort();
 
 const actionLabels = {
   turn_on: "turn_on",
@@ -72,7 +72,7 @@ export function stepEntries(
   program: Program,
   catalog?: Pick<Catalog, "entities">,
   t: Translate = translator(),
-): StepEntry[] {
+): Array<StepEntry> {
   return Object.entries(program.steps || {}).map(([id, step]) => ({
     ...step,
     id,
@@ -97,7 +97,7 @@ export function timeSourceChoices(
   catalog: Partial<Catalog> = {},
   t: Translate = translator(),
   randomId?: string,
-): TimeSource[] {
+): Array<TimeSource> {
   const allowed = new Set(parentSteps(program, id).map((step) => step.id));
 
   return [

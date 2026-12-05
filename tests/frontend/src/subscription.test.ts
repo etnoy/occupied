@@ -4,10 +4,10 @@ import { PanelSubscription } from "@occupied/lib/services/subscription.js";
 import type { HomeAssistant } from "@occupied/lib/types.js";
 
 void test("disposing pending subscriptions rejects old snapshots and releases late handles", async () => {
-  const callbacks: ((value: string) => void)[] = [];
-  const completions: ((unsubscribe: () => Promise<void>) => void)[] = [];
-  const errors: unknown[] = [];
-  const values: unknown[] = [];
+  const callbacks: Array<(value: string) => void> = [];
+  const completions: Array<(unsubscribe: () => Promise<void>) => void> = [];
+  const errors: Array<unknown> = [];
+  const values: Array<unknown> = [];
 
   const connection: HomeAssistant["connection"] = {
     subscribeMessage: <T>(callback: (value: T) => void) => {
@@ -73,8 +73,8 @@ void test("a subscription failure can be retried and detached callbacks stay ina
   let connected = true;
   let attempts = 0;
   let callback: ((value: string) => void) | undefined;
-  const errors: unknown[] = [];
-  const values: string[] = [];
+  const errors: Array<unknown> = [];
+  const values: Array<string> = [];
   const failure = new Error("offline");
 
   const connection: HomeAssistant["connection"] = {
@@ -116,8 +116,8 @@ void test("a subscription failure can be retried and detached callbacks stay ina
 
 for (const when of ["active", "pending"]) {
   void test(`rejected ${when} unsubscribe is contained after disposal`, async () => {
-    const errors: unknown[] = [];
-    const unhandled: unknown[] = [];
+    const errors: Array<unknown> = [];
+    const unhandled: Array<unknown> = [];
 
     const onRejection = (cause: unknown) => {
       unhandled.push(cause);

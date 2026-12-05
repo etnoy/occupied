@@ -6,7 +6,7 @@ type ServiceDescription = Catalog["services"][string][string];
 
 export function serviceOptions(
   catalog: Catalog,
-  entities: string[],
+  entities: Array<string>,
   current = "",
 ) {
   const values = new Set([

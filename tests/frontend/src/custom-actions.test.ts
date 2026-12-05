@@ -123,7 +123,7 @@ void test("on/off migration uses current unsaved targets and prepares scene-styl
 });
 
 void test("cover, scene, and service migration retain targets and data", () => {
-  const sources: Action[] = [
+  const sources: Array<Action> = [
     {
       action: "cover.set_cover_position",
       entities: ["cover.blind"],

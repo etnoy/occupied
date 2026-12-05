@@ -2,8 +2,8 @@ import type { ActionForm, Catalog, FieldErrors } from "../types.js";
 
 export function remoteActivities(
   catalog: Pick<Catalog, "entities"> | null,
-  entities: string[],
-): string[] {
+  entities: Array<string>,
+): Array<string> {
   if (entities.length === 0 || !catalog) {
     return [];
   }

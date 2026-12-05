@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Issue, Translate } from "../../types.js";
 
-  let { warnings, t }: { warnings: Issue[]; t: Translate } = $props();
+  let { warnings, t }: { warnings: Array<Issue>; t: Translate } = $props();
 
   let unresolved = $derived(
     warnings.filter((warning) => warning.code === "entity_unavailable"),

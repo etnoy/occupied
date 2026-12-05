@@ -122,7 +122,7 @@
     },
   ]);
 
-  function setValue(key: SettingKey, value?: string | number[]) {
+  function setValue(key: SettingKey, value?: string | Array<number>) {
     if (key === "rgbColor") {
       updateEntityColor(form, entity, Array.isArray(value) ? value : undefined);
     } else {

@@ -53,7 +53,7 @@ void test("external messages and unknown names pass through unchanged", () => {
 
 void test("translation dictionaries use shorthand keys and preserve interpolation tokens", () => {
   // SAFETY: These keys come from the canonical English translation dictionary shared by every locale.
-  for (const key of Object.keys(en) as TranslationKey[]) {
+  for (const key of Object.keys(en) as Array<TranslationKey>) {
     assert.match(key, /^[a-z][a-z0-9_]*$/);
     const localized = sv[key];
 

@@ -25,7 +25,7 @@ function compactOffset(value: string | number | undefined, signed: boolean) {
   }
 
   let remaining = Math.round(Math.abs(seconds));
-  const parts: string[] = [];
+  const parts: Array<string> = [];
 
   for (const [size, unit] of [
     [3600, "h"],

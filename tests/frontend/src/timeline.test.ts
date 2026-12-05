@@ -41,7 +41,7 @@ const event = (
   action: { action, entities: [entity] },
 });
 
-const plan = (events: PlannedEvent[]): Plan => ({
+const plan = (events: Array<PlannedEvent>): Plan => ({
   simulation_date: "2026-10-13",
   timezone: "UTC",
   behavior_hash: "hash",
@@ -386,7 +386,7 @@ void test("calendar day bounds preserve backend 23/25 hour DST days", () => {
 });
 
 void test("stagger spans retain their full period across calendar slices and skip superseded projection", () => {
-  const ticks: PlannedEvent[] = [
+  const ticks: Array<PlannedEvent> = [
     {
       ...event(18, "light.turn_on"),
       time: "2026-10-13T18:00:30Z",

@@ -97,7 +97,7 @@ export class OccupiedPanel extends HTMLElement {
   version = 0;
   validatedVersion = -1;
 
-  issues: Issue[] = [];
+  issues: Array<Issue> = [];
   error = "";
   busy = false;
 
@@ -239,7 +239,7 @@ export class OccupiedPanel extends HTMLElement {
 
   _hass!: HomeAssistant;
   _loading = false;
-  instances: InstanceDocument[] = [];
+  instances: Array<InstanceDocument> = [];
 
   get today() {
     return scheduleToday(
@@ -259,7 +259,7 @@ export class OccupiedPanel extends HTMLElement {
   private updateRevision = 0;
   private component?: ReturnType<typeof mount>;
   private readonly instanceSubscription = new PanelSubscription<
-    InstanceDocument[]
+    Array<InstanceDocument>
   >(
     () => this.isConnected,
     (error) => {
@@ -770,7 +770,7 @@ export class OccupiedPanel extends HTMLElement {
       const epoch = this._instancesEpoch;
       this._instancesRequest = (async () => {
         try {
-          const instances = await this._hass.callWS<InstanceDocument[]>({
+          const instances = await this._hass.callWS<Array<InstanceDocument>>({
             type: "occupied/instances",
           });
 
@@ -1156,7 +1156,7 @@ export class OccupiedPanel extends HTMLElement {
     }
   }
 
-  showIssues(result: { valid?: boolean; issues?: Issue[] }) {
+  showIssues(result: { valid?: boolean; issues?: Array<Issue> }) {
     this.issues = result.issues || [];
     this.flush();
 

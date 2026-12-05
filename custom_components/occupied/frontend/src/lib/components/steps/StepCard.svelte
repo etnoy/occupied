@@ -27,7 +27,7 @@
     entry: StepEntry;
     depth: number;
     entries: Parameters<typeof timingSummary>[1];
-    warnings: Issue[];
+    warnings: Array<Issue>;
   } = $props();
 
   let t = $derived(panel.t);

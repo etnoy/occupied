@@ -10,7 +10,7 @@
   interface FieldOptions {
     type?: string;
     optional?: boolean;
-    choices?: [string, string][];
+    choices?: Array<[string, string]>;
     multiline?: boolean;
     min?: number;
     max?: number;

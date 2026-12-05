@@ -47,7 +47,6 @@ export default defineConfig({
     // ESLint runs Unicorn's version; this port also reports closures over
     // Svelte component state.
     "unicorn/consistent-function-scoping": "off",
-    "@typescript-eslint/array-type": "off", // Temporary during migration
     "typescript/no-unsafe-type-assertion": "off", // Temporary during migration
     "typescript/no-unnecessary-type-assertion": "off", // Temporary during migration
     "typescript/no-non-null-assertion": "off", // Temporary during migration

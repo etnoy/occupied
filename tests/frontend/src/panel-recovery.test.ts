@@ -44,7 +44,7 @@ void test("availability tracks mapped, nested, disabled, and random targets but 
 
 void test("bursts coalesce and changes during a refresh get one trailing refresh", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const replies: ((success: boolean) => void)[] = [];
+  const replies: Array<(success: boolean) => void> = [];
 
   const recovery = new PanelRecovery(
     () =>

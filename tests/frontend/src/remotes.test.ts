@@ -32,7 +32,7 @@ void test("native remote commands round-trip through dedicated controls", () => 
 });
 
 void test("nonstandard remote payloads and mixed targets remain generic services", () => {
-  const sources: Action[] = [
+  const sources: Array<Action> = [
     {
       action: "remote.turn_on",
       entities: ["remote.tv"],
