@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
 import { PanelSubscription } from "@occupied/lib/services/subscription.js";
 import type { HomeAssistant } from "@occupied/lib/types.js";
 
@@ -159,7 +160,7 @@ for (const when of ["active", "pending"]) {
         subscription.dispose();
       }
 
-      await new Promise<void>((done) => setImmediate(done));
+      await setImmediate();
       assert.equal(releases, 1);
       assert.equal(subscription.active, false);
       assert.deepEqual(errors, []);

@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
 import {
   entityAvailability,
   PanelRecovery,
 } from "@occupied/lib/services/panel-recovery.js";
 import type { HomeAssistant, Program } from "@occupied/lib/types.js";
 
-const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+const settle = () => setImmediate();
 
 void test("availability tracks mapped, nested, disabled, and random targets but ignores normal state changes", () => {
   const program: Program = {

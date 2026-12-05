@@ -7,6 +7,7 @@ import type { WebSocketMessage } from "@occupied/lib/types.js";
 import test from "node:test";
 import type { LoadedOccupiedPanel } from "@occupied/occupied-panel.js";
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
 import type {
   HomeAssistant,
   InstanceDocument,
@@ -31,7 +32,7 @@ import {
   deleteRandom,
 } from "@occupied/lib/controllers/random-editor-controller.js";
 
-const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+const settle = () => setImmediate();
 
 async function fixture(startupState?: string, reportedState = startupState) {
   const originalNow = Date.now;

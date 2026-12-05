@@ -1331,11 +1331,13 @@ test("create, preview, delete and protect YAML edits in the installed release", 
   });
   await page.evaluate(
     () =>
-      new Promise<void>((resolve) =>
-        globalThis.requestAnimationFrame(() =>
-          globalThis.requestAnimationFrame(() => resolve()),
-        ),
-      ),
+      new Promise<void>((resolve) => {
+        globalThis.requestAnimationFrame(() => {
+          globalThis.requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
   );
   expect(errors).toEqual([]);
   // End of preview lifecycle regression.
