@@ -109,11 +109,15 @@ async function fixture(startupState?: string, reportedState = startupState) {
     },
   });
 
-  for (const key of ["location", "history", "confirm", "dispatchEvent"]) {
-    // SAFETY: The keys are the window globals explicitly installed by this fixture.
+  for (const key of [
+    "location",
+    "history",
+    "confirm",
+    "dispatchEvent",
+  ] as const) {
     Object.defineProperty(globalThis, key, {
       configurable: true,
-      get: () => globalThis.window[key as keyof Window],
+      get: () => globalThis.window[key],
     });
   }
 

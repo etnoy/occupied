@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { expectedHaShellError } from "../frontend/src/ha-shell-errors.js";
 import type { OccupiedPanel } from "@occupied/occupied-panel.js";
-import type { Action, HaSelector } from "@occupied/lib/types.js";
+import type { Action, HaSelector, Program } from "@occupied/lib/types.js";
 import type { ProgramDocument } from "@occupied/lib/types.js";
 
 const browserBaseUrl = `http://127.0.0.1:${process.env.HA_BROWSER_PORT || "18123"}`;
@@ -1497,7 +1497,9 @@ test("create, preview, delete and protect YAML edits in the installed release", 
       storagePath,
     ]);
 
-    return JSON.parse(stdout).data;
+    const { data }: { data: Program } = JSON.parse(stdout);
+
+    return data;
   };
 
   const preserved = {
