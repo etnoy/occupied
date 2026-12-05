@@ -125,11 +125,12 @@ export class PreviewController {
     if (result.plan && result.program) {
       this.panel.livePlan = result.plan;
       this.panel.liveProgram = result.program;
+      const session = result.session;
       this.panel.liveVisible =
-        !!result.session && (this.panel.liveRunning || result.session.paused);
+        !!session && (this.panel.liveRunning || session.paused);
 
-      if (this.panel.liveVisible) {
-        this.panel.previewDate = result.session!.date;
+      if (session && this.panel.liveVisible) {
+        this.panel.previewDate = session.date;
       }
     }
 

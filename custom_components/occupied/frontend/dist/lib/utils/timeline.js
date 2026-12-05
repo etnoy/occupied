@@ -4,6 +4,7 @@ import { managedOffEntities } from "../models/run-condition.js";
 import { translator } from "../i18n/translations.js";
 import { coverActions, coverTarget, isCoverAction } from "./cover.js";
 import { formatTimestamp, formatEventTime } from "./time-format.js";
+import { required } from "./util.js";
 export function calendarDayPlan(plans, date) {
   const current = plans.find((plan) => plan.simulation_date === date);
   if (!current) {
@@ -100,7 +101,7 @@ export function previewTimelineData(
         .filter(Boolean)
         .join(" · ");
     });
-    row.markers.push({
+    (row.markers ??= []).push({
       time: Date.parse(event.time),
       description: [
         row.name,
@@ -211,7 +212,7 @@ export function previewStateHistory(
         state = parts.length > 0 ? JSON.stringify(target) : "unknown";
         localized = parts.length > 0 ? parts.join(" · ") : label("unknown");
       }
-      const previous = history.data.at(-1);
+      const previous = required(history.data.at(-1));
       if (at >= end) {
         if (previous.state !== state) {
           previous.end_time = at;
@@ -296,7 +297,7 @@ export function eventDetails(
     ...Object.fromEntries(coverActions),
   };
   const service = event.action.action;
-  const shortService = service.split(".").at(-1);
+  const shortService = service.slice(service.lastIndexOf(".") + 1);
   const actionLabel =
     lookup(actionLabels, service) || lookup(actionLabels, shortService);
   let action = actionLabel ? t(actionLabel) : service;
@@ -350,7 +351,6 @@ export function groupPreviewEvents(events) {
     if (!group) {
       group = { key, event, actions: [] };
       groups.set(key, group);
-      actionKeys.set(key, new Map());
     }
     // On/off calls can be split by entity domain by the planner.
     const service = /^(?:light|switch|homeassistant)\.turn_(on|off)$/.test(
@@ -365,7 +365,11 @@ export function groupPreviewEvents(events) {
       ),
       !!event.superseded,
     ]);
-    const keys = actionKeys.get(key);
+    let keys = actionKeys.get(key);
+    if (!keys) {
+      keys = new Map();
+      actionKeys.set(key, keys);
+    }
     let index = keys.get(actionKey);
     if (index === undefined) {
       index = group.actions.length;

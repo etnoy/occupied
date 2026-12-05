@@ -59,9 +59,8 @@ function formatPreviewDate(value, today, locale, t) {
     0: "today",
     1: "tomorrow",
   };
-  const relativeLabel = lookup(relativeLabels, daysFromToday)
-    ? t(lookup(relativeLabels, daysFromToday))
-    : void 0;
+  const relativeKey = lookup(relativeLabels, daysFromToday);
+  const relativeLabel = relativeKey ? t(relativeKey) : void 0;
   const dateLabel = formatScheduleDate(value, locale);
   return relativeLabel ? `${relativeLabel} \xB7 ${dateLabel}` : dateLabel;
 }
@@ -1300,14 +1299,14 @@ function translator(language) {
 var copy = (value) => structuredClone(value);
 var days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 function set(object, path, value) {
-  if (path.length === 0) {
-    throw new Error("Cannot set an empty path");
-  }
   let parent = object;
   for (const [i, key2] of path.slice(0, -1).entries()) {
     parent = parent[key2] ??= isNumber(path[i + 1]) ? [] : {};
   }
   const last = path.at(-1);
+  if (last === void 0) {
+    throw new Error("Cannot set an empty path");
+  }
   if (value === void 0) {
     delete parent[last];
   } else {
@@ -1462,7 +1461,7 @@ function minutes(value) {
   }
   const total = [...text2.matchAll(/(\d+(?:\.\d+)?)([hms])/g)].reduce(
     (n, [, amount, unit]) =>
-      n + Number(amount) * lookup({ h: 60, m: 1, s: 1 / 60 }, unit),
+      n + Number(amount) * required(lookup({ h: 60, m: 1, s: 1 / 60 }, unit)),
     0,
   );
   return text2.startsWith("-") ? -total : total;
@@ -1593,7 +1592,7 @@ function scheduleDaySuffix(selected, t) {
     sun: "sundays",
   };
   const dayNames = selected.map((day) => t(lookup(weekdayNames, day) || day));
-  const lastDay = dayNames.pop();
+  const lastDay = required(dayNames.pop());
   const dayList =
     dayNames.length > 0
       ? `${dayNames.join(", ")}${dayNames.length > 1 ? "," : ""} ${t("and")} ${lastDay}`
@@ -1931,7 +1930,7 @@ function offEntityConflictIssues(program, t) {
   for (const entity of conflicts) {
     add(
       entity,
-      ["run_condition", "off_entities", indices.get(entity)],
+      ["run_condition", "off_entities", required(indices.get(entity))],
       "off_entity_setting_conflict",
     );
   }
@@ -14611,7 +14610,7 @@ function focusEditor(panel, key2) {
   target?.focus();
 }
 function createStepEditorContext(panel) {
-  const editor = panel.stepEditor,
+  const editor = required(panel.stepEditor),
     form = editor.form,
     time = form.timing,
     t = panel.t,
@@ -16304,7 +16303,7 @@ var root8 = from_html(`<!> <!>`, 1);
 function TimingBoundaryEditor($$anchor, $$props) {
   push($$props, true);
   let boundary2 = user_derived(
-    () => new Proxy($$props.context.time[$$props.modifier], {}),
+    () => new Proxy(required($$props.context.time[$$props.modifier]), {}),
   );
   let fields = user_derived(() => ({
     editor: {
@@ -18036,9 +18035,11 @@ function serviceOptions(catalog, entities, current = "") {
 }
 function serviceExample(description) {
   return Object.fromEntries(
-    Object.entries(description?.fields || {})
-      .filter(([, field]) => field.required && field.example !== void 0)
-      .map(([key2, field]) => [key2, structuredClone(field.example)]),
+    Object.entries(description?.fields || {}).flatMap(([key2, field]) =>
+      field.required && field.example !== void 0
+        ? [[key2, structuredClone(field.example)]]
+        : [],
+    ),
   );
 }
 function emptyServiceData(data) {
@@ -20818,7 +20819,7 @@ function openRandom(panel, entry) {
   }
 }
 function createRandomEditorContext(panel) {
-  const editor = panel.randomEditor,
+  const editor = required(panel.randomEditor),
     form = editor.form,
     t = panel.t;
   const epoch = panel.epoch;
@@ -22275,7 +22276,7 @@ function randomExplanation(
     if (names.length === 0) {
       return "";
     }
-    const last = names.pop();
+    const last = required(names.pop());
     const entities =
       names.length > 0 ? `${names.join(", ")} ${t("and")} ${last}` : last;
     if (selected.kind === "scene") {
@@ -24841,7 +24842,7 @@ function previewTimelineData(
         .filter(Boolean)
         .join(" \xB7 ");
     });
-    row.markers.push({
+    (row.markers ??= []).push({
       time: Date.parse(event2.time),
       description: [
         row.name,
@@ -24949,7 +24950,7 @@ function previewStateHistory(plan, program, names = {}, t = translator()) {
         state2 = parts.length > 0 ? JSON.stringify(target) : "unknown";
         localized = parts.length > 0 ? parts.join(" \xB7 ") : label2("unknown");
       }
-      const previous = history2.data.at(-1);
+      const previous = required(history2.data.at(-1));
       if (at >= end) {
         if (previous.state !== state2) {
           previous.end_time = at;
@@ -24998,7 +24999,7 @@ function eventDetails(event2, label2, timezone, t, locale, entityNames = {}) {
     ...Object.fromEntries(coverActions),
   };
   const service = event2.action.action;
-  const shortService = service.split(".").at(-1);
+  const shortService = service.slice(service.lastIndexOf(".") + 1);
   const actionLabel =
     lookup(actionLabels2, service) || lookup(actionLabels2, shortService);
   let action2 = actionLabel ? t(actionLabel) : service;
@@ -25052,7 +25053,6 @@ function groupPreviewEvents(events) {
     if (!group) {
       group = { key: key2, event: event2, actions: [] };
       groups.set(key2, group);
-      actionKeys.set(key2, /* @__PURE__ */ new Map());
     }
     const service = /^(?:light|switch|homeassistant)\.turn_(on|off)$/.test(
       event2.action.action,
@@ -25066,7 +25066,11 @@ function groupPreviewEvents(events) {
       ),
       !!event2.superseded,
     ]);
-    const keys = actionKeys.get(key2);
+    let keys = actionKeys.get(key2);
+    if (!keys) {
+      keys = /* @__PURE__ */ new Map();
+      actionKeys.set(key2, keys);
+    }
     let index2 = keys.get(actionKey);
     if (index2 === void 0) {
       index2 = group.actions.length;
@@ -27481,10 +27485,11 @@ var PreviewController = class {
     if (result.plan && result.program) {
       this.panel.livePlan = result.plan;
       this.panel.liveProgram = result.program;
+      const session = result.session;
       this.panel.liveVisible =
-        !!result.session && (this.panel.liveRunning || result.session.paused);
-      if (this.panel.liveVisible) {
-        this.panel.previewDate = result.session.date;
+        !!session && (this.panel.liveRunning || session.paused);
+      if (session && this.panel.liveVisible) {
+        this.panel.previewDate = session.date;
       }
     }
     this.panel.flush();
@@ -28690,7 +28695,7 @@ var OccupiedPanel = class extends HTMLElement {
     if (path.length === 0) {
       this.draft = value;
     } else {
-      set(this.draft, path, value);
+      set(required(this.draft), path, value);
     }
     this.edited(rerender);
   }
@@ -28810,7 +28815,7 @@ var OccupiedPanel = class extends HTMLElement {
     }
     const field = this.randomEditor
       ? randomEditorField(path.slice(prefix.length), this.randomEditor.form)
-      : editorField(path.slice(prefix.length), this.stepEditor.form);
+      : editorField(path.slice(prefix.length), required(this.stepEditor).form);
     editor.errors[field] = issue.message;
     this.renderView();
     this.shadowRoot
@@ -28881,7 +28886,7 @@ var OccupiedPanel = class extends HTMLElement {
         if (this.randomEditor) {
           this.randomEditor.original = submittedForm;
         } else {
-          this.stepEditor.original = submittedForm;
+          required(this.stepEditor).original = submittedForm;
         }
         if (version !== this.version) {
           this.fail(this.t("saved_newer_edits_hint"));

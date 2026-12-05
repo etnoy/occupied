@@ -24,7 +24,7 @@ import type {
   JsonValue,
 } from "./lib/types.js";
 import { scheduleToday } from "./lib/utils/time-format.js";
-import { errorMessage } from "./lib/utils/util.js";
+import { errorMessage, required } from "./lib/utils/util.js";
 import { copy, set } from "./lib/models/model.js";
 import {
   runConditionForm,
@@ -1094,7 +1094,7 @@ export class OccupiedPanel extends HTMLElement {
       // SAFETY: An empty editor path replaces the root with the program supplied by the program editor.
       this.draft = value as Program;
     } else {
-      set(this.draft!, path, value);
+      set(required(this.draft), path, value);
     }
 
     this.edited(rerender);
@@ -1242,7 +1242,7 @@ export class OccupiedPanel extends HTMLElement {
 
     const field = this.randomEditor
       ? randomEditorField(path.slice(prefix.length), this.randomEditor.form)
-      : editorField(path.slice(prefix.length), this.stepEditor!.form);
+      : editorField(path.slice(prefix.length), required(this.stepEditor).form);
 
     editor.errors[field] = issue.message;
     this.renderView();
@@ -1339,7 +1339,7 @@ export class OccupiedPanel extends HTMLElement {
           this.randomEditor.original = submittedForm as RandomForm;
         } else {
           // SAFETY: The active editor kind selects the corresponding submitted form captured before the asynchronous request.
-          this.stepEditor!.original = submittedForm as StepForm;
+          required(this.stepEditor).original = submittedForm as StepForm;
         }
 
         if (version !== this.version) {

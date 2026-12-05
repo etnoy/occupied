@@ -18,6 +18,7 @@ import {
 import { focusEditor } from "./step-editor-controller.js";
 import { setActionEntities } from "../utils/entity-settings.js";
 import { isBoolean } from "../utils/value-guards.js";
+import { required } from "../utils/util.js";
 
 export function openRandom(panel: LoadedOccupiedPanel, entry?: RandomEntry) {
   if (panel.busy) {
@@ -50,7 +51,7 @@ export function openRandom(panel: LoadedOccupiedPanel, entry?: RandomEntry) {
 }
 
 export function createRandomEditorContext(panel: LoadedOccupiedPanel) {
-  const editor = panel.randomEditor!,
+  const editor = required(panel.randomEditor),
     form = editor.form,
     t = panel.t;
 

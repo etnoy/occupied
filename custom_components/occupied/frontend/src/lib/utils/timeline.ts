@@ -6,6 +6,7 @@ import type { HomeAssistantLocale } from "./time-format.js";
 import { coverActions, coverTarget, isCoverAction } from "./cover.js";
 import type { CoverPosition } from "./cover.js";
 import { formatTimestamp, formatEventTime } from "./time-format.js";
+import { required } from "./util.js";
 
 export function calendarDayPlan(
   plans: Array<Plan>,
@@ -135,7 +136,7 @@ export function previewTimelineData(
         .join(" · ");
     });
 
-    row.markers!.push({
+    (row.markers ??= []).push({
       time: Date.parse(event.time),
       description: [
         row.name,
@@ -268,7 +269,7 @@ export function previewStateHistory(
         localized = parts.length > 0 ? parts.join(" · ") : label("unknown");
       }
 
-      const previous = history.data.at(-1)!;
+      const previous = required(history.data.at(-1));
 
       if (at >= end) {
         if (previous.state !== state) {
@@ -371,7 +372,7 @@ export function eventDetails(
   };
 
   const service = event.action.action;
-  const shortService = service.split(".").at(-1)!;
+  const shortService = service.slice(service.lastIndexOf(".") + 1);
 
   const actionLabel =
     lookup(actionLabels, service) || lookup(actionLabels, shortService);
@@ -456,7 +457,6 @@ export function groupPreviewEvents(events: Array<PlannedEvent>) {
     if (!group) {
       group = { key, event, actions: [] };
       groups.set(key, group);
-      actionKeys.set(key, new Map());
     }
 
     // On/off calls can be split by entity domain by the planner.
@@ -474,7 +474,13 @@ export function groupPreviewEvents(events: Array<PlannedEvent>) {
       !!event.superseded,
     ]);
 
-    const keys = actionKeys.get(key)!;
+    let keys = actionKeys.get(key);
+
+    if (!keys) {
+      keys = new Map();
+      actionKeys.set(key, keys);
+    }
+
     let index = keys.get(actionKey);
 
     if (index === undefined) {

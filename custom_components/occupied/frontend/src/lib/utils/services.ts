@@ -62,9 +62,11 @@ export function serviceExample(
   description?: ServiceDescription,
 ): Record<string, JsonValue> {
   return Object.fromEntries(
-    Object.entries(description?.fields || {})
-      .filter(([, field]) => field.required && field.example !== undefined)
-      .map(([key, field]) => [key, structuredClone(field.example!)]),
+    Object.entries(description?.fields || {}).flatMap(([key, field]) =>
+      field.required && field.example !== undefined
+        ? [[key, structuredClone(field.example)] as const]
+        : [],
+    ),
   );
 }
 

@@ -8,7 +8,7 @@ import type {
   Path,
   Translate,
 } from "../types.js";
-import { durationSeconds } from "../utils/util.js";
+import { durationSeconds, required } from "../utils/util.js";
 
 export interface RunConditionForm {
   enabled: boolean;
@@ -225,7 +225,7 @@ export function offEntityConflictIssues(
   for (const entity of conflicts) {
     add(
       entity,
-      ["run_condition", "off_entities", indices.get(entity)!],
+      ["run_condition", "off_entities", required(indices.get(entity))],
       "off_entity_setting_conflict",
     );
   }

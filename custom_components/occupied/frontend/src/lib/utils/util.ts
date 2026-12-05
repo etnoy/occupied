@@ -102,7 +102,7 @@ function minutes(value: string | number | undefined) {
 
   const total = [...text.matchAll(/(\d+(?:\.\d+)?)([hms])/g)].reduce(
     (n, [, amount, unit]) =>
-      n + Number(amount) * lookup({ h: 60, m: 1, s: 1 / 60 }, unit)!,
+      n + Number(amount) * required(lookup({ h: 60, m: 1, s: 1 / 60 }, unit)),
     0,
   );
 
@@ -275,7 +275,7 @@ function scheduleDaySuffix(selected: Array<string> | undefined, t: Translate) {
   };
 
   const dayNames = selected.map((day) => t(lookup(weekdayNames, day) || day));
-  const lastDay = dayNames.pop()!;
+  const lastDay = required(dayNames.pop());
 
   const dayList =
     dayNames.length > 0
