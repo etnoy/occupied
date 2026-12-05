@@ -1023,7 +1023,9 @@ export class OccupiedPanel extends HTMLElement {
   }
 
   get recovering() {
-    return this.document?.recovery_yaml != null;
+    const recoveryYaml = this.document?.recovery_yaml;
+
+    return recoveryYaml !== null && recoveryYaml !== undefined;
   }
 
   notices() {
@@ -1035,9 +1037,7 @@ export class OccupiedPanel extends HTMLElement {
       this.runtimeSubscriptionError
         ? t("runtime_subscription_failed_hint")
         : "",
-      this.document?.recovery_yaml == null
-        ? ""
-        : t("stored_program_invalid_hint"),
+      this.recovering ? t("stored_program_invalid_hint") : "",
       this.document?.source === "file" &&
       this.document.configuration_source?.status === "error"
         ? t("managed_file_error")
@@ -1534,9 +1534,12 @@ export class OccupiedPanel extends HTMLElement {
       return;
     }
 
-    if (this.document?.recovery_yaml != null) {
-      this.yaml = this.yamlSaved = this.document.recovery_yaml;
-      this.yamlRevision = this.document.revision;
+    const current = this.document;
+    const recoveryYaml = current?.recovery_yaml;
+
+    if (current && recoveryYaml !== null && recoveryYaml !== undefined) {
+      this.yaml = this.yamlSaved = recoveryYaml;
+      this.yamlRevision = current.revision;
       this.flush();
 
       return;

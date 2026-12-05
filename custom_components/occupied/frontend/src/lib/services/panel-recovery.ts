@@ -28,7 +28,7 @@ export function entityAvailability(
     [...entities].sort().map((entity) => {
       const state = states?.[entity]?.state;
 
-      const availability = state == null ? "missing" : "available";
+      const availability = state === undefined ? "missing" : "available";
 
       return [
         entity,

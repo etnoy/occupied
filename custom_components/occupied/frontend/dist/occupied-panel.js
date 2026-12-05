@@ -1413,7 +1413,7 @@ function isValueChangedEvent(event2) {
   );
 }
 function required(value) {
-  if (value == null) {
+  if (value === null || value === void 0) {
     throw new Error("Required editor element or value is missing");
   }
   return value;
@@ -17196,7 +17196,7 @@ function EntityRow($$anchor, $$props) {
   let unresolved = user_derived(() => {
     void $$props.context;
     const state2 = $$props.panel._hass.states?.[$$props.entity]?.state;
-    return state2 == null || state2 === "unknown" || state2 === "unavailable";
+    return [void 0, "unknown", "unavailable"].includes(state2);
   });
   let conflict = user_derived(() => {
     void $$props.context;
@@ -27710,7 +27710,7 @@ function entityAvailability(states, programs) {
   return JSON.stringify(
     [...entities].sort().map((entity) => {
       const state2 = states?.[entity]?.state;
-      const availability = state2 == null ? "missing" : "available";
+      const availability = state2 === void 0 ? "missing" : "available";
       return [
         entity,
         state2 === "unknown" || state2 === "unavailable"
@@ -28620,7 +28620,8 @@ var OccupiedPanel = class extends HTMLElement {
     void this._load();
   }
   get recovering() {
-    return this.document?.recovery_yaml != null;
+    const recoveryYaml = this.document?.recovery_yaml;
+    return recoveryYaml !== null && recoveryYaml !== void 0;
   }
   notices() {
     const t = this.t;
@@ -28630,9 +28631,7 @@ var OccupiedPanel = class extends HTMLElement {
       this.runtimeSubscriptionError
         ? t("runtime_subscription_failed_hint")
         : "",
-      this.document?.recovery_yaml == null
-        ? ""
-        : t("stored_program_invalid_hint"),
+      this.recovering ? t("stored_program_invalid_hint") : "",
       this.document?.source === "file" &&
       this.document.configuration_source?.status === "error"
         ? t("managed_file_error")
@@ -29027,9 +29026,11 @@ var OccupiedPanel = class extends HTMLElement {
     if (this.yamlDirty || this.busy) {
       return;
     }
-    if (this.document?.recovery_yaml != null) {
-      this.yaml = this.yamlSaved = this.document.recovery_yaml;
-      this.yamlRevision = this.document.revision;
+    const current = this.document;
+    const recoveryYaml = current?.recovery_yaml;
+    if (current && recoveryYaml !== null && recoveryYaml !== void 0) {
+      this.yaml = this.yamlSaved = recoveryYaml;
+      this.yamlRevision = current.revision;
       this.flush();
       return;
     }

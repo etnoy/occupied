@@ -23,7 +23,7 @@ export function isValueChangedEvent(event) {
   );
 }
 export function required(value) {
-  if (value == null) {
+  if (value === null || value === undefined) {
     throw new Error("Required editor element or value is missing");
   }
   return value;

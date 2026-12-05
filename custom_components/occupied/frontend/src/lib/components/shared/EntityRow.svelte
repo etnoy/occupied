@@ -43,7 +43,7 @@
     void context;
     const state = panel._hass.states?.[entity]?.state;
 
-    return state == null || state === "unknown" || state === "unavailable";
+    return [undefined, "unknown", "unavailable"].includes(state);
   });
 
   let conflict = $derived.by(() => {

@@ -39,7 +39,7 @@ export function isValueChangedEvent(
 }
 
 export function required<T>(value: T | null | undefined): T {
-  if (value == null) {
+  if (value === null || value === undefined) {
     throw new Error("Required editor element or value is missing");
   }
 
