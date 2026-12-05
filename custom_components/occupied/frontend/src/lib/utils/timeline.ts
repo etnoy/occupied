@@ -483,7 +483,7 @@ export function groupPreviewEvents(events: Array<PlannedEvent>) {
       group.actions.push({ key: actionKey, event, events: [], entities: [] });
     }
 
-    const action = group.actions[index]!;
+    const action = group.actions[index];
     action.events.push(event);
 
     for (const entity of event.action.entities) {

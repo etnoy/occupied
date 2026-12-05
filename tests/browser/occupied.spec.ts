@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { expectedHaShellError } from "../frontend/src/ha-shell-errors.js";
 import type { OccupiedPanel } from "@occupied/occupied-panel.js";
-import type { Action, Catalog, HaSelector } from "@occupied/lib/types.js";
+import type { Action, HaSelector } from "@occupied/lib/types.js";
 import type { ProgramDocument } from "@occupied/lib/types.js";
 
 const browserBaseUrl = `http://127.0.0.1:${process.env.HA_BROWSER_PORT || "18123"}`;
@@ -186,7 +186,7 @@ test("create, preview, delete and protect YAML edits in the installed release", 
       ),
     )
     .toBe(true);
-  expect(await settingsNode!.evaluate((element) => element.isConnected)).toBe(
+  expect(await settingsNode.evaluate((element) => element.isConnected)).toBe(
     true,
   );
   expect(
@@ -928,7 +928,7 @@ test("create, preview, delete and protect YAML edits in the installed release", 
     exact: true,
   });
 
-  const sourceNode = (await source.elementHandle())!;
+  const sourceNode = await source.elementHandle();
   const chart = panel.locator("state-history-chart-timeline");
 
   const chartInputs = await chart.evaluateHandle((element) => {
@@ -1096,7 +1096,7 @@ test("create, preview, delete and protect YAML edits in the installed release", 
       };
     };
 
-    const value = timeline._chartData[seriesIndex]!.data[0]!.value;
+    const value = timeline._chartData[seriesIndex].data[0].value;
 
     const [x, y] = base.chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [
       value[1],
@@ -1127,7 +1127,7 @@ test("create, preview, delete and protect YAML edits in the installed release", 
     // SAFETY: The fixture installs the OccupiedPanel custom element before creating or querying this panel.
     const controller = element as OccupiedPanel;
 
-    const day = controller.preview!.plans[0]!;
+    const day = controller.preview!.plans[0];
     controller.preview = {
       valid: true,
       plans: [{ ...day, events: day.events.slice(1) }],
@@ -1175,9 +1175,8 @@ test("create, preview, delete and protect YAML edits in the installed release", 
     // SAFETY: The fixture installs the OccupiedPanel custom element before creating or querying this panel.
     const controller = element as OccupiedPanel;
 
-    // SAFETY: This response is served for the occupied/catalog command and contains the catalog fixture.
-    controller.catalog = (await controller.ws("catalog")) as Catalog;
-    const day = controller.preview!.plans[0]!;
+    controller.catalog = await controller.ws("catalog");
+    const day = controller.preview!.plans[0];
 
     const at = (hour: number) =>
       new Date(Date.parse(day.start) + hour * 3_600_000).toISOString();
@@ -1645,8 +1644,7 @@ test("create, preview, delete and protect YAML edits in the installed release", 
     const controller = element as OccupiedPanel;
 
     controller.discardEdits();
-    // SAFETY: This response is served for the occupied/catalog command and contains the catalog fixture.
-    controller.catalog = (await controller.ws("catalog")) as Catalog;
+    controller.catalog = await controller.ws("catalog");
     controller.tab = "steps";
     controller.renderView();
   });
@@ -1745,8 +1743,7 @@ test("create, preview, delete and protect YAML edits in the installed release", 
     // SAFETY: The fixture installs the OccupiedPanel custom element before creating or querying this panel.
     const controller = element as OccupiedPanel;
 
-    // SAFETY: This response is served for the occupied/catalog command and contains the catalog fixture.
-    controller.catalog = (await controller.ws("catalog")) as Catalog;
+    controller.catalog = await controller.ws("catalog");
     controller.renderView();
   });
   await panel.locator("[data-create-random]").click();

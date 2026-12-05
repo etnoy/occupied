@@ -7,7 +7,6 @@ import type {
   ActionEditorContext,
   TimingEditorContext,
   StepEditor,
-  FieldErrors,
 } from "../types.js";
 import { copy, randomReferences } from "../models/model.js";
 import {
@@ -108,12 +107,11 @@ export function createRandomEditorContext(panel: LoadedOccupiedPanel) {
     new Proxy(editor, {
       get(target, key) {
         if (key === "errors") {
-          // SAFETY: Filtering and stripping the timing prefix retains only field names and their validation messages.
-          return Object.fromEntries(
+          return Object.fromEntries<string>(
             Object.entries(target.errors)
               .filter(([field]) => field.startsWith(prefix))
               .map(([field, message]) => [field.slice(prefix.length), message]),
-          ) as FieldErrors;
+          );
         }
 
         // SAFETY: The proxy forwards property keys to its original typed target without changing their values.

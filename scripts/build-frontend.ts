@@ -208,7 +208,7 @@ for (const directory of [
         plugins: [sveltePlugin],
       });
 
-      emitted = bundle.outputFiles![0].text;
+      emitted = bundle.outputFiles[0].text;
     }
 
     // Tests import the exact committed modules installed by HA.

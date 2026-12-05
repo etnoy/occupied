@@ -51,7 +51,6 @@ export default defineConfig({
     // opposite: NaN rather than Number.NaN.
     "unicorn/prefer-number-properties": "off",
     "typescript/no-unsafe-type-assertion": "off", // Temporary during migration
-    "typescript/no-unnecessary-type-assertion": "off", // Temporary during migration
     "typescript/no-non-null-assertion": "off", // Temporary during migration
     eqeqeq: "off", // Temporary during migration
     "no-promise-executor-return": "off", // Temporary during migration

@@ -119,7 +119,7 @@ export function timelineNow(
         data: [[marker.time]],
         renderItem: (params: RenderParameters, api: RenderApi) => {
           const { x, y, width, height } = params.coordSys;
-          const position = api.coord([api.value(0), 0])[0]!;
+          const position = api.coord([api.value(0), 0])[0];
 
           if (position < x || position > x + width) {
             if (marker.id === markerId) {

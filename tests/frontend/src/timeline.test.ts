@@ -216,18 +216,18 @@ void test("preview groups simultaneous actions by source and combines matching o
   const original = JSON.stringify(events);
   const groups = groupPreviewEvents(events);
   assert.equal(groups.length, 4);
-  assert.equal(groups[0]!.event, first);
-  assert.equal(groups[0]!.actions.length, 3);
-  assert.deepEqual(groups[0]!.actions[0]!.entities, [
+  assert.equal(groups[0].event, first);
+  assert.equal(groups[0].actions.length, 3);
+  assert.deepEqual(groups[0].actions[0].entities, [
     "light.bedroom",
     "switch.coffee",
   ]);
-  assert.deepEqual(groups[0]!.actions[0]!.events, [first, second]);
-  assert.equal(groups[0]!.actions[1]!.event, off);
-  assert.equal(groups[0]!.actions[2]!.event, custom);
-  assert.equal(groups[1]!.event, otherStep);
-  assert.equal(groups[2]!.event, later);
-  assert.equal(groups[3]!.event, random);
+  assert.deepEqual(groups[0].actions[0].events, [first, second]);
+  assert.equal(groups[0].actions[1].event, off);
+  assert.equal(groups[0].actions[2].event, custom);
+  assert.equal(groups[1].event, otherStep);
+  assert.equal(groups[2].event, later);
+  assert.equal(groups[3].event, random);
   assert.equal(JSON.stringify(events), original);
   assert.deepEqual(groupPreviewEvents([]), []);
 });
@@ -244,9 +244,9 @@ void test("preview grouping keeps scene actions and superseded calls separate", 
   const sameInstant = { ...first, time: "2026-10-13T20:00:00+02:00" };
   const groups = groupPreviewEvents([first, scene, superseded, sameInstant]);
   assert.equal(groups.length, 1);
-  assert.equal(groups[0]!.actions.length, 3);
-  assert.deepEqual(groups[0]!.actions[0]!.events, [first, sameInstant]);
-  assert.deepEqual(groups[0]!.actions[0]!.entities, ["light.bedroom"]);
+  assert.equal(groups[0].actions.length, 3);
+  assert.deepEqual(groups[0].actions[0].events, [first, sameInstant]);
+  assert.deepEqual(groups[0].actions[0].entities, ["light.bedroom"]);
 });
 
 void test("lights and switches start off until the first typed action", () => {
@@ -675,7 +675,7 @@ void test("marker rows group simultaneous actions and keep repeated commands wit
   assert.equal(rows.length, 1);
   assert.equal(rows[0].markers?.length, 2);
   assert.match(
-    rows[0].markers![0].description,
+    rows[0].markers[0].description,
     /script.turn_on · script.evening\nnotify.send_message · notify.phone/,
   );
   assert.deepEqual(rows[0].data, []);
@@ -815,7 +815,7 @@ void test("opaque remote commands invalidate an on/off projection until the next
     ["off", "on", "unknown", "off"],
   );
   assert.equal(rows[1].markers?.length, 1);
-  assert.match(rows[1].markers![0].description, /remote.toggle/);
+  assert.match(rows[1].markers[0].description, /remote.toggle/);
 });
 
 void test("remote on/off bars retain overnight history and the next day's tooltip boundary", () => {

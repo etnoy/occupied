@@ -78,7 +78,6 @@ export function createRandomEditorContext(panel) {
     new Proxy(editor, {
       get(target, key) {
         if (key === "errors") {
-          // SAFETY: Filtering and stripping the timing prefix retains only field names and their validation messages.
           return Object.fromEntries(
             Object.entries(target.errors)
               .filter(([field]) => field.startsWith(prefix))
