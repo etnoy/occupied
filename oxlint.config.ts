@@ -47,11 +47,13 @@ export default defineConfig({
     // ESLint runs Unicorn's version; this port also reports closures over
     // Svelte component state.
     "unicorn/consistent-function-scoping": "off",
+    // ESLint's newer Unicorn rule prefer-global-number-constants asks for the
+    // opposite: NaN rather than Number.NaN.
+    "unicorn/prefer-number-properties": "off",
     "typescript/no-unsafe-type-assertion": "off", // Temporary during migration
     "typescript/no-unnecessary-type-assertion": "off", // Temporary during migration
     "typescript/no-non-null-assertion": "off", // Temporary during migration
     eqeqeq: "off", // Temporary during migration
-    "unicorn/prefer-number-properties": "off", // Temporary during migration
     "no-promise-executor-return": "off", // Temporary during migration
     "prefer-promise-reject-errors": "off", // Temporary during migration
     "typescript/no-unsafe-assignment": "off", // Temporary during migration
