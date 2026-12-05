@@ -145,6 +145,30 @@ export function offsetErrors(time) {
   }
   return errors;
 }
+/**
+A short label for the days a schedule runs, or "" when it runs daily.
+*/
+export function scheduleDaysLabel(selected, t = translator()) {
+  if (!selected || days.every((day) => selected.includes(day))) {
+    return "";
+  }
+  if (selected.length === 0) {
+    return t("on_no_days");
+  }
+  if (
+    selected.length === 5 &&
+    days.slice(0, 5).every((day) => selected.includes(day))
+  ) {
+    return t("weekdays");
+  }
+  return selected.length === 2 &&
+    days.slice(5).every((day) => selected.includes(day))
+    ? t("weekends")
+    : days
+        .filter((day) => selected.includes(day))
+        .map((day) => t(day))
+        .join(" ");
+}
 function scheduleDaySuffix(selected, t) {
   if (!selected) {
     return "";

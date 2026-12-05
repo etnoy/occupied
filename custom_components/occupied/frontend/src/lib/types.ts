@@ -464,6 +464,7 @@ export interface HomeAssistant {
     time_format?: "language" | "system" | "12" | "24";
     time_zone?: "local" | "server";
   };
+  themes?: { darkMode?: boolean };
   callWS<T>(message: WebSocketMessage): Promise<T>;
   connection: {
     addEventListener?(event: string, callback: () => void): void;

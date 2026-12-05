@@ -1,13 +1,106 @@
 // Compile strict TypeScript and refresh or verify the assets shipped to HA/HACS.
 import { execFileSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { readFile, readdir, writeFile, mkdir, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { format, resolveConfig } from "prettier";
-import { build } from "esbuild";
-import { compile } from "svelte/compiler";
+import { build, type Plugin } from "esbuild";
+import { compile, compileModule } from "svelte/compiler";
+import { compile as compileTailwind, optimize } from "@tailwindcss/node";
+import { Scanner } from "@tailwindcss/oxide";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+
+// pnpm links packages; resolve the real directory so Kumo's own dependencies
+// resolve from its node_modules.
+const kumoRoot = realpathSync(
+  fileURLToPath(new URL("../node_modules/kumo-svelte/", import.meta.url)),
+);
+
+// Compiles the panel stylesheet with Tailwind. The result is injected into the
+// panel's shadow root as text.
+async function tailwindStylesheet(path: string) {
+  const base = dirname(path);
+
+  const compiler = await compileTailwind(await readFile(path, "utf8"), {
+    base,
+    from: path,
+    onDependency: () => {},
+  });
+
+  const sources =
+    compiler.root === "none" || compiler.root === null
+      ? []
+      : [{ ...compiler.root, negated: false }];
+
+  const scanner = new Scanner({ sources: [...sources, ...compiler.sources] });
+
+  return optimize(compiler.build(scanner.scan()), { minify: false }).code;
+}
+
+const sveltePlugin: Plugin = {
+  name: "svelte",
+  setup(builder) {
+    // kumo-svelte publishes components that import `../../../../dist/...`,
+    // which only resolves inside its own repository. Map them into the package.
+    builder.onResolve(
+      { filter: /^(?:\.\.\/)+dist\// },
+      ({ path, importer }) => {
+        if (!importer.includes("/kumo-svelte/")) {
+          return;
+        }
+
+        // Kumo's tooltip portals to document.body, outside the panel's shadow
+        // root, so it could never be styled there. A passthrough replaces it
+        // and keeps bits-ui and floating-ui out of the bundle.
+        return path.endsWith("/dist/components/tooltip/index.js")
+          ? { path: "tooltip", namespace: "kumo-tooltip" }
+          : { path: resolve(kumoRoot, path.replace(/^(?:\.\.\/)+/, "")) };
+      },
+    );
+
+    builder.onLoad({ filter: /.*/, namespace: "kumo-tooltip" }, () => ({
+      contents: [
+        'export { default as Tooltip } from "./Tooltip.svelte";',
+        'export { default as TooltipProvider } from "./TooltipProvider.svelte";',
+      ].join("\n"),
+      resolveDir: resolve(
+        root,
+        "custom_components/occupied/frontend/src/lib/components/kumo",
+      ),
+      loader: "js",
+    }));
+
+    builder.onLoad({ filter: /\.svelte$/ }, async ({ path }) => {
+      const source = await readFile(path, "utf8");
+
+      const compiled = compile(source, {
+        filename: path,
+        generate: "client",
+        css: "injected",
+      });
+
+      return { contents: compiled.js.code, loader: "js" };
+    });
+
+    // Dependencies such as bits-ui ship runes in `.svelte.js` modules.
+    builder.onLoad({ filter: /\.svelte\.js$/ }, async ({ path }) => {
+      const compiled = compileModule(await readFile(path, "utf8"), {
+        filename: path,
+        generate: "client",
+      });
+
+      return { contents: compiled.js.code, loader: "js" };
+    });
+
+    builder.onLoad({ filter: /[/\\]app\.css$/ }, async ({ path }) => ({
+      contents: await tailwindStylesheet(path),
+      loader: "text",
+    }));
+  },
+};
+
 const check = process.argv.includes("--check");
 const testsOnly = process.argv.includes("--tests-only");
 
@@ -108,27 +201,10 @@ for (const directory of [
         target: "es2023",
         write: false,
         legalComments: "inline",
-        conditions: ["browser"],
+        conditions: ["svelte", "browser"],
         // The shared stylesheet is injected into the panel's shadow root.
         loader: { ".css": "text" },
-        plugins: [
-          {
-            name: "svelte",
-            setup(builder) {
-              builder.onLoad({ filter: /\.svelte$/ }, async ({ path }) => {
-                const source = await readFile(path, "utf8");
-
-                const compiled = compile(source, {
-                  filename: path,
-                  generate: "client",
-                  css: "injected",
-                });
-
-                return { contents: compiled.js.code, loader: "js" };
-              });
-            },
-          },
-        ],
+        plugins: [sveltePlugin],
       });
 
       emitted = bundle.outputFiles![0].text;

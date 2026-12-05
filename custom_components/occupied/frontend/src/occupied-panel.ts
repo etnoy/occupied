@@ -48,6 +48,28 @@ import { liveRunning, mergeLiveSession } from "./lib/utils/live-preview.js";
 
 type PanelConfig = { config?: { config_entry_id?: string } };
 
+// Browsers ignore @property inside shadow roots, and Tailwind's shadow, ring
+// and transform utilities depend on those registrations. Register them once
+// for the document; they only define custom property defaults.
+function registerStyleProperties() {
+  const id = "occupied-style-properties";
+
+  if (document.getElementById(id)) {
+    return;
+  }
+
+  const properties = styles.match(/@property\s+[\w-]+\s*\{[^}]*\}/g);
+
+  if (!properties) {
+    return;
+  }
+
+  const style = document.createElement("style");
+  style.id = id;
+  style.textContent = properties.join("\n");
+  document.head.append(style);
+}
+
 function isInstalledWarning(issue: Issue) {
   return (
     issue.severity === "warning" &&
@@ -396,6 +418,7 @@ export class OccupiedPanel extends HTMLElement {
     }
 
     if (!this.component) {
+      registerStyleProperties();
       const style = document.createElement("style");
       style.textContent = styles;
       this.shadowRoot.append(style);
