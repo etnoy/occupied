@@ -10,6 +10,7 @@ import {
 } from "../models/random-model.js";
 import { focusEditor } from "./step-editor-controller.js";
 import { setActionEntities } from "../utils/entity-settings.js";
+import { isBoolean } from "../utils/value-guards.js";
 export function openRandom(panel, entry) {
   if (panel.busy) {
     return;
@@ -91,7 +92,7 @@ export function createRandomEditorContext(panel) {
       },
       set(target, key, value) {
         if (options && (key === "showEndTime" || key === "showEndOffset")) {
-          options[key] = value;
+          options[key] = isBoolean(value) ? value : undefined;
           return true;
         }
         return Reflect.set(target, key, value);

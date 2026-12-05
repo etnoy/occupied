@@ -1,6 +1,6 @@
 // Generated from custom_components/occupied/frontend/src/lib/models/step-model.ts by pnpm run build. Do not edit.
 import { lookup } from "../utils/lookup.js";
-import { isString, isObject } from "../utils/value-guards.js";
+import { isString, isJsonObject } from "../utils/value-guards.js";
 import { remoteErrors } from "../utils/remote.js";
 import { en, translator } from "../i18n/translations.js";
 import {
@@ -37,6 +37,16 @@ const actionLabels = {
   "scene.turn_on": "activate_scene",
   ...Object.fromEntries(coverActions),
 };
+/**
+Parses a service or scene step's data field, which must be a JSON object.
+*/
+function serviceData(text) {
+  const data = JSON.parse(text);
+  if (!isJsonObject(data)) {
+    throw new TypeError("Expected service data to be a JSON object");
+  }
+  return data;
+}
 function stepDisplayName(step, catalog, t) {
   const action = editableEntityMapping(step)?.action || step.action || "";
   const label =
@@ -308,10 +318,7 @@ export function actionErrors(form) {
     }
   } else if (form.kind === "scene" || form.kind === "service") {
     try {
-      const data = JSON.parse(form.data);
-      if (!data || Array.isArray(data) || !isObject(data)) {
-        throw new TypeError("Expected service data to be a JSON object");
-      }
+      serviceData(form.data);
     } catch {
       errors.data = "service_data_error";
     }
@@ -524,7 +531,7 @@ export function buildAction(form) {
       "switch.turn_off",
     ].includes(action) &&
       form.stagger && { stagger: copy(form.stagger) }),
-    ...(form.kind !== "entities" && { data: JSON.parse(form.data) }),
+    ...(form.kind !== "entities" && { data: serviceData(form.data) }),
   };
 }
 export function dependentNames(program, id) {

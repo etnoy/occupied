@@ -11,8 +11,14 @@ function isString(value) {
 function isNumber(value) {
   return typeof value === "number";
 }
+function isBoolean(value) {
+  return typeof value === "boolean";
+}
 function isObject(value) {
   return value !== null && typeof value === "object";
+}
+function isJsonObject(value) {
+  return isObject(value) && !Array.isArray(value);
 }
 function isFunction(value) {
   return typeof value === "function";
@@ -13879,6 +13885,13 @@ var actionLabels = {
   "scene.turn_on": "activate_scene",
   ...Object.fromEntries(coverActions),
 };
+function serviceData(text2) {
+  const data = JSON.parse(text2);
+  if (!isJsonObject(data)) {
+    throw new TypeError("Expected service data to be a JSON object");
+  }
+  return data;
+}
 function stepDisplayName(step, catalog, t) {
   const action2 = editableEntityMapping(step)?.action || step.action || "";
   const label2 =
@@ -14143,10 +14156,7 @@ function actionErrors(form) {
     }
   } else if (form.kind === "scene" || form.kind === "service") {
     try {
-      const data = JSON.parse(form.data);
-      if (!data || Array.isArray(data) || !isObject(data)) {
-        throw new TypeError("Expected service data to be a JSON object");
-      }
+      serviceData(form.data);
     } catch {
       errors.data = "service_data_error";
     }
@@ -14358,7 +14368,7 @@ function buildAction(form) {
       "switch.turn_off",
     ].includes(action2) &&
       form.stagger && { stagger: copy(form.stagger) }),
-    ...(form.kind !== "entities" && { data: JSON.parse(form.data) }),
+    ...(form.kind !== "entities" && { data: serviceData(form.data) }),
   };
 }
 function dependentNames(program, id) {
@@ -20862,7 +20872,7 @@ function createRandomEditorContext(panel) {
       },
       set(target, key2, value) {
         if (options && (key2 === "showEndTime" || key2 === "showEndOffset")) {
-          options[key2] = value;
+          options[key2] = isBoolean(value) ? value : void 0;
           return true;
         }
         return Reflect.set(target, key2, value);

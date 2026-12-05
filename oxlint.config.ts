@@ -52,7 +52,6 @@ export default defineConfig({
     "unicorn/prefer-number-properties": "off",
     "typescript/no-unsafe-type-assertion": "off", // Temporary during migration
     "typescript/no-non-null-assertion": "off", // Temporary during migration
-    "typescript/no-unsafe-assignment": "off", // Temporary during migration
     "typescript/no-unsafe-return": "off", // Temporary during migration
     // Matches ESLint: error callbacks name their argument `cause`.
     "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],
