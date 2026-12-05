@@ -1,5 +1,6 @@
 import type { WebSocketMessage } from "@occupied/lib/types.js";
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";

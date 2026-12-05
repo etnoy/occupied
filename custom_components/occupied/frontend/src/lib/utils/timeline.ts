@@ -3,12 +3,8 @@ import { managedOffEntities } from "../models/run-condition.js";
 import { translator } from "../i18n/translations.js";
 import type { Program, Translate, Plan, PlannedEvent } from "../types.js";
 import type { HomeAssistantLocale } from "./time-format.js";
-import {
-  coverActions,
-  coverTarget,
-  isCoverAction,
-  type CoverPosition,
-} from "./cover.js";
+import { coverActions, coverTarget, isCoverAction } from "./cover.js";
+import type { CoverPosition } from "./cover.js";
 import { formatTimestamp, formatEventTime } from "./time-format.js";
 
 export function calendarDayPlan(

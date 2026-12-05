@@ -1,11 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  en,
-  sv,
-  translator,
-  type TranslationKey,
-} from "@occupied/lib/i18n/translations.js";
+import { en, sv, translator } from "@occupied/lib/i18n/translations.js";
+import type { TranslationKey } from "@occupied/lib/i18n/translations.js";
 import {
   actionErrors,
   stepEditor,

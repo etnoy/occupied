@@ -32,8 +32,8 @@ import {
   runConditionValue,
   actionFormTargets,
   offEntityConflictIssues,
-  type RunConditionForm,
 } from "./lib/models/run-condition.js";
+import type { RunConditionForm } from "./lib/models/run-condition.js";
 import styles from "./app.css";
 import { translator } from "./lib/i18n/translations.js";
 import { mount, unmount, flushSync } from "svelte";

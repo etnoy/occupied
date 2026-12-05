@@ -1,6 +1,7 @@
 import type { Action, TimingForm, Translate } from "../types.js";
 import { editableEntityMapping } from "./entity-settings.js";
-import { formatClock, type HomeAssistantLocale } from "./time-format.js";
+import { formatClock } from "./time-format.js";
+import type { HomeAssistantLocale } from "./time-format.js";
 import { durationSeconds } from "./util.js";
 
 /**

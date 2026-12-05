@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import type { HomeAssistant, Plan, Program, Translate } from "../../types.js";
-  import { timelineNow, type NowPosition } from "../../actions/timeline-now.js";
+  import { timelineNow } from "../../actions/timeline-now.js";
+  import type { NowPosition } from "../../actions/timeline-now.js";
   import { timelineTooltip } from "../../actions/timeline-tooltip.js";
   import { timelineMarkers } from "../../actions/timeline-markers.js";
   import { historyChartProperties } from "../../actions/history-chart.js";
