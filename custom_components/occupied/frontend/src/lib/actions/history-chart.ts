@@ -1,9 +1,10 @@
 import { properties } from "./dom.js";
 import type { PreviewHistoryEntity } from "../utils/timeline.js";
+import type { HomeAssistant } from "../types.js";
 
 export interface HistoryChartProperties {
   data?: Array<PreviewHistoryEntity>;
-  hass?: import("../types.js").HomeAssistant;
+  hass?: HomeAssistant;
   names?: Record<string, string>;
   startTime?: Date;
   endTime?: Date;

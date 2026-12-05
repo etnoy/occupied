@@ -1,3 +1,5 @@
+import type { OccupiedPanel } from "../occupied-panel.js";
+
 export type Path = Array<string | number>;
 
 export type Translate = (key: string) => string;
@@ -529,7 +531,7 @@ export type Tab = "steps" | "settings" | "preview";
 
 declare global {
   interface HTMLElementTagNameMap {
-    "occupied-panel": import("../occupied-panel.js").OccupiedPanel;
+    "occupied-panel": OccupiedPanel;
     "ha-selector": HaSelector;
     "ha-generic-picker": HaGenericPicker;
   }

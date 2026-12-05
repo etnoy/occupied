@@ -3,6 +3,7 @@ import type {
   Action,
   ActionForm,
   Catalog,
+  JsonValue,
   WebSocketResponses,
   WebSocketMessage,
 } from "../types.js";
@@ -41,7 +42,7 @@ export function actionTargetSummary(
 }
 
 export function actionYaml(
-  value: Action | ActionForm | Array<Action> | import("../types.js").JsonValue,
+  value: Action | ActionForm | Array<Action> | JsonValue,
   level = 0,
 ): string {
   const pad = "  ".repeat(level);

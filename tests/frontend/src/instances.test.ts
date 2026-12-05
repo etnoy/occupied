@@ -2239,12 +2239,11 @@ void test("direct action previews validate unsaved actions and surface execution
     const originalDraft = structuredClone(f.panel.draft);
     const requests: Array<WebSocketMessage> = [];
 
-    let result: import("@occupied/lib/types.js").WebSocketResponses["action_preview"] =
-      {
-        valid: true,
-        calls: [],
-        outcomes: [{ status: "dispatched" }],
-      };
+    let result: WebSocketResponses["action_preview"] = {
+      valid: true,
+      calls: [],
+      outcomes: [{ status: "dispatched" }],
+    };
 
     const callWS = f.panel._hass.callWS;
     f.panel._hass.callWS = <T>(message: WebSocketMessage): Promise<T> => {

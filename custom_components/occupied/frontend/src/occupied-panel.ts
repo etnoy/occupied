@@ -21,6 +21,7 @@ import type {
   RandomForm,
   LivePreviewSession,
   Plan,
+  JsonValue,
 } from "./lib/types.js";
 import { scheduleToday } from "./lib/utils/time-format.js";
 import { errorMessage } from "./lib/utils/util.js";
@@ -1084,11 +1085,7 @@ export class OccupiedPanel extends HTMLElement {
     this.flush();
   }
 
-  change(
-    path: Path,
-    value: Program | import("./lib/types.js").JsonValue | undefined,
-    rerender = false,
-  ) {
+  change(path: Path, value: Program | JsonValue | undefined, rerender = false) {
     if (this.recovering) {
       return;
     }
