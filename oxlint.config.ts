@@ -56,7 +56,8 @@ export default defineConfig({
     "prefer-promise-reject-errors": "off", // Temporary during migration
     "typescript/no-unsafe-assignment": "off", // Temporary during migration
     "typescript/no-unsafe-return": "off", // Temporary during migration
-    "unicorn/catch-error-name": "off", // Temporary during migration
+    // Matches ESLint: error callbacks name their argument `cause`.
+    "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],
     "@nkzw/no-instanceof": "off", // Temporary during migration
   },
   overrides: [
