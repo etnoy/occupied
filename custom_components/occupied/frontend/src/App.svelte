@@ -216,9 +216,9 @@
           {@const status = instanceStatus(instance)}
           <div class="panel-title">
             <h1>{instance.name}</h1>
-            <Badge appearance="dot" variant={status.variant}
-              >{t(status.label)}</Badge
-            >
+            <Badge appearance="dot" variant={status.variant}>
+              {t(status.label)}
+            </Badge>
           </div>
         {/if}
         <nav aria-label={t("occupied")}>
@@ -274,9 +274,9 @@
             {:else if !hasProgram(panel)}
               <!-- Initial loads recover automatically; keep an existing view mounted. -->
             {:else if panel.recovering && panel.tab !== "settings"}
-              <button type="button" onclick={() => panel.navigate("settings")}
-                >{t("settings")}</button
-              >
+              <button type="button" onclick={() => panel.navigate("settings")}>
+                {t("settings")}
+              </button>
             {:else if panel.stepEditor && !panel.stepEditor.existing}
               <StepEditor {panel} {revision} />
             {:else if panel.randomEditor && !panel.randomEditor.existing}

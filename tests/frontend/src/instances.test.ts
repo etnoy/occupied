@@ -50,6 +50,9 @@ async function fixture(startupState?: string, reportedState = startupState) {
       "CSS",
       "document",
       "removeEventListener",
+      "Node",
+      "Element",
+      "Text",
     ].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
   );
 
@@ -57,7 +60,21 @@ async function fixture(startupState?: string, reportedState = startupState) {
     accepted = false,
     confirmations = 0;
 
+  // Svelte initializes its DOM helpers from these prototypes when the bundle is imported.
+  class StubNode {
+    get firstChild() {
+      return null;
+    }
+
+    get nextSibling() {
+      return null;
+    }
+  }
+
   Object.defineProperties(globalThis, {
+    Node: { configurable: true, value: StubNode },
+    Element: { configurable: true, value: class extends StubNode {} },
+    Text: { configurable: true, value: class extends StubNode {} },
     document: { configurable: true, value: { removeEventListener() {} } },
     removeEventListener: { configurable: true, value() {} },
     CSS: { configurable: true, value: { escape: (value: string) => value } },

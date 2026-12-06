@@ -70,12 +70,12 @@
     />
     <span class="step-lamp" data-lamp="mixed" aria-hidden="true"></span>
     <span class="step-row-content">
-      <span class="step-row-heading"
-        ><strong>{entry.name}</strong>{#if disabled}
-          <span class="step-status-badge">{t("disabled")}</span>{/if}</span
-      >
-      <span class="hint"
-        >{t("random_event")} ·
+      <span class="step-row-heading">
+        <strong>{entry.name}</strong>{#if disabled}
+          <span class="step-status-badge">{t("disabled")}</span>{/if}
+      </span>
+      <span class="hint">
+        {t("random_event")} ·
         {entitySummary(
           panel.catalog,
           [
@@ -85,8 +85,8 @@
             ]),
           ],
           t,
-        )}</span
-      >
+        )}
+      </span>
       {#if warnings.length}
         <span class="step-row-warning" id={`random-warning-${entry.id}`}>
           <ha-icon icon="mdi:alert-outline" aria-hidden="true"></ha-icon>
@@ -95,8 +95,8 @@
           </span>
         </span>
       {:else if !editing}
-        <span class="sr-only"
-          >{timingExplanation(
+        <span class="sr-only">
+          {timingExplanation(
             timingForm(entry.start),
             entries,
             t,
@@ -116,8 +116,8 @@
               includeHints: false,
               locale: panel._hass.locale,
             },
-          )}</span
-        >{/if}
+          )}
+        </span>{/if}
     </span>
     <span class="step-row-aside" aria-hidden="true">
       <span class="step-row-days">{scheduleDaysLabel(entry.days, t)}</span>

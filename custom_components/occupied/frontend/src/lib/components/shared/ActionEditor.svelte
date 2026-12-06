@@ -303,8 +303,10 @@
 
             form.data = JSON.stringify(example, null, 2);
             context.changed("data");
-          }}>{t("insert_service_example")}</button
+          }}
         >
+          {t("insert_service_example")}
+        </button>
       {/if}
     </div>
   {/if}

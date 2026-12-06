@@ -77,16 +77,16 @@
       <div class="live-line">
         <strong>{t(liveSessionStatus(session))}</strong>
         {#if lastResult}
-          <Badge appearance="dot" variant={resultVariant(lastResult)}
-            >{t(lastResult)}</Badge
-          >
+          <Badge appearance="dot" variant={resultVariant(lastResult)}>
+            {t(lastResult)}
+          </Badge>
         {/if}
       </div>
       <div class="live-line live-meta">
         <span class="live-progress">
-          <span class="live-meter" aria-hidden="true"
-            ><span style={`width:${progress}%`}></span></span
-          >
+          <span class="live-meter" aria-hidden="true">
+            <span style={`width:${progress}%`}></span>
+          </span>
           {t("live_preview_progress")
             .replace("{done}", () => String(session.cursor))
             .replace("{total}", () => String(session.total))}
@@ -109,11 +109,11 @@
           <strong>{session.next_group.title}</strong>
           {#if nextTargets}<span class="hint">· {nextTargets}</span>{/if}
           {#if tick?.tick}
-            <span class="hint"
-              >· {t("tick_progress")
+            <span class="hint">
+              · {t("tick_progress")
                 .replace("{tick}", () => String(tick.tick))
-                .replace("{count}", () => String(tick.tick_count))}</span
-            >
+                .replace("{count}", () => String(tick.tick_count))}
+            </span>
           {/if}
         </p>
       {/if}
@@ -124,8 +124,9 @@
       <Button
         disabled={panel.liveStopping || session?.state === "stopping"}
         onclick={() => panel.stopLivePreview()}
-        >{t(panel.liveStopping ? "stopping" : "stop")}</Button
       >
+        {t(panel.liveStopping ? "stopping" : "stop")}
+      </Button>
       <Button
         variant="primary"
         disabled={!panel.liveReady ||
@@ -142,15 +143,17 @@
         <Button
           disabled={panel.busy || panel.liveBusy || !panel.liveReady}
           onclick={() => panel.resumeScheduling()}
-          >{t("resume_scheduling")}</Button
         >
+          {t("resume_scheduling")}
+        </Button>
       {/if}
       <Button
         variant="primary"
         disabled={!canStart}
         onclick={() => panel.startLivePreview()}
-        >{t(session ? "run_again" : "start_live_preview")}</Button
       >
+        {t(session ? "run_again" : "start_live_preview")}
+      </Button>
     {/if}
   </div>
   {#if session?.state === "interrupted"}

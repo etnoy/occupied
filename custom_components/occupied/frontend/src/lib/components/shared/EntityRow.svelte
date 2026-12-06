@@ -304,8 +304,10 @@
                   `[data-property="${CSS.escape(item.key)}"] ha-selector`,
                 ) as HTMLElement
               )?.focus();
-            }}>{item.label}</button
+            }}
           >
+            {item.label}
+          </button>
         {/each}
       </div>
     {/if}
@@ -387,8 +389,10 @@
         onclick={() => {
           setValue(item.key);
           trigger?.focus();
-        }}>×</button
+        }}
       >
+        ×
+      </button>
     </div>
   {/each}
 </div>

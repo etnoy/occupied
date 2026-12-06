@@ -162,8 +162,10 @@
           panel.liveRunning ||
           panel.liveBusy ||
           date === today}
-        onclick={() => panel.selectPreviewDate(today)}>{t("today")}</button
+        onclick={() => panel.selectPreviewDate(today)}
       >
+        {t("today")}
+      </button>
       <!-- HA supplies a keyboard-accessible button inside its shadow root. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <ha-icon-button

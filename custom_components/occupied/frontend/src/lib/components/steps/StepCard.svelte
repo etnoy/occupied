@@ -79,10 +79,10 @@
           <span class="step-status-badge">{t("disabled")}</span>
         {/if}
       </span>
-      <span class="hint"
-        >{actionSummary(entry, t)} ·
-        {entitySummary(panel.catalog, actionTargets(entry), t)}</span
-      >
+      <span class="hint">
+        {actionSummary(entry, t)} ·
+        {entitySummary(panel.catalog, actionTargets(entry), t)}
+      </span>
       {#if warnings.length}
         <span class="step-row-warning" id={`step-warning-${entry.id}`}>
           <ha-icon icon="mdi:alert-outline" aria-hidden="true"></ha-icon>

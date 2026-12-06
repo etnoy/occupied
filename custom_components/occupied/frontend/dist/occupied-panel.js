@@ -5428,7 +5428,7 @@ var node_env = globalThis.process?.env?.NODE_ENV;
 var dev_fallback_default =
   node_env && !node_env.toLowerCase().startsWith("prod");
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/shared/utils.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/shared/utils.js
 var is_array = Array.isArray;
 var index_of = Array.prototype.indexOf;
 var includes = Array.prototype.includes;
@@ -5472,8 +5472,21 @@ function to_array(value, n) {
   if (Array.isArray(value)) {
     return value;
   }
-  if (n === void 0 || !(Symbol.iterator in value)) {
+  if (n === void 0) {
     return Array.from(value);
+  }
+  if (!(Symbol.iterator in value)) {
+    const length = Math.min(
+      n,
+      /** @type {ArrayLike<T>} */
+      value.length,
+    );
+    return Array.from(
+      { length },
+      (_, i) =>
+        /** @type {ArrayLike<T>} */
+        value[i],
+    );
   }
   const array = [];
   for (const element2 of value) {
@@ -5483,7 +5496,7 @@ function to_array(value, n) {
   return array;
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/constants.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/constants.js
 var DERIVED = 1 << 1;
 var EFFECT = 1 << 2;
 var RENDER_EFFECT = 1 << 3;
@@ -5510,6 +5523,8 @@ var EFFECT_OFFSCREEN = 1 << 25;
 var REACTION_IS_UPDATING = 1 << 21;
 var ASYNC = 1 << 22;
 var ERROR_VALUE = 1 << 23;
+var HAS_ABORT_CONTROLLER = 1 << 27;
+var ASSIGNED = 1 << 26;
 var STATE_SYMBOL = /* @__PURE__ */ Symbol("$state");
 var COMPONENT_SYMBOL = /* @__PURE__ */ Symbol("component");
 var LEGACY_PROPS = /* @__PURE__ */ Symbol("legacy props");
@@ -5533,8 +5548,17 @@ var IS_XHTML =
 var ELEMENT_NODE = 1;
 var TEXT_NODE = 3;
 var COMMENT_NODE = 8;
+var DOCUMENT_FRAGMENT_NODE = 11;
+var CUSTOM_RENDERER_NODE_TYPE_MAP =
+  /** @type {const} */
+  {
+    fragment: DOCUMENT_FRAGMENT_NODE,
+    element: ELEMENT_NODE,
+    text: TEXT_NODE,
+    comment: COMMENT_NODE,
+  };
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/constants.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/constants.js
 var EACH_ITEM_REACTIVE = 1;
 var EACH_INDEX_REACTIVE = 1 << 1;
 var EACH_IS_CONTROLLED = 1 << 2;
@@ -5564,7 +5588,7 @@ var NAMESPACE_HTML = "http://www.w3.org/1999/xhtml";
 var NAMESPACE_SVG = "http://www.w3.org/2000/svg";
 var ATTACHMENT_KEY = "@attach";
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/warnings.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/warnings.js
 var bold = "font-weight: bold";
 var normal = "font-weight: normal";
 function await_reactivity_loss(name) {
@@ -5684,8 +5708,21 @@ https://svelte.dev/e/svelte_boundary_reset_noop`,
     console.warn(`https://svelte.dev/e/svelte_boundary_reset_noop`);
   }
 }
+function svelte_element_invalid_namespace(tag2) {
+  if (dev_fallback_default) {
+    console.warn(
+      `%c[svelte] svelte_element_invalid_namespace
+%c\`<svelte:element this={'${tag2}'}>\` will be created without the SVG namespace. Add an \`xmlns="http://www.w3.org/2000/svg"\` attribute to this element or an ancestor \`<svelte:element>\`
+https://svelte.dev/e/svelte_element_invalid_namespace`,
+      bold,
+      normal,
+    );
+  } else {
+    console.warn(`https://svelte.dev/e/svelte_element_invalid_namespace`);
+  }
+}
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/hydration.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/hydration.js
 var hydrating = false;
 function set_hydrating(value) {
   hydrating = value;
@@ -5720,43 +5757,39 @@ function next(count = 1) {
   }
 }
 function skip_nodes(remove = true) {
-  var depth = 0;
+  var depth2 = 0;
   var node = hydrate_node;
   while (true) {
-    if (node.nodeType === COMMENT_NODE) {
-      var data =
-        /** @type {Comment} */
-        node.data;
+    if (node_type(node) === COMMENT_NODE) {
+      var data = get_node_value(node) ?? "";
       if (data === HYDRATION_END) {
-        if (depth === 0) return node;
-        depth -= 1;
+        if (depth2 === 0) return node;
+        depth2 -= 1;
       } else if (
         data === HYDRATION_START ||
-        data === HYDRATION_START_ELSE || // "[1", "[2", etc. for if blocks
+        data === HYDRATION_START_ELSE || // "[?" followed by the serialized error, for failed boundaries
+        data.startsWith(HYDRATION_START_FAILED) || // "[1", "[2", etc. for if blocks
         (data[0] === "[" && !isNaN(Number(data.slice(1))))
       ) {
-        depth += 1;
+        depth2 += 1;
       }
     }
     var next2 =
       /** @type {TemplateNode} */
       get_next_sibling(node);
-    if (remove) node.remove();
+    if (remove) remove_node(node);
     node = next2;
   }
 }
 function read_hydration_instruction(node) {
-  if (!node || node.nodeType !== COMMENT_NODE) {
+  if (!node || node_type(node) !== COMMENT_NODE) {
     hydration_mismatch();
     throw HYDRATION_ERROR;
   }
-  return (
-    /** @type {Comment} */
-    node.data
-  );
+  return get_node_value(node) ?? "";
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/reactivity/equality.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/reactivity/equality.js
 function equals(value) {
   return value === this.v;
 }
@@ -5771,7 +5804,7 @@ function safe_equals(value) {
   return !safe_not_equal(value, this.v);
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/shared/errors.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/shared/errors.js
 function invariant_violation(message) {
   if (dev_fallback_default) {
     const error = new Error(`invariant_violation
@@ -5795,16 +5828,18 @@ https://svelte.dev/e/lifecycle_outside_component`);
   }
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/errors.js
-function async_derived_orphan() {
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/errors.js
+function custom_renderer_unsupported_operation(operation) {
   if (dev_fallback_default) {
-    const error = new Error(`async_derived_orphan
-Cannot create a \`$derived(...)\` with an \`await\` expression outside of an effect tree
-https://svelte.dev/e/async_derived_orphan`);
+    const error = new Error(`custom_renderer_unsupported_operation
+\`${operation}\` is not supported when rendering with a custom renderer
+https://svelte.dev/e/custom_renderer_unsupported_operation`);
     error.name = "Svelte error";
     throw error;
   } else {
-    throw new Error(`https://svelte.dev/e/async_derived_orphan`);
+    throw new Error(
+      `https://svelte.dev/e/custom_renderer_unsupported_operation`,
+    );
   }
 }
 function derived_references_self() {
@@ -5893,6 +5928,17 @@ https://svelte.dev/e/hydration_failed`);
     throw error;
   } else {
     throw new Error(`https://svelte.dev/e/hydration_failed`);
+  }
+}
+function invalid_bundler_config() {
+  if (dev_fallback_default) {
+    const error = new Error(`invalid_bundler_config
+Svelte's DOM operations have not been initialized. This can happen if a bundler incorrectly removes side-effect-only imports. Check the \`sideEffects\` setting in your package.json
+https://svelte.dev/e/invalid_bundler_config`);
+    error.name = "Svelte error";
+    throw error;
+  } else {
+    throw new Error(`https://svelte.dev/e/invalid_bundler_config`);
   }
 }
 function invalid_snippet() {
@@ -5984,30 +6030,48 @@ https://svelte.dev/e/svelte_boundary_reset_onerror`);
   }
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/flags/index.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/flags/index.js
 var async_mode_flag = false;
 var legacy_mode_flag = false;
 var tracing_mode_flag = false;
+var custom_renderers_flag = false;
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dev/tracing.js
-var tracing_expressions = null;
-function tag(source2, label2) {
-  source2.label = label2;
-  tag_proxy(source2.v, label2);
-  return source2;
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/task.js
+var micro_tasks = [];
+function run_micro_tasks() {
+  var tasks = micro_tasks;
+  micro_tasks = [];
+  run_all(tasks);
 }
-function tag_proxy(value, label2) {
-  value?.[PROXY_PATH_SYMBOL]?.(label2);
-  return value;
+function queue_micro_task(fn) {
+  if (micro_tasks.length === 0 && !is_flushing_sync) {
+    var tasks = micro_tasks;
+    queueMicrotask(() => {
+      if (tasks === micro_tasks) run_micro_tasks();
+    });
+  }
+  micro_tasks.push(fn);
 }
-function label(value) {
-  if (typeof value === "symbol") return `Symbol(${value.description})`;
-  if (typeof value === "function") return "<function>";
-  if (typeof value === "object" && value) return "<object>";
-  return String(value);
+function flush_tasks() {
+  while (micro_tasks.length > 0) {
+    run_micro_tasks();
+  }
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/shared/dev.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/reactivity/status.js
+var STATUS_MASK = ~(DIRTY | MAYBE_DIRTY | CLEAN);
+function set_signal_status(signal, status) {
+  signal.f = (signal.f & STATUS_MASK) | status;
+}
+function update_derived_status(derived3) {
+  if ((derived3.f & CONNECTED) !== 0 || derived3.edges === null) {
+    set_signal_status(derived3, CLEAN);
+  } else {
+    set_signal_status(derived3, MAYBE_DIRTY);
+  }
+}
+
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/shared/dev.js
 function get_error(label2) {
   const error = new Error();
   const stack2 = get_stack();
@@ -6060,7 +6124,7 @@ function invariant(condition, message) {
   if (!condition) invariant_violation(message);
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/context.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/context.js
 var component_context = null;
 function set_component_context(context) {
   component_context = context;
@@ -6123,167 +6187,101 @@ function is_runes() {
   );
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/task.js
-var micro_tasks = [];
-function run_micro_tasks() {
-  var tasks = micro_tasks;
-  micro_tasks = [];
-  run_all(tasks);
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/custom-renderer/state.js
+var current_renderer = null;
+function set_renderer(value) {
+  current_renderer = value;
 }
-function queue_micro_task(fn) {
-  if (micro_tasks.length === 0 && !is_flushing_sync) {
-    var tasks = micro_tasks;
-    queueMicrotask(() => {
-      if (tasks === micro_tasks) run_micro_tasks();
-    });
+var depth = 0;
+var suspended_hydration_at = [];
+function push_renderer(value) {
+  var previous = current_renderer;
+  current_renderer = value;
+  depth += 1;
+  if (hydrating && value !== null) {
+    set_hydrating(false);
+    suspended_hydration_at.push(depth);
   }
-  micro_tasks.push(fn);
+  return previous;
 }
-function flush_tasks() {
-  while (micro_tasks.length > 0) {
-    run_micro_tasks();
+function pop_renderer(previous) {
+  if (suspended_hydration_at[suspended_hydration_at.length - 1] === depth) {
+    suspended_hydration_at.pop();
+    set_hydrating(true);
   }
+  depth -= 1;
+  current_renderer = previous;
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/reactivity/status.js
-var STATUS_MASK = ~(DIRTY | MAYBE_DIRTY | CLEAN);
-function set_signal_status(signal, status) {
-  signal.f = (signal.f & STATUS_MASK) | status;
-}
-function update_derived_status(derived3) {
-  if ((derived3.f & CONNECTED) !== 0 || derived3.deps === null) {
-    set_signal_status(derived3, CLEAN);
-  } else {
-    set_signal_status(derived3, MAYBE_DIRTY);
-  }
-}
-
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/reactivity/utils.js
-function defer_effect(effect2, dirty_effects, maybe_dirty_effects) {
-  if ((effect2.f & DIRTY) !== 0) {
-    dirty_effects.add(effect2);
-  } else if ((effect2.f & MAYBE_DIRTY) !== 0) {
-    maybe_dirty_effects.add(effect2);
-  }
-  set_signal_status(effect2, CLEAN);
-}
-
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/elements/misc.js
-function autofocus(dom, value) {
-  if (value) {
-    const body = document.body;
-    dom.autofocus = true;
-    queue_micro_task(() => {
-      if (document.activeElement === body) {
-        dom.focus();
-      }
-    });
-  }
-}
-function remove_textarea_child(dom) {
-  if (hydrating && get_first_child(dom) !== null) {
-    clear_text_content(dom);
-  }
-}
-var listening_to_form_reset = false;
-function add_form_reset_listener() {
-  if (!listening_to_form_reset) {
-    listening_to_form_reset = true;
-    document.addEventListener(
-      "reset",
-      (evt) => {
-        Promise.resolve().then(() => {
-          if (!evt.defaultPrevented) {
-            for (const e of /**@type {HTMLFormElement} */
-            evt.target.elements) {
-              e[FORM_RESET_HANDLER]?.();
-            }
-          }
-        });
-      },
-      // In the capture phase to guarantee we get noticed of it (no possibility of stopPropagation)
-      { capture: true },
-    );
-  }
-}
-
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/elements/bindings/shared.js
-function without_reactive_context(fn) {
-  var previous_reaction = active_reaction;
-  var previous_effect = active_effect;
-  set_active_reaction(null);
-  set_active_effect(null);
-  try {
-    return fn();
-  } finally {
-    set_active_reaction(previous_reaction);
-    set_active_effect(previous_effect);
-  }
-}
-
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/reactivity/async.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/reactivity/async.js
 function flatten(blockers, sync, async2, fn) {
-  const d = is_runes() ? derived : derived_safe_equal;
-  var pending2 = blockers.filter((b) => !b.settled);
-  var deriveds = sync.map(d);
+  var parent =
+    /** @type {Effect} */
+    active_effect;
+  var deriveds = sync.map(is_runes() ? derived : derived_safe_equal);
   if (dev_fallback_default) {
-    deriveds.forEach((d2, i) => {
-      d2.label = sync[i]
+    deriveds.forEach((d, i) => {
+      d.label = sync[i]
         .toString()
         .replace("() => ", "")
         .replaceAll("$.eager(() => ", "$state.eager(")
         .replace(/\$\.get\((.+?)\)/g, (_, id) => id);
     });
   }
-  if (async2.length === 0 && pending2.length === 0) {
+  if (!async_mode_flag) {
     fn(deriveds);
     return;
   }
-  var parent =
-    /** @type {Effect} */
-    active_effect;
-  var restore = capture();
-  var blocker_promise =
-    pending2.length === 1
-      ? pending2[0].promise
-      : pending2.length > 1
-        ? Promise.all(pending2.map((b) => b.promise))
-        : null;
-  function finish(async3) {
-    if ((parent.f & DESTROYED) !== 0) {
-      return;
-    }
-    restore();
-    try {
-      fn([...deriveds, ...async3]);
-    } catch (error) {
-      invoke_error_boundary(error, parent);
-    }
-    unset_context();
-  }
-  var decrement_pending = increment_pending();
-  if (async2.length === 0) {
-    blocker_promise.then(() => finish([])).finally(decrement_pending);
-    return;
-  }
-  function run3() {
-    Promise.all(async2.map((expression) => async_derived(expression)))
-      .then(finish)
-      .catch((error) => invoke_error_boundary(error, parent))
-      .finally(decrement_pending);
-  }
-  if (blocker_promise) {
-    blocker_promise.then(() => {
+  var pending2 = blockers.filter((b) => !b.settled);
+  if (pending2.length > 0) {
+    var restore = capture();
+    var decrement_pending = increment_pending();
+    var p =
+      pending2.length === 1
+        ? pending2[0].promise
+        : Promise.all(pending2.map((b) => b.promise));
+    p.then(() => {
       if ((parent.f & DESTROYED) !== 0) {
-        decrement_pending();
         return;
       }
-      restore();
-      run3();
+      restore(pending2[0].run.get_batch());
+      try {
+        run3();
+      } catch (error) {
+        invoke_error_boundary(error, parent);
+      }
       unset_context();
-    });
+    }).finally(decrement_pending);
   } else {
     run3();
+  }
+  function run3() {
+    if (blockers.some((b) => b.failed)) return;
+    if (async2.length === 0) {
+      fn(deriveds);
+      return;
+    }
+    var signals = async2.map((fn2) => async_expression(fn2));
+    var effect2 = null;
+    block(() => {
+      for (var s of signals) {
+        if (is_uninitialized(s)) {
+          get(s);
+          return;
+        }
+      }
+      if (effect2 !== null) {
+        current_batch.revalidate_branch(effect2);
+      } else {
+        effect2 = branch(() => {
+          try {
+            fn([...deriveds, ...signals]);
+          } catch (error) {
+            invoke_error_boundary(error, parent);
+          }
+        });
+      }
+    }, EFFECT_TRANSPARENT);
   }
 }
 function capture() {
@@ -6292,19 +6290,22 @@ function capture() {
     active_effect;
   var previous_reaction = active_reaction;
   var previous_component_context = component_context;
-  var previous_batch2 =
+  var previous_batch =
     /** @type {Batch} */
     current_batch;
+  var previous_renderer = custom_renderers_flag ? current_renderer : null;
   if (dev_fallback_default) {
     var previous_dev_stack = dev_stack;
   }
-  return function restore(activate_batch = true) {
+  return function restore(batch = previous_batch) {
     set_active_effect(previous_effect);
     set_active_reaction(previous_reaction);
     set_component_context(previous_component_context);
-    if (activate_batch && (previous_effect.f & DESTROYED) === 0) {
-      previous_batch2?.activate();
-      previous_batch2?.apply();
+    if (custom_renderers_flag) {
+      set_renderer(previous_renderer);
+    }
+    if (batch !== null && (previous_effect.f & DESTROYED) === 0) {
+      merge_target(batch).activate();
     }
     if (dev_fallback_default) {
       set_reactivity_loss_tracker(null);
@@ -6318,30 +6319,55 @@ function unset_context(deactivate_batch = true) {
   set_active_effect(null);
   set_active_reaction(null);
   set_component_context(null);
+  if (custom_renderers_flag) {
+    set_renderer(null);
+  }
   if (deactivate_batch) current_batch?.deactivate();
   if (dev_fallback_default) {
     set_reactivity_loss_tracker(null);
     set_dev_stack(null);
   }
 }
+var current_runner = null;
 function increment_pending() {
   var effect2 =
     /** @type {Effect} */
     active_effect;
   var boundary2 = effect2.b;
-  var batch =
+  var batch = merge_target(
     /** @type {Batch} */
-    current_batch;
-  var blocking = !!boundary2?.is_rendered();
-  boundary2?.update_pending_count(1, batch);
-  batch.increment(blocking, effect2);
+    current_batch,
+  );
+  var pending2 = boundary2;
+  while (pending2 && !pending2.is_pending) {
+    pending2 = pending2.parent;
+  }
+  batch.increment(effect2);
+  pending2?.increment(effect2, batch);
+  boundary2?.update_effect_pending(1);
   return () => {
-    boundary2?.update_pending_count(-1, batch);
-    batch.decrement(blocking, effect2);
+    boundary2?.update_effect_pending(-1);
+    merge_target(batch).decrement(effect2);
+    pending2?.decrement(effect2, batch);
   };
 }
+function merge_target(batch) {
+  while (batch.merged !== null) batch = batch.merged;
+  return batch;
+}
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/reactivity/deriveds.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dev/debug.js
+function stringify_derived(fn) {
+  return `{${fn
+    .toString()
+    .replace(/^async \(\) => /, "")
+    .replace(/^\(/, "")
+    .replace(/\$\.get\((.+?)\)/g, (_, name) => name)
+    .replace(/\$\.track_reactivity_loss\((.+?)\)\(\)/g, (_, name) => name)
+    .replace(/\)$/, "")}}`;
+}
+
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/reactivity/deriveds.js
 var reactivity_loss_tracker = null;
 function set_reactivity_loss_tracker(v) {
   reactivity_loss_tracker = v;
@@ -6356,6 +6382,8 @@ function derived(fn) {
   const signal = {
     ctx: component_context,
     deps: null,
+    dv: null,
+    edges: null,
     effects: null,
     equals,
     f: flags2,
@@ -6376,24 +6404,25 @@ function derived(fn) {
 }
 var OBSOLETE = /* @__PURE__ */ Symbol("obsolete");
 // @__NO_SIDE_EFFECTS__
-function async_derived(fn, label2, location2) {
-  let parent =
-    /** @type {Effect | null} */
-    active_effect;
-  if (parent === null) {
-    async_derived_orphan();
-  }
-  var promise =
-    /** @type {Promise<V>} */
-    /** @type {unknown} */
-    void 0;
+function async_expression(fn, label2, location2, onready) {
   var signal = source(
     /** @type {V} */
     UNINITIALIZED,
   );
-  if (dev_fallback_default) signal.label = label2 ?? fn.toString();
-  var should_suspend = !active_reaction;
+  signal.f |= ASYNC;
+  if (dev_fallback_default) signal.label = label2 ?? stringify_derived(fn);
   var deferreds = /* @__PURE__ */ new Set();
+  var runner = current_runner;
+  var resolver = runner && current_batch;
+  var waiting = runner && [];
+  function flush_waiting(continued = false) {
+    var fns =
+      /** @type {Array<() => void>} */
+      waiting;
+    waiting = continued ? null : [];
+    if (continued) resolver = null;
+    for (const fn2 of fns) fn2();
+  }
   async_effect(() => {
     var effect2 =
       /** @type {Effect} */
@@ -6406,16 +6435,29 @@ function async_derived(fn, label2, location2) {
       };
     }
     var d = deferred();
-    promise = d.promise;
     try {
-      Promise.resolve(fn())
-        .then(d.resolve, (e) => {
-          if (e !== STALE_REACTION) d.reject(e);
-        })
+      var result = fn();
+      if (result === UNINITIALIZED) return;
+      var promise = Promise.resolve(result);
+      var abort_signal2 = abort_controller?.signal;
+      promise
+        .then(
+          (value) => {
+            if (!abort_signal2?.aborted) d.resolve(value);
+          },
+          (e) => {
+            if (
+              abort_signal2?.aborted ||
+              (e === STALE_REACTION && runner === null)
+            ) {
+              return;
+            }
+            d.reject(e === STALE_REACTION ? OBSOLETE : e);
+          },
+        )
         .finally(unset_context);
     } catch (error) {
       d.reject(error);
-      unset_context();
     }
     if (dev_fallback_default) {
       if (reactivity_loss_tracker) {
@@ -6435,61 +6477,76 @@ function async_derived(fn, label2, location2) {
     var batch =
       /** @type {Batch} */
       current_batch;
-    if (should_suspend) {
-      if ((effect2.f & REACTION_RAN) !== 0) {
-        var decrement_pending = increment_pending();
-      }
-      if (
-        // boundary can be null if the async derived is inside an $effect.root not connected to the component render tree
-        parent.b?.is_rendered()
-      ) {
-        batch.async_deriveds.get(effect2)?.reject(OBSOLETE);
-      } else {
-        for (const d2 of deferreds.values()) {
-          d2.reject(OBSOLETE);
-        }
-      }
-      deferreds.add(d);
-      batch.async_deriveds.set(effect2, d);
-    }
+    var decrement_pending = increment_pending();
+    batch.async_deriveds.get(effect2)?.reject(OBSOLETE);
+    deferreds.add(d);
+    batch.async_deriveds.set(effect2, d);
     const handler = (value, error = void 0) => {
       if (dev_fallback_default) {
+        invariant(view_batch === null, "Batch is currently active");
         reactivity_loss_tracker = null;
       }
-      decrement_pending?.();
-      deferreds.delete(d);
-      if (error === OBSOLETE) return;
-      batch.activate();
-      if (error) {
-        signal.f |= ERROR_VALUE;
-        internal_set(signal, error);
-      } else {
-        if ((signal.f & ERROR_VALUE) !== 0) {
-          signal.f ^= ERROR_VALUE;
-        }
-        if (
-          dev_fallback_default &&
-          location2 !== void 0 &&
-          !signal.equals(value)
-        ) {
-          recent_async_deriveds.add(signal);
-          setTimeout(() => {
-            if (
-              recent_async_deriveds.has(signal) &&
-              (effect2.f & DESTROYED) === 0
-            ) {
-              await_waterfall(
-                /** @type {string} */
-                signal.label,
-                location2,
-              );
-              recent_async_deriveds.delete(signal);
-            }
+      if (waiting !== null && error !== OBSOLETE) {
+        resolver ??= batch;
+        if (merge_target(batch) !== merge_target(resolver)) {
+          waiting.push(() => {
+            var obsolete =
+              (effect2.f & DESTROYED) !== 0 ||
+              (batch.linked
+                ? batch.async_deriveds.get(effect2) !== d
+                : !merge_target(batch).linked);
+            handler(value, obsolete ? OBSOLETE : error);
           });
+          return;
         }
-        internal_set(signal, value);
       }
-      batch.deactivate();
+      decrement_pending();
+      deferreds.delete(d);
+      if (error) {
+        if (
+          waiting !== null &&
+          resolver !== null &&
+          (deferreds.size > 0 || error === OBSOLETE) &&
+          merge_target(resolver) === merge_target(batch) &&
+          merge_target(batch).async_deriveds.get(effect2) === d
+        ) {
+          resolver = null;
+          flush_waiting();
+          return;
+        } else if (error === OBSOLETE) {
+          return;
+        }
+      }
+      var same =
+        signal.equals(value) && !error && (signal.f & ERROR_VALUE) === 0;
+      merge_target(batch).capture(signal, error ?? value, same, !!error);
+      if (runner !== null) {
+        runner.switch(batch);
+        runner.continued.push(() => flush_waiting(true));
+        runner = null;
+      }
+      onready?.(error);
+      onready = void 0;
+      if (
+        dev_fallback_default &&
+        location2 !== void 0 &&
+        !signal.equals(value)
+      ) {
+        recent_async_deriveds.add(signal);
+        setTimeout(() => {
+          if (
+            recent_async_deriveds.has(signal) &&
+            (effect2.f & DESTROYED) === 0
+          ) {
+            await_waterfall(
+              /** @type {string} */
+              signal.label,
+              location2,
+            );
+            recent_async_deriveds.delete(signal);
+          }
+        });
+      }
     };
     d.promise.then(handler, (e) => handler(null, e || "unknown"));
   });
@@ -6498,22 +6555,10 @@ function async_derived(fn, label2, location2) {
       d.reject(OBSOLETE);
     }
   });
-  if (dev_fallback_default) {
-    signal.f |= ASYNC;
-  }
-  return new Promise((fulfil) => {
-    function next2(p) {
-      function go() {
-        if (p === promise) {
-          fulfil(signal);
-        } else {
-          next2(promise);
-        }
-      }
-      p.then(go, go);
-    }
-    next2(promise);
-  });
+  return signal;
+}
+function is_uninitialized(signal) {
+  return (batch_values?.get(signal) ?? signal).v === UNINITIALIZED;
 }
 // @__NO_SIDE_EFFECTS__
 function user_derived(fn) {
@@ -6541,7 +6586,6 @@ function destroy_derived_effects(derived3) {
 }
 var stack = [];
 function execute_derived(derived3) {
-  var value;
   var prev_active_effect = active_effect;
   var parent = derived3.parent;
   if (
@@ -6551,75 +6595,98 @@ function execute_derived(derived3) {
     (parent.f & (DESTROYED | INERT)) !== 0
   ) {
     derived_inert();
+    update_derived_status(derived3);
     return derived3.v;
   }
+  if (dev_fallback_default && includes.call(stack, derived3)) {
+    derived_references_self();
+  }
   set_active_effect(parent);
+  var prev_eager_effects = eager_effects;
   if (dev_fallback_default) {
-    let prev_eager_effects = eager_effects;
     set_eager_effects(/* @__PURE__ */ new Set());
-    try {
-      if (includes.call(stack, derived3)) {
-        derived_references_self();
-      }
-      stack.push(derived3);
-      destroy_derived_effects(derived3);
-      value = update_reaction(derived3);
-    } finally {
-      set_active_effect(prev_active_effect);
+    stack.push(derived3);
+  }
+  try {
+    destroy_derived_effects(derived3);
+    return update_reaction(derived3);
+  } finally {
+    set_active_effect(prev_active_effect);
+    if (dev_fallback_default) {
       set_eager_effects(prev_eager_effects);
       stack.pop();
     }
-  } else {
-    try {
-      destroy_derived_effects(derived3);
-      value = update_reaction(derived3);
-    } finally {
-      set_active_effect(prev_active_effect);
-    }
   }
-  return value;
 }
-function update_derived(derived3) {
-  var value = execute_derived(derived3);
-  if (!derived3.equals(value)) {
-    derived3.wv = increment_write_version();
-    if (!current_batch?.is_fork || derived3.deps === null) {
-      if (current_batch !== null) {
-        current_batch.capture(derived3, value, true);
-        previous_batch?.capture(derived3, value, true);
-      } else {
-        derived3.v = value;
-      }
-      if (derived3.deps === null) {
-        set_signal_status(derived3, CLEAN);
-        return;
-      }
-    }
-  }
-  if (is_destroying_effect) {
-    return;
-  }
-  if (batch_values !== null) {
-    if (effect_tracking() || current_batch?.is_fork) {
-      batch_values.set(derived3, value);
-    }
+function update_derived(signal) {
+  var derived3 =
+    /** @type {Derived} */
+    signal;
+  if (!is_dirty(derived3)) return;
+  var records = view_batch?.records;
+  var record = records?.get(derived3);
+  if (record !== void 0 && is_current(record.deps, record.dv)) {
+    records.delete(derived3);
+    promote_record(derived3, record);
   } else {
-    update_derived_status(derived3);
+    execute_derived(derived3);
   }
+}
+function get_view(derived3) {
+  var cache =
+    /** @type {Map<Derived, Derived | DerivedRecord | BatchValue>} */
+    view_cache;
+  var entry = cache.get(derived3);
+  if (entry !== void 0) return entry;
+  if (derived_checks !== null && (derived3.f & CONNECTED) === 0) {
+    entry = get_view_check(derived3);
+    if (entry !== void 0) return entry;
+  }
+  var checks_version = derived_checks_version;
+  var batch =
+    /** @type {Batch} */
+    view_batch;
+  var written =
+    /** @type {Map<Value, BatchValue>} */
+    batch_values.get(derived3);
+  var held = written ?? derived3;
+  var assigned =
+    written === void 0 ? (derived3.f & ASSIGNED) !== 0 : written.assigned;
+  var record =
+    /** @type {DerivedRecord | undefined} */
+    batch.get_record(derived3);
+  if (assigned && !changed_since((record ?? derived3).deps, held.wv)) {
+    entry = held;
+  } else if (record !== void 0 && is_current(record.deps, record.dv)) {
+    entry = record;
+  } else if (
+    written === void 0 &&
+    !assigned &&
+    derived3.dv !== null &&
+    is_current(derived3.deps, derived3.dv)
+  ) {
+    entry = derived3;
+  } else {
+    execute_derived(derived3);
+    entry =
+      /** @type {DerivedRecord | undefined} */
+      batch.records?.get(derived3) ?? derived3;
+  }
+  if ((derived3.f & CONNECTED) !== 0) {
+    cache.set(derived3, entry);
+  } else if (derived_checks !== null) {
+    set_view_check(derived3, entry, checks_version);
+  }
+  return entry;
 }
 function freeze_derived_effects(derived3) {
   if (derived3.effects === null) return;
   for (const e of derived3.effects) {
-    if (e.teardown || e.ac) {
+    if (e.teardown || (e.f & HAS_ABORT_CONTROLLER) !== 0) {
       e.teardown?.();
-      if (e.ac !== null) {
-        without_reactive_context(() => {
-          e.ac.abort(STALE_REACTION);
-          e.ac = null;
-        });
-      }
+      abort_all(e);
       if (e.fn !== null) e.teardown = noop;
-      remove_reactions(e, 0);
+      remove_reactions(e);
       destroy_effect_children(e);
     }
   }
@@ -6633,70 +6700,122 @@ function unfreeze_derived_effects(derived3) {
   }
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/reactivity/batch.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/reactivity/batch.js
 var first_batch = null;
 var last_batch = null;
 var current_batch = null;
-var previous_batch = null;
+var processing_batch = null;
+var teardown_context = null;
+function set_teardown_context(context) {
+  teardown_context = context;
+}
+function push_teardown_context(values) {
+  var context = (teardown_context = {
+    reverted_values: new Map(teardown_context?.reverted_values),
+    derived_cache: /* @__PURE__ */ new Map(),
+    parent: teardown_context,
+  });
+  for (const [source2, value] of values ?? [])
+    context.reverted_values.set(source2, value);
+  return context;
+}
+function teardown_write(source2) {
+  for (
+    var context = teardown_context;
+    context !== null;
+    context = context.parent
+  ) {
+    context.reverted_values.delete(source2);
+    context.derived_cache.clear();
+  }
+}
 var batch_values = null;
+var view_cache = null;
+var view_batch = null;
 var last_scheduled_effect = null;
+var rebases = /* @__PURE__ */ new Set();
 var is_flushing_sync = false;
-var is_processing = false;
 var collected_effects = null;
 var legacy_updates = null;
 var flush_count = 0;
 var source_stacks = /* @__PURE__ */ new Set();
+var seen = null;
+var count_deps = 0;
 var uid = 1;
+var last_processed = null;
 var Batch = class _Batch {
   id = uid++;
   /** True as soon as `#process` was called */
-  #started = false;
+  started = false;
   linked = true;
   /** @type {Batch | null} */
-  #prev = null;
+  prev = null;
   /** @type {Batch | null} */
-  #next = null;
+  next = null;
   /** @type {Map<Effect, ReturnType<typeof deferred<any>>>} */
   async_deriveds = /* @__PURE__ */ new Map();
   /**
-   * The current values of any signals that are updated in this batch.
-   * Tuple format: [value, is_derived] (note: is_derived is false for deriveds, too, if they were overridden via assignment)
-   * They keys of this map are identical to `this.#previous`
-   * @type {Map<Value, [any, boolean]>}
+   * The current values (and their versions) of any sources that are updated in this batch,
+   * including deriveds that were overridden via assignment — until it commits them (see `#commit`).
+   * Its keys are those of `this.previous`, plus the sources this batch gave their first value. `e` says whether
+   * the value is an error
+   * @type {Map<Value, BatchValue>}
    */
   current = /* @__PURE__ */ new Map();
   /**
-   * The values of any signals (sources and deriveds) that are updated in this batch _before_ those updates took place.
-   * They keys of this map are identical to `this.#current`
-   * @type {Map<Value, any>}
+   * The values (and their versions) of any sources that are updated in this batch _before_ those updates took place.
+   * For a derived, `assigned` says whether its value before was assigned, too (otherwise it was computed).
+   * A source that this batch gave its first value (e.g. an async expression that resolved for the first time) has
+   * no entry: there's no value from before it, so other views can't undo the write, and teardowns don't revert it.
+   * @type {Map<Value, BatchValue>}
    */
   previous = /* @__PURE__ */ new Map();
   /**
-   * When the batch is committed (and the DOM is updated), we need to remove old branches
-   * and append new ones by calling the functions added inside (if/each/key/etc) blocks
-   * @type {Set<(batch: Batch) => void>}
+   * Results of reactions that belong to this batch rather than to the real world:
+   * deriveds evaluated in this batch's view of the world with values that are not the
+   * latest ones, and block/async effects that ran while this batch was processed.
+   * Effect records become global state when the batch commits (see `promote_record`)
+   * @type {Map<Reaction, BatchRecord> | null}
    */
-  #commit_callbacks = /* @__PURE__ */ new Set();
+  records = null;
+  /**
+   * Earlier batches whose changes are part of this batch's view of the world, because
+   * they intersect with it (this batch will be merged into them, see `#merge`)
+   * @type {Batch[]}
+   */
+  folded = [];
+  /**
+   * When the batch is committed (and the DOM is updated), we need to remove old branches
+   * and append new ones by calling the functions added inside (if/each/key/etc) blocks.
+   * Each callback maps to the writes that apply in the teardowns it causes, if it was added
+   * while block effects re-ran eagerly (see `eager_block_writes`)
+   * @type {Map<(batch: Batch) => void, Map<Value, BatchValue> | null>}
+   */
+  #commit_callbacks = /* @__PURE__ */ new Map();
   /**
    * If a fork is discarded, we need to destroy any effects that are no longer needed
-   * @type {Set<(batch: Batch) => void>}
+   * (see `#commit_callbacks`)
+   * @type {Map<(batch: Batch) => void, Map<Value, BatchValue> | null>}
    */
-  #discard_callbacks = /* @__PURE__ */ new Set();
+  #discard_callbacks = /* @__PURE__ */ new Map();
   /**
-   * The number of async effects that are currently in flight
-   */
-  #pending = 0;
-  /**
-   * Async effects that are currently in flight, _not_ inside a pending boundary
+   * Async effects that are currently in flight
    * @type {Map<Effect, number>}
    */
-  #blocking_pending = /* @__PURE__ */ new Map();
+  #pending = /* @__PURE__ */ new Map();
   /**
    * A deferred that resolves when the batch is committed, used with `settled()`
    * TODO replace with Promise.withResolvers once supported widely enough
    * @type {{ promise: Promise<void>, resolve: (value?: any) => void, reject: (reason: unknown) => void } | null}
    */
   #deferred = null;
+  /**
+   * Effects to (re-)validate when this batch is processed next, and their status (DIRTY or MAYBE_DIRTY):
+   * those that were scheduled while it wasn't being processed (see {@link schedule}), and those whose run
+   * was deferred because it has pending work (see `#defer_effects`)
+   * @type {Map<Effect, number>}
+   */
+  #unprocessed = /* @__PURE__ */ new Map();
   /**
    * Effects that were scheduled in this batch but not yet 'resolved' into the
    * root effects that need to be flushed. Resolving — the upwards traversal that
@@ -6710,92 +6829,154 @@ var Batch = class _Batch {
    */
   #scheduled = [];
   /**
-   * Effects created while this batch was active.
-   * @type {Effect[]}
-   */
-  #new_effects = [];
-  /**
-   * Deferred effects (which run after async work has completed) that are DIRTY
+   * Branches that still exist, but will be destroyed when this batch
+   * is committed — we skip over these during `#process`
    * @type {Set<Effect>}
    */
-  #dirty_effects = /* @__PURE__ */ new Set();
+  #skipped_branches = /* @__PURE__ */ new Set();
   /**
-   * Deferred effects that are MAYBE_DIRTY
-   * @type {Set<Effect>}
-   */
-  #maybe_dirty_effects = /* @__PURE__ */ new Set();
-  /**
-   * A map of branches that still exist, but will be destroyed when this batch
-   * is committed — we skip over these during `process`.
-   * The value contains child effects that were dirty/maybe_dirty before being reset,
-   * so they can be rescheduled if the branch survives.
-   * @type {Map<Effect, { d: Effect[], m: Effect[] }>}
-   */
-  #skipped_branches = /* @__PURE__ */ new Map();
-  /**
-   * Inverse of #skipped_branches which we need to tell prior batches to unskip them when committing
+   * Branches that this batch selected (see `unskip_effect`). A branch that is offscreen until
+   * it is committed (see `EFFECT_OFFSCREEN`) only exists in the views of the batches that selected it
    * @type {Set<Effect>}
    */
   #unskipped_branches = /* @__PURE__ */ new Set();
   is_fork = false;
+  /**
+   * The batch that this one was merged into, if any (see `#merge`). Its async work that is still in flight
+   * continues as part of that one
+   * @type {Batch | null}
+   */
+  merged = null;
+  /**
+   * Batches whose runs this batch aborted. Merge into them before waiting for pending work.
+   * Requests belong to this batch because a synchronous derived can abort outside traversal,
+   * before an unrelated batch is processed (e.g. a fork being committed).
+   * @type {Set<Batch>}
+   */
+  merge_requests = /* @__PURE__ */ new Set();
   #decrement_queued = false;
   constructor() {
     if (last_batch === null) {
       first_batch = last_batch = this;
     } else {
-      last_batch.#next = this;
-      this.#prev = last_batch;
+      last_batch.next = this;
+      this.prev = last_batch;
     }
     last_batch = this;
   }
   #is_deferred() {
+    if (!async_mode_flag) return false;
     if (this.is_fork) return true;
-    for (const effect2 of this.#blocking_pending.keys()) {
-      var e = effect2;
-      var skipped = false;
-      while (e.parent !== null) {
-        if (this.#skipped_branches.has(e)) {
-          skipped = true;
-          break;
-        }
-        e = e.parent;
-      }
-      if (!skipped) {
+    for (const effect2 of this.#pending.keys()) {
+      if (this.is_blocked_by(effect2)) {
         return true;
       }
     }
     return false;
   }
   /**
-   * Add an effect to the #skipped_branches map and reset its children
+   * Whether `effect` is a branch that this batch skips, or that only exists offscreen for other batches
+   * @param {Effect} effect
+   */
+  #skips(effect2) {
+    return (
+      this.#skipped_branches.has(effect2) ||
+      ((effect2.f & EFFECT_OFFSCREEN) !== 0 &&
+        !this.#unskipped_branches.has(effect2))
+    );
+  }
+  /**
+   * Whether `effect` is inside a branch that this batch skips, i.e. doesn't exist in its view of the world
+   * @param {Effect} effect
+   */
+  is_skipped(effect2) {
+    for (
+      var e =
+        /** @type {Effect | null} */
+        effect2;
+      e !== null;
+      e = e.parent
+    ) {
+      if (this.#skips(e)) return true;
+    }
+    return false;
+  }
+  /**
+   * Whether async work in `effect` holds up this batch — or, with `root`, the boundary whose content `root` is.
+   * It doesn't if the effect is inside a branch that this batch skips (the branch is going to be destroyed),
+   * or inside a boundary that is pending (which shows its pending snippet in the meantime).
+   * Unlike a skipped branch, the content of a pending boundary does exist in the view of the batch: its
+   * effects are still re-validated (see `#revalidate`), they just don't keep the batch from committing
+   * @param {Effect} effect
+   * @param {Effect | null} [root]
+   */
+  is_blocked_by(effect2, root35 = null) {
+    if (!async_mode_flag) return false;
+    for (
+      var e =
+        /** @type {Effect | null} */
+        effect2;
+      e !== null && e !== root35;
+      e = e.parent
+    ) {
+      if (this.#skips(e)) return false;
+      if (
+        (e.f & (BOUNDARY_EFFECT | DESTROYED)) === BOUNDARY_EFFECT &&
+        /** @type {Boundary} */
+        e.b.is_pending
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+  /**
    * @param {Effect} effect
    */
   skip_effect(effect2) {
-    if (!this.#skipped_branches.has(effect2)) {
-      this.#skipped_branches.set(effect2, { d: [], m: [] });
-    }
+    this.#skipped_branches.add(effect2);
     this.#unskipped_branches.delete(effect2);
   }
   /**
-   * Remove an effect from the #skipped_branches map and reschedule
-   * any tracked dirty/maybe_dirty child effects
    * @param {Effect} effect
-   * @param {(e: Effect) => void} callback
    */
-  unskip_effect(effect2, callback = (e) => this.schedule(e)) {
-    var tracked = this.#skipped_branches.get(effect2);
-    if (tracked) {
-      this.#skipped_branches.delete(effect2);
-      for (var e of tracked.d) {
-        set_signal_status(e, DIRTY);
-        callback(e);
-      }
-      for (e of tracked.m) {
-        set_signal_status(e, MAYBE_DIRTY);
-        callback(e);
-      }
+  unskip_effect(effect2) {
+    if (
+      this.#skipped_branches.delete(effect2) ||
+      (!this.#unskipped_branches.has(effect2) &&
+        ((effect2.f & EFFECT_OFFSCREEN) !== 0 ||
+          this.folded.some((batch) => batch.#skipped_branches.has(effect2))))
+    ) {
+      this.revalidate_branch(effect2);
     }
     this.#unskipped_branches.add(effect2);
+  }
+  /**
+   * Like `unskip_effect`, for a branch that was just created offscreen while this batch is processed.
+   * Its effects ran in this batch's view of the world when they were created, so there's nothing to re-validate
+   * TODO can we skip revalidation in `unskip_effect` in more cases, by detecting whether things changed
+   * inside a branch while it was skipped?
+   * @param {Effect} effect
+   */
+  unskip_new_effect(effect2) {
+    this.#unskipped_branches.add(effect2);
+  }
+  /**
+   * @param {Effect} effect
+   */
+  revalidate_branch(effect2) {
+    for (var e = effect2.first; e !== null; e = e.next) {
+      var flags2 = e.f;
+      if ((flags2 & (DESTROYED | INERT)) === 0 && !this.#skips(e)) {
+        if (
+          (flags2 & (BRANCH_EFFECT | ROOT_EFFECT | EAGER_EFFECT)) === 0 &&
+          e.fn !== null
+        ) {
+          this.schedule(e, MAYBE_DIRTY);
+        }
+        this.revalidate_branch(e);
+      }
+    }
   }
   /**
    * Convert the effects that were scheduled in this batch into the root effects
@@ -6835,24 +7016,36 @@ var Batch = class _Batch {
     return roots;
   }
   #process() {
-    this.#started = true;
+    var batch = this;
+    while (batch !== null) {
+      batch = batch.#process_step();
+    }
+  }
+  /**
+   * Processes this batch and returns the batch that needs to be processed next, if any
+   * @returns {Batch | null}
+   */
+  #process_step() {
+    current_batch = processing_batch = this;
+    teardown_context?.derived_cache.clear();
+    if (async_mode_flag && this.started && last_processed !== this.id) {
+      this.#revalidate(this.current.keys());
+    }
+    this.started = true;
+    last_processed = this.id;
+    if (this.#unprocessed.size > 0) {
+      for (const [e, status] of this.#unprocessed) this.#add(e, status);
+      this.#unprocessed.clear();
+    }
     if (dev_fallback_default) {
       for (const value of this.current.keys()) {
         source_stacks.add(value);
       }
     }
-    for (const e of this.#dirty_effects) {
-      this.#maybe_dirty_effects.delete(e);
-      set_signal_status(e, DIRTY);
-      this.schedule(e);
-    }
-    for (const e of this.#maybe_dirty_effects) {
-      set_signal_status(e, MAYBE_DIRTY);
-      this.schedule(e);
-    }
-    this.apply();
+    this.activate();
     var effects = (collected_effects = []);
     var render_effects = [];
+    var revealed_boundaries = [];
     var updates = (legacy_updates = []);
     while (this.#scheduled.length > 0) {
       if (flush_count++ > 1e3) {
@@ -6861,78 +7054,150 @@ var Batch = class _Batch {
       }
       for (const root35 of this.#resolve()) {
         try {
-          this.#traverse(root35, effects, render_effects);
+          this.#traverse(root35, effects, render_effects, revealed_boundaries);
         } catch (e) {
-          reset_all(root35);
+          reset_branch(root35, true);
           if (!this.#is_deferred()) this.discard();
           throw e;
         }
+      }
+      if (this.#scheduled.length > 0) {
+        for (const effect2 of render_effects) this.#scheduled.push(effect2);
+        for (const effect2 of effects) this.#scheduled.push(effect2);
+        render_effects.length = 0;
+        effects.length = 0;
       }
     }
     current_batch = null;
     if (updates.length > 0) {
       var batch = _Batch.ensure();
       for (const e of updates) {
-        batch.schedule(e);
+        if ((e.f & CLEAN) === 0) batch.schedule(e, MAYBE_DIRTY);
       }
     }
     collected_effects = null;
     legacy_updates = null;
+    if (this.merge_requests.size > 0) {
+      const sorted2 = Array.from(this.merge_requests, merge_target)
+        .filter((batch2) => batch2 !== this && batch2.linked && !batch2.is_fork)
+        .sort((a, b) => a.id - b.id);
+      this.merge_requests.clear();
+      if (sorted2.length > 0) {
+        this.#defer_effects(render_effects);
+        this.#defer_effects(effects);
+        var target = this;
+        var i = sorted2.length;
+        while (i--) {
+          var earlier = sorted2[i];
+          if (earlier === target) continue;
+          earlier.#merge(target);
+          target = earlier;
+        }
+        return target;
+      }
+    }
     if (this.#is_deferred()) {
       this.#defer_effects(render_effects);
       this.#defer_effects(effects);
-      for (const [e, t] of this.#skipped_branches) {
-        reset_branch(e, t);
+      for (const e of this.#skipped_branches) {
+        reset_branch(e);
       }
       if (updates.length > 0) {
-        /** @type {unknown} */
-        current_batch.#process();
+        return (
+          /** @type {Batch} */
+          /** @type {unknown} */
+          current_batch
+        );
       }
-      return;
+      return null;
     }
     const earlier_batch = this.#find_earlier_batch();
     if (earlier_batch) {
       this.#defer_effects(render_effects);
       this.#defer_effects(effects);
       earlier_batch.#merge(this);
-      return;
+      return earlier_batch;
     }
-    this.#dirty_effects.clear();
-    this.#maybe_dirty_effects.clear();
-    for (const fn of this.#commit_callbacks) fn(this);
-    this.#commit_callbacks.clear();
-    previous_batch = this;
-    flush_queued_effects(render_effects);
-    flush_queued_effects(effects);
-    previous_batch = null;
+    for (const boundary2 of revealed_boundaries) {
+      if (boundary2.is_pending && boundary2.is_ready(this)) {
+        boundary2.reveal(effects);
+      }
+    }
+    this.#release_records(true);
+    this.#run_callbacks(this.#commit_callbacks);
+    var was_flushing_effects = is_flushing_effects;
+    var previous_captured_writes = captured_writes;
+    try {
+      is_flushing_effects = true;
+      var earlier_writes = flush_queued_effects(render_effects);
+      if (custom_renderers_flag && before_effects !== null) {
+        before_effects();
+      }
+      flush_queued_effects(effects, earlier_writes);
+    } finally {
+      is_flushing_effects = was_flushing_effects;
+      captured_writes = previous_captured_writes;
+    }
     this.#deferred?.resolve();
     var next_batch =
       /** @type {Batch | null} */
       /** @type {unknown} */
       current_batch;
     if (
-      this.#pending === 0 &&
+      this.#pending.size === 0 &&
       (this.#scheduled.length === 0 || next_batch !== null)
     ) {
       this.#unlink();
-      if (async_mode_flag) {
-        this.#commit();
-        current_batch = next_batch;
-      }
     }
-    if (this.#scheduled.length > 0) {
-      if (next_batch !== null) {
-        for (const e of this.#scheduled) {
-          next_batch.#scheduled.push(e);
-        }
-        this.#scheduled = [];
-      } else {
-        next_batch = this;
-      }
+    if (async_mode_flag) {
+      this.commit_writes();
     }
     if (next_batch !== null) {
-      old_values.clear();
-      next_batch.#process();
+      if (teardown_context !== null) {
+        for (const [source2, snapshot2] of teardown_context.reverted_values) {
+          if (next_batch.previous.get(source2)?.wv !== snapshot2.wv) {
+            teardown_context.reverted_values.delete(source2);
+          }
+        }
+      }
+    }
+    return next_batch;
+  }
+  /**
+   * Schedule the reactions that (transitively) depend on `sources` for re-validation in this batch.
+   * They are marked MAYBE_DIRTY, which means that they are only re-run if the exact versions
+   * of their dependencies differ from the ones they last saw (in this batch's view of the world)
+   * @param {Iterable<Source>} sources
+   */
+  #revalidate(sources) {
+    if (!async_mode_flag) return;
+    var values = new Set(sources);
+    var effects = /* @__PURE__ */ new Set();
+    for (const value of values) {
+      var reactions = value.reactions;
+      if (reactions === null) continue;
+      for (const reaction of reactions) {
+        var flags2 = reaction.f;
+        if ((flags2 & DERIVED) !== 0) {
+          if ((flags2 & CLEAN) !== 0) set_signal_status(reaction, MAYBE_DIRTY);
+          values.add(
+            /** @type {Derived} */
+            reaction,
+          );
+          continue;
+        }
+        var effect2 =
+          /** @type {Effect} */
+          reaction;
+        if (effects.has(effect2)) continue;
+        effects.add(effect2);
+        if (
+          (flags2 & (EAGER_EFFECT | INERT | DESTROYED)) === 0 && // branches that this batch skips don't exist in its view of the world
+          !this.is_skipped(effect2)
+        ) {
+          this.schedule(effect2, MAYBE_DIRTY);
+        }
+      }
     }
   }
   /**
@@ -6941,8 +7206,9 @@ var Batch = class _Batch {
    * @param {Effect} root
    * @param {Effect[]} effects
    * @param {Effect[]} render_effects
+   * @param {Boundary[]} revealed_boundaries
    */
-  #traverse(root35, effects, render_effects) {
+  #traverse(root35, effects, render_effects, revealed_boundaries) {
     root35.f ^= CLEAN;
     var effect2 = root35.first;
     while (effect2 !== null) {
@@ -6951,8 +7217,8 @@ var Batch = class _Batch {
       var is_skippable_branch = is_branch && (flags2 & CLEAN) !== 0;
       var skip =
         is_skippable_branch ||
-        (flags2 & INERT) !== 0 ||
-        this.#skipped_branches.has(effect2);
+        (flags2 & (INERT | EAGER_EFFECT)) !== 0 ||
+        this.#skips(effect2);
       if (!skip && effect2.fn !== null) {
         if (is_branch) {
           effect2.f ^= CLEAN;
@@ -6964,8 +7230,6 @@ var Batch = class _Batch {
         ) {
           render_effects.push(effect2);
         } else if (is_dirty(effect2)) {
-          if ((flags2 & BLOCK_EFFECT) !== 0)
-            this.#maybe_dirty_effects.add(effect2);
           update_effect(effect2);
         }
         var child2 = effect2.first;
@@ -6975,6 +7239,14 @@ var Batch = class _Batch {
         }
       }
       while (effect2 !== null) {
+        if ((effect2.f & (BOUNDARY_EFFECT | DESTROYED)) === BOUNDARY_EFFECT) {
+          var boundary2 =
+            /** @type {Boundary} */
+            effect2.b;
+          if (boundary2.is_pending && boundary2.is_ready(this)) {
+            revealed_boundaries.push(boundary2);
+          }
+        }
         var next2 = effect2.next;
         if (next2 !== null) {
           effect2 = next2;
@@ -6985,180 +7257,239 @@ var Batch = class _Batch {
     }
   }
   #find_earlier_batch() {
-    var batch = this.#prev;
-    while (batch !== null) {
-      if (!batch.is_fork) {
-        for (const [value, [, is_derived]] of this.current) {
-          if (batch.current.has(value) && !is_derived) {
-            return batch;
-          }
-        }
-      }
-      batch = batch.#prev;
+    for (var batch = this.prev; batch !== null; batch = batch.prev) {
+      if (!batch.is_fork && this.#intersects(batch)) return batch;
     }
     return null;
   }
+  /** @param {Batch} batch */
+  #intersects(batch) {
+    for (const source2 of this.current.keys()) {
+      if (batch.current.has(source2)) return true;
+    }
+    return false;
+  }
   /**
+   * Take over the writes of a later batch that depends on this one, because it finished first
+   * or aborted one of this batch's runs.
+   * Values it produced (async results, deriveds) remain valid; block effects select their
+   * branches again for this batch, if needed (their selections are keyed by batch)
    * @param {Batch} batch
    */
   #merge(batch) {
-    for (const [source2, value] of batch.current) {
-      if (!this.previous.has(source2) && batch.previous.has(source2)) {
-        this.previous.set(source2, batch.previous.get(source2));
+    for (const target of batch.merge_requests) this.merge_requests.add(target);
+    batch.merge_requests.clear();
+    for (const [source2, entry] of batch.current) {
+      if (!this.previous.has(source2)) {
+        const previous = batch.previous.get(source2);
+        if (previous) this.previous.set(source2, previous);
       }
-      this.current.set(source2, value);
+      this.current.set(source2, entry);
     }
     for (const [effect2, deferred2] of batch.async_deriveds) {
       const d = this.async_deriveds.get(effect2);
-      if (d) deferred2.promise.then(d.resolve).catch(d.reject);
+      if (d && d !== deferred2) deferred2.promise.then(d.resolve, d.reject);
+      this.async_deriveds.set(effect2, deferred2);
+    }
+    for (const [reaction, record] of batch.records ?? []) {
+      if ((reaction.f & BLOCK_EFFECT) === 0) {
+        var replaced = this.records?.get(reaction);
+        (this.records ??= /* @__PURE__ */ new Map()).set(reaction, record);
+        batch.records?.delete(reaction);
+        abort_record(reaction, replaced);
+      }
     }
     batch.async_deriveds.clear();
-    this.transfer_effects(batch.#dirty_effects, batch.#maybe_dirty_effects);
-    const mark = (value) => {
-      var reactions = value.reactions;
-      if (reactions === null) return;
-      if (
-        (value.f & DERIVED) !== 0 &&
-        (value.f & (DIRTY | MAYBE_DIRTY)) === 0
-      ) {
-        return;
+    if (batch.#pending.size > 0) {
+      for (const [effect2, count] of batch.#pending) {
+        this.#pending.set(effect2, (this.#pending.get(effect2) ?? 0) + count);
       }
-      for (const reaction of reactions) {
-        var flags2 = reaction.f;
-        if ((flags2 & DERIVED) !== 0) {
-          mark(
-            /** @type {Derived} */
-            reaction,
-          );
-        } else {
-          var effect2 =
-            /** @type {Effect} */
-            reaction;
-          if (
-            flags2 & (ASYNC | BLOCK_EFFECT) &&
-            !this.async_deriveds.has(effect2)
-          ) {
-            this.#maybe_dirty_effects.delete(effect2);
-            set_signal_status(effect2, DIRTY);
-            this.schedule(effect2);
-          }
-        }
-      }
-    };
-    for (const source2 of this.current.keys()) {
-      mark(source2);
+      batch.#pending.clear();
     }
-    this.oncommit(() => batch.discard());
+    if (batch.#unprocessed.size > 0) {
+      for (const [effect2, status] of batch.#unprocessed) {
+        this.#add_dirty_effect(effect2, status);
+      }
+      batch.#unprocessed.clear();
+    }
+    const discard = () => batch.discard();
+    this.oncommit(discard);
+    this.ondiscard(discard);
+    batch.merged = this;
     batch.#unlink();
-    current_batch = this;
-    this.#process();
+  }
+  /**
+   * Note that `effect` needs to be (re-)validated, without downgrading a DIRTY effect to MAYBE_DIRTY
+   * @param {Effect} effect
+   * @param {number} status DIRTY or MAYBE_DIRTY
+   */
+  #add_dirty_effect(effect2, status) {
+    if (status === DIRTY || this.#unprocessed.get(effect2) !== DIRTY) {
+      this.#unprocessed.set(effect2, status);
+    }
   }
   /**
    * @param {Effect[]} effects
    */
   #defer_effects(effects) {
     for (var i = 0; i < effects.length; i += 1) {
-      defer_effect(effects[i], this.#dirty_effects, this.#maybe_dirty_effects);
+      var effect2 = effects[i];
+      var status = effect2.f & (DIRTY | MAYBE_DIRTY);
+      if (status !== 0) {
+        this.#add_dirty_effect(
+          effect2,
+          effect2.dv === null ? MAYBE_DIRTY : status,
+        );
+        set_signal_status(effect2, CLEAN);
+      }
     }
   }
   /**
    * Associate a change to a given source with the current
-   * batch, noting its previous and current values
+   * batch, noting its previous and current values (and versions).
+   * The source itself is only updated if this is its latest value, i.e. unless this
+   * is a fork (whose writes only exist in its own view of the world) or a later batch
+   * already wrote to it (e.g. because an async expression resolved in an earlier batch).
    * @param {Value} source
    * @param {any} value
-   * @param {boolean} [is_derived]
+   * @param {boolean} same whether the value equals the real one (it can, if this batch sees another one, see
+   * `internal_set`) — in which case the source isn't updated, and the value gets the same version
+   * @param {boolean} [error] whether the value is an error (thrown when read, see `runtime.js#get`)
+   * @param {Effect[] | null} [updated_during_traversal]
    */
-  capture(source2, value, is_derived = false) {
-    if (source2.v !== UNINITIALIZED && !this.previous.has(source2)) {
-      this.previous.set(source2, source2.v);
+  capture(
+    source2,
+    value,
+    same,
+    error = false,
+    updated_during_traversal = null,
+  ) {
+    var previous = this.previous.get(source2);
+    var later = later_writer(this, source2);
+    if (previous === void 0) {
+      previous = later?.previous.get(source2);
+      if (previous === void 0 && source2.v !== UNINITIALIZED) {
+        previous = {
+          v: source2.v,
+          wv: source2.wv,
+          e: (source2.f & ERROR_VALUE) !== 0,
+          assigned: (source2.f & ASSIGNED) !== 0,
+        };
+      }
+      if (previous !== void 0) this.previous.set(source2, previous);
     }
-    if ((source2.f & ERROR_VALUE) === 0) {
-      this.current.set(source2, [value, is_derived]);
-      batch_values?.set(source2, value);
+    if (is_destroying_effect) {
+      teardown_write(source2);
+    } else if (previous !== void 0) {
+      teardown_context?.reverted_values.set(source2, previous);
+      teardown_context?.derived_cache.clear();
     }
-    if (!this.is_fork) {
-      source2.v = value;
+    var entry = {
+      v: value,
+      wv: same ? source2.wv : increment_write_version(),
+      e: error,
+      // a write to a derived is an assignment
+      assigned: (source2.f & DERIVED) !== 0,
+      async: (source2.f & ASYNC) !== 0,
+    };
+    this.current.set(source2, entry);
+    if (is_flushing_effects) {
+      (captured_writes ??= /* @__PURE__ */ new Set()).add(source2);
     }
-  }
-  activate() {
-    current_batch = this;
+    batch_values?.set(source2, entry);
+    if (same) invalidate_derived_checks();
+    view_cache?.delete(
+      /** @type {Derived} */
+      source2,
+    );
+    if (!this.is_fork && later !== null) later.previous.set(source2, entry);
+    if (!this.is_fork && !same && later === null) {
+      apply(source2, entry);
+    }
+    if (!same) {
+      seen = null;
+      count_deps = 0;
+      this.mark(source2, DIRTY, updated_during_traversal);
+      seen = null;
+      if (
+        eager_effects_used &&
+        eager_effects.size > 0 &&
+        !eager_effects_deferred
+      ) {
+        flush_eager_effects();
+      }
+    }
   }
   deactivate() {
-    current_batch = null;
-    batch_values = null;
+    current_batch =
+      processing_batch =
+      batch_values =
+      view_cache =
+      view_batch =
+        null;
   }
   flush() {
+    var context = push_teardown_context(this.previous);
     try {
-      if (dev_fallback_default) {
-        source_stacks.clear();
-      }
-      is_processing = true;
-      current_batch = this;
       this.#process();
+      if (rebases.size > 0) {
+        for (const batch of rebases) {
+          rebases.delete(batch);
+          if (batch.linked && !batch.#decrement_queued) {
+            batch.#process();
+          }
+        }
+      }
     } finally {
       flush_count = 0;
       last_scheduled_effect = null;
       collected_effects = null;
       legacy_updates = null;
-      is_processing = false;
-      current_batch = null;
-      batch_values = null;
-      old_values.clear();
+      teardown_context = context.parent;
+      this.deactivate();
       if (dev_fallback_default) {
         for (const source2 of source_stacks) {
           source2.updated = null;
         }
+        source_stacks.clear();
       }
     }
   }
   discard() {
-    for (const fn of this.#discard_callbacks) fn(this);
-    this.#discard_callbacks.clear();
+    this.#run_callbacks(this.#discard_callbacks);
     for (const deferred2 of this.async_deriveds.values()) {
       deferred2.reject(OBSOLETE);
     }
     this.#unlink();
     this.#deferred?.resolve();
   }
-  /**
-   * @param {Effect} effect
-   */
-  register_created_effect(effect2) {
-    this.#new_effects.push(effect2);
-  }
   #commit() {
-    for (let batch = first_batch; batch !== null; batch = batch.#next) {
+    if (!async_mode_flag) return;
+    for (let batch = first_batch; batch !== null; batch = batch.next) {
+      if (batch === this) continue;
       var is_earlier = batch.id < this.id;
       var sources = [];
-      for (const [source3, [value, is_derived]] of this.current) {
-        if (batch.current.has(source3)) {
-          var batch_value =
-            /** @type {[any, boolean]} */
-            batch.current.get(source3)[0];
-          if (is_earlier && value !== batch_value) {
-            batch.current.set(source3, [value, is_derived]);
+      for (const [source2, entry] of this.current) {
+        var own = batch.current.get(source2);
+        if (own !== void 0) {
+          if (is_earlier && entry.v !== own.v && !own.async) {
+            batch.current.set(source2, entry);
           } else {
             continue;
           }
         }
-        sources.push(source3);
+        sources.push(source2);
       }
-      if (is_earlier) {
-        for (const [effect2, deferred2] of this.async_deriveds) {
-          const d = batch.async_deriveds.get(effect2);
-          if (d) deferred2.promise.then(d.resolve).catch(d.reject);
+      if (!batch.started || batch.current.size === 0) continue;
+      var obsolete = true;
+      for (const source2 of batch.current.keys()) {
+        if (!this.current.has(source2)) {
+          obsolete = false;
+          break;
         }
       }
-      var current = [...batch.current.keys()].filter(
-        (source3) =>
-          !(/** @type {[any, boolean]} */ batch.current.get(source3)[1]),
-      );
-      if (!batch.#started || current.length === 0) continue;
-      var others = current.filter((source3) => !this.current.has(source3));
-      if (others.length === 0) {
-        if (is_earlier) {
-          batch.discard();
-        }
+      if (obsolete && is_earlier) {
+        batch.discard();
       } else if (sources.length > 0) {
         if (dev_fallback_default && !batch.#decrement_queued) {
           invariant(
@@ -7166,80 +7497,40 @@ var Batch = class _Batch {
             "Batch has scheduled effects",
           );
         }
-        if (is_earlier) {
-          for (const unskipped of this.#unskipped_branches) {
-            batch.unskip_effect(unskipped, (e) => {
-              if ((e.f & (BLOCK_EFFECT | ASYNC)) !== 0) {
-                batch.schedule(e);
-              } else {
-                batch.#defer_effects([e]);
-              }
-            });
-          }
-        }
-        batch.activate();
-        var marked = /* @__PURE__ */ new Set();
-        var checked = /* @__PURE__ */ new Map();
-        for (var source2 of sources) {
-          mark_effects(source2, others, marked, checked);
-        }
-        checked = /* @__PURE__ */ new Map();
-        var current_unequal = [...batch.current]
-          .filter(([c, v1]) => {
-            const v2 = this.current.get(c);
-            if (!v2) return true;
-            return v2[0] !== v1[0] || v2[1] !== v1[1];
-          })
-          .map(([c]) => c);
-        if (current_unequal.length > 0) {
-          for (const effect2 of this.#new_effects) {
-            if (
-              (effect2.f & (DESTROYED | INERT | EAGER_EFFECT)) === 0 &&
-              depends_on(effect2, current_unequal, checked)
-            ) {
-              if ((effect2.f & (ASYNC | BLOCK_EFFECT)) !== 0) {
-                set_signal_status(effect2, DIRTY);
-                batch.schedule(effect2);
-              } else {
-                batch.#dirty_effects.add(effect2);
-              }
-            }
-          }
-        }
-        if (batch.#scheduled.length > 0 && !batch.#decrement_queued) {
-          batch.apply();
-          for (var root35 of batch.#resolve()) {
-            batch.#traverse(root35, [], []);
-          }
-        }
-        batch.deactivate();
+        batch.#revalidate(sources);
+        rebases.add(batch);
       }
     }
+    this.current.clear();
+    this.previous.clear();
   }
   /**
-   * @param {boolean} blocking
-   * @param {Effect} effect
+   * Make this batch's writes the real world, part of every other batch's view (see `#commit`).
+   * If it has pending work it stays linked, coming first from now on (see `#move_to_front`)
    */
-  increment(blocking, effect2) {
-    this.#pending += 1;
-    if (blocking) {
-      let blocking_pending_count = this.#blocking_pending.get(effect2) ?? 0;
-      this.#blocking_pending.set(effect2, blocking_pending_count + 1);
-    }
+  commit_writes() {
+    if (!async_mode_flag) return;
+    this.#commit();
+    if (this.linked && this.prev !== null) this.#move_to_front();
   }
   /**
-   * @param {boolean} blocking
    * @param {Effect} effect
    */
-  decrement(blocking, effect2) {
-    this.#pending -= 1;
-    if (blocking) {
-      let blocking_pending_count = this.#blocking_pending.get(effect2) ?? 0;
-      if (blocking_pending_count === 1) {
-        this.#blocking_pending.delete(effect2);
-      } else {
-        this.#blocking_pending.set(effect2, blocking_pending_count - 1);
-      }
+  increment(effect2) {
+    if (!async_mode_flag) return;
+    var count = this.#pending.get(effect2) ?? 0;
+    this.#pending.set(effect2, count + 1);
+  }
+  /**
+   * @param {Effect} effect
+   */
+  decrement(effect2) {
+    if (!async_mode_flag) return;
+    var count = this.#pending.get(effect2) ?? 0;
+    if (count === 1) {
+      this.#pending.delete(effect2);
+    } else {
+      this.#pending.set(effect2, count - 1);
     }
     if (this.#decrement_queued) return;
     this.#decrement_queued = true;
@@ -7250,27 +7541,49 @@ var Batch = class _Batch {
       }
     });
   }
-  /**
-   * @param {Set<Effect>} dirty_effects
-   * @param {Set<Effect>} maybe_dirty_effects
-   */
-  transfer_effects(dirty_effects, maybe_dirty_effects) {
-    for (const e of dirty_effects) {
-      this.#dirty_effects.add(e);
-    }
-    for (const e of maybe_dirty_effects) {
-      this.#maybe_dirty_effects.add(e);
-    }
-    dirty_effects.clear();
-    maybe_dirty_effects.clear();
-  }
   /** @param {(batch: Batch) => void} fn */
   oncommit(fn) {
-    this.#commit_callbacks.add(fn);
+    this.#commit_callbacks.set(
+      fn,
+      eager_block_writes?.size ? eager_block_writes : null,
+    );
   }
   /** @param {(batch: Batch) => void} fn */
   ondiscard(fn) {
-    this.#discard_callbacks.add(fn);
+    this.#discard_callbacks.set(
+      fn,
+      eager_block_writes?.size ? eager_block_writes : null,
+    );
+  }
+  /**
+   * Runs the commit/discard callbacks.
+   * A callback that was added while block effects re-ran eagerly detaches the branches that such a run
+   * deselected (see `flush_queued_effects`). The teardowns it causes see the writes that applied in the
+   * run's view, like they would have during the run: of the values that the current teardown context
+   * reverts, the writes of the effects that ran before the one whose writes caused the run are restored.
+   * Callbacks run untracked, because a batch can commit while an effect runs (e.g. one that calls `flushSync`)
+   * @param {Map<(batch: Batch) => void, Map<Value, BatchValue> | null>} callbacks
+   */
+  #run_callbacks(callbacks) {
+    untrack(() => {
+      for (const [fn, writes] of callbacks) {
+        if (writes === null) {
+          fn(this);
+          continue;
+        }
+        var context = push_teardown_context();
+        for (const [source2, write] of writes) {
+          if (context.reverted_values.has(source2))
+            context.reverted_values.set(source2, write);
+        }
+        try {
+          fn(this);
+        } finally {
+          teardown_context = context.parent;
+        }
+      }
+    });
+    callbacks.clear();
   }
   settled() {
     return (this.#deferred ??= deferred()).promise;
@@ -7278,9 +7591,9 @@ var Batch = class _Batch {
   static ensure() {
     if (current_batch === null) {
       const batch = (current_batch = new _Batch());
-      if (!is_processing && !is_flushing_sync) {
+      if (processing_batch === null && !is_flushing_sync) {
         queue_micro_task(() => {
-          if (!batch.#started) {
+          if (!batch.started) {
             batch.flush();
           }
         });
@@ -7288,33 +7601,34 @@ var Batch = class _Batch {
     }
     return current_batch;
   }
-  apply() {
-    if (
-      !async_mode_flag ||
-      (!this.is_fork && this.#prev === null && this.#next === null)
-    ) {
-      batch_values = null;
+  /**
+   * Make this the current batch, and its view of the world the active one
+   */
+  activate() {
+    current_batch = this;
+    view_batch = this;
+    if (last_processed !== this.id) last_processed = null;
+    if (!async_mode_flag) {
+      batch_values = view_cache = null;
       return;
     }
-    batch_values = /* @__PURE__ */ new Map();
-    for (const [source2, [value]] of this.current) {
-      batch_values.set(source2, value);
+    this.folded = [];
+    if (!this.is_fork && this.prev === null && this.next === null) {
+      batch_values = view_cache = null;
+      return;
     }
-    for (let batch = first_batch; batch !== null; batch = batch.#next) {
+    batch_values = new Map(this.current);
+    view_cache = /* @__PURE__ */ new Map();
+    for (let batch = first_batch; batch !== null; batch = batch.next) {
       if (batch === this || batch.is_fork) continue;
-      var intersects = false;
-      if (batch.id < this.id) {
-        for (const [source2, [, is_derived]] of batch.current) {
-          if (is_derived) continue;
-          if (this.current.has(source2)) {
-            intersects = true;
-            break;
-          }
-        }
-      }
-      if (!intersects) {
+      if (batch.id < this.id && batch.#intersects(this)) {
+        this.folded.push(batch);
+      } else {
         for (const [source2, previous] of batch.previous) {
-          if (!batch_values.has(source2)) {
+          if (
+            !batch_values.has(source2) &&
+            ((source2.f & DERIVED) !== 0 || !source2.equals(previous.v))
+          ) {
             batch_values.set(source2, previous);
           }
         }
@@ -7322,42 +7636,192 @@ var Batch = class _Batch {
     }
   }
   /**
-   *
-   * @param {Effect} effect
+   * The record of `reaction` in this batch's view of the world, i.e. that of this batch
+   * or of the (earlier) batches whose changes it includes, if any
+   * @param {Reaction} reaction
+   * @returns {BatchRecord | undefined}
    */
-  schedule(effect2) {
+  get_record(reaction) {
+    var record = this.records?.get(reaction);
+    var i = this.folded.length;
+    while (record === void 0 && i--) {
+      record = this.folded[i].records?.get(reaction);
+    }
+    return record;
+  }
+  /**
+   * @param {Value} signal
+   * @param {number} status should be DIRTY or MAYBE_DIRTY
+   * @param {Effect[] | null} [updated_during_traversal]
+   * @returns {void}
+   */
+  mark(signal, status, updated_during_traversal = null) {
+    var reactions = signal.reactions;
+    if (reactions === null) return;
+    var runes = is_runes();
+    var length = reactions.length;
+    count_deps += length;
+    if (count_deps > 1e5 && seen === null) seen = /* @__PURE__ */ new Set();
+    if (seen !== null) {
+      if (seen.has(signal)) return;
+      seen.add(signal);
+    }
+    for (var i = 0; i < length; i++) {
+      var reaction = reactions[i];
+      var flags2 = reaction.f;
+      if (!runes && reaction === active_effect) continue;
+      var not_dirty = (flags2 & DIRTY) === 0;
+      if (eager_effects_used && (flags2 & EAGER_EFFECT) !== 0) {
+        if (!this.is_fork) {
+          if (not_dirty) {
+            set_signal_status(reaction, status);
+          }
+          eager_effects.add(
+            /** @type {Effect} */
+            reaction,
+          );
+        }
+      } else if ((flags2 & DERIVED) !== 0) {
+        if (not_dirty) {
+          set_signal_status(reaction, status);
+        }
+        var derived3 =
+          /** @type {Derived} */
+          reaction;
+        view_cache?.delete(derived3);
+        this.mark(derived3, MAYBE_DIRTY, updated_during_traversal);
+      } else if (not_dirty) {
+        var effect2 =
+          /** @type {Effect} */
+          reaction;
+        if ((flags2 & BLOCK_EFFECT) !== 0 && eager_block_effects !== null) {
+          set_signal_status(effect2, status);
+          eager_block_effects.add(effect2);
+        }
+        if (updated_during_traversal !== null) {
+          set_signal_status(effect2, status);
+          updated_during_traversal.push(effect2);
+        } else {
+          this.schedule(effect2, status);
+        }
+      }
+    }
+  }
+  /**
+   * Schedule `effect` to be (re-)validated when this batch is processed. Its status only applies right
+   * away if this is the batch that the current flush processes (next), or if a reaction is running (which
+   * may have read what changed). Otherwise, whether an effect is dirty depends on this batch's view of the
+   * world, so other batches (which may be processed first) mustn't see it: it is kept with this batch until
+   * it is processed, and then checked against the exact versions of its dependencies (i.e. MAYBE_DIRTY)
+   * @param {Effect} effect
+   * @param {number} status DIRTY or MAYBE_DIRTY
+   */
+  schedule(effect2, status) {
     last_scheduled_effect = effect2;
     if (
-      effect2.b?.is_pending &&
-      (effect2.f & (EFFECT | RENDER_EFFECT | MANAGED_EFFECT)) !== 0 &&
-      (effect2.f & REACTION_RAN) === 0
+      view_batch !== null &&
+      view_batch !== this &&
+      effect2 !== active_reaction
     ) {
-      effect2.b.defer_effect(effect2);
+      this.#add_dirty_effect(
+        effect2,
+        (effect2.f & REACTION_IS_UPDATING) !== 0 ? status : MAYBE_DIRTY,
+      );
       return;
+    }
+    if (processing_batch !== this && active_reaction === null) {
+      if (this.prev !== null || this.next !== null || this.is_fork) {
+        this.#add_dirty_effect(effect2, MAYBE_DIRTY);
+        return;
+      }
+      status = MAYBE_DIRTY;
+    }
+    this.#add(effect2, status);
+  }
+  /**
+   * @param {Effect} effect
+   * @param {number} status
+   */
+  #add(effect2, status) {
+    if ((effect2.f & DIRTY) === 0) {
+      set_signal_status(effect2, status);
     }
     this.#scheduled.push(effect2);
   }
+  /** @param {boolean} commit whether the effects' runs become global state */
+  #release_records(commit = false) {
+    var records = this.records;
+    if (records === null) return;
+    this.records = null;
+    for (const [reaction, record] of records) {
+      if ((reaction.f & (DERIVED | DESTROYED)) === 0) {
+        var replaced =
+          (reaction.f & ASYNC) !== 0 &&
+          is_outdated(record) &&
+          !is_outdated(reaction);
+        if (commit && !replaced) {
+          promote_record(reaction, record);
+          if ((reaction.f & ASYNC) !== 0) {
+            for (let b = first_batch; b !== null; b = b.next) {
+              if (b !== this && !b.records?.has(reaction)) {
+                b.async_deriveds
+                  .get(
+                    /** @type {Effect} */
+                    reaction,
+                  )
+                  ?.reject(OBSOLETE);
+              }
+            }
+          }
+        }
+        prune_edges(reaction);
+      }
+      abort_record(reaction, record);
+    }
+  }
+  /**
+   * A batch that committed while work inside a pending boundary was in flight stays linked, so that the results
+   * arrive in it. Its writes are the real world now, part of every other batch's view, so it comes first from now
+   * on: This ensures logic about who sees what values in intersects/merge/etc work correctly.
+   */
+  #move_to_front() {
+    if (!async_mode_flag) return;
+    var prev =
+      /** @type {Batch} */
+      this.prev;
+    var first =
+      /** @type {Batch} */
+      first_batch;
+    prev.next = this.next;
+    if (this.next === null) last_batch = prev;
+    else this.next.prev = prev;
+    this.prev = null;
+    this.next = first;
+    first.prev = first_batch = this;
+    this.id = first.id - 1;
+  }
   #unlink() {
     if (!this.linked) return;
-    var prev = this.#prev;
-    var next2 = this.#next;
+    var prev = this.prev;
+    var next2 = this.next;
     if (prev === null) {
       first_batch = next2;
     } else {
-      prev.#next = next2;
+      prev.next = next2;
     }
     if (next2 === null) {
       last_batch = prev;
     } else {
-      next2.#prev = prev;
+      next2.prev = prev;
     }
     this.linked = false;
+    this.#release_records();
   }
 };
+var before_effects = null;
 function flushSync(fn) {
   var was_flushing_sync = is_flushing_sync;
-  var prev_previous_batch = previous_batch;
-  previous_batch = null;
+  var previous_view_batch = view_batch !== current_batch ? view_batch : null;
   is_flushing_sync = true;
   try {
     var result;
@@ -7377,7 +7841,7 @@ function flushSync(fn) {
     }
   } finally {
     is_flushing_sync = was_flushing_sync;
-    previous_batch = prev_previous_batch;
+    view_batch = previous_view_batch;
   }
 }
 function infinite_loop_guard() {
@@ -7409,18 +7873,42 @@ function infinite_loop_guard() {
     invoke_error_boundary(error, last_scheduled_effect);
   }
 }
+var is_flushing_effects = false;
+var captured_writes = null;
 var eager_block_effects = null;
-function flush_queued_effects(effects) {
+var eager_block_writes = null;
+function defer_if_pending(effect2) {
+  if ((effect2.f & (EFFECT | REACTION_RAN)) !== EFFECT) return false;
+  for (
+    var boundary2 = effect2.b;
+    boundary2 !== null;
+    boundary2 = boundary2.parent
+  ) {
+    if (boundary2.is_pending) {
+      boundary2.defer_effect(effect2);
+      return true;
+    }
+  }
+  return false;
+}
+function flush_queued_effects(effects, earlier_writes = null) {
   var length = effects.length;
-  if (length === 0) return;
+  if (length === 0) return earlier_writes;
   var i = 0;
   while (i < length) {
     var effect2 = effects[i++];
-    if ((effect2.f & (DESTROYED | INERT)) === 0 && is_dirty(effect2)) {
+    if (
+      (effect2.f & (DESTROYED | INERT)) === 0 && // don't run if already marked for destruction in the next batch
+      // (this can happen if an effect writes a value which e.g. makes an if block falsy)
+      !current_batch?.is_skipped(effect2) &&
+      !defer_if_pending(effect2) &&
+      is_dirty(effect2)
+    ) {
       eager_block_effects = /* @__PURE__ */ new Set();
+      var version = write_version;
       update_effect(effect2);
       if (
-        effect2.deps === null &&
+        effect2.edges === null &&
         effect2.first === null &&
         effect2.nodes === null &&
         effect2.teardown === null &&
@@ -7429,118 +7917,129 @@ function flush_queued_effects(effects) {
         unlink_effect(effect2);
       }
       if (eager_block_effects?.size > 0) {
-        old_values.clear();
-        for (const e of eager_block_effects) {
-          if ((e.f & (DESTROYED | INERT)) !== 0) continue;
-          const ordered_effects = [e];
-          let ancestor = e.parent;
-          while (ancestor !== null) {
-            if (eager_block_effects.has(ancestor)) {
-              eager_block_effects.delete(ancestor);
-              ordered_effects.push(ancestor);
+        var previous_teardown_context = teardown_context;
+        if (earlier_writes !== null) push_teardown_context(earlier_writes);
+        var previous_eager_block_writes = eager_block_writes;
+        eager_block_writes = new Map(earlier_writes);
+        try {
+          for (const e of eager_block_effects) {
+            if (
+              (e.f & (DESTROYED | INERT)) !== 0 ||
+              current_batch?.is_skipped(e)
+            )
+              continue;
+            const ordered_effects = [e];
+            let ancestor = e.parent;
+            while (ancestor !== null) {
+              if (eager_block_effects.has(ancestor)) {
+                eager_block_effects.delete(ancestor);
+                ordered_effects.push(ancestor);
+              }
+              ancestor = ancestor.parent;
             }
-            ancestor = ancestor.parent;
+            for (let j = ordered_effects.length - 1; j >= 0; j--) {
+              const e2 = ordered_effects[j];
+              if (
+                (e2.f & (DESTROYED | INERT)) !== 0 ||
+                current_batch?.is_skipped(e2)
+              )
+                continue;
+              update_effect(e2);
+            }
           }
-          for (let j = ordered_effects.length - 1; j >= 0; j--) {
-            const e2 = ordered_effects[j];
-            if ((e2.f & (DESTROYED | INERT)) !== 0) continue;
-            update_effect(e2);
-          }
+        } finally {
+          eager_block_writes = previous_eager_block_writes;
+          eager_block_effects?.clear();
+          teardown_context = previous_teardown_context;
         }
-        eager_block_effects.clear();
-      }
-    }
-  }
-  eager_block_effects = null;
-}
-function mark_effects(value, sources, marked, checked) {
-  if (marked.has(value)) return;
-  marked.add(value);
-  if (value.reactions !== null) {
-    for (const reaction of value.reactions) {
-      const flags2 = reaction.f;
-      if ((flags2 & DERIVED) !== 0) {
-        mark_effects(
-          /** @type {Derived} */
-          reaction,
-          sources,
-          marked,
-          checked,
-        );
-      } else if (
-        (flags2 & (ASYNC | BLOCK_EFFECT)) !== 0 &&
-        (flags2 & DIRTY) === 0 &&
-        depends_on(reaction, sources, checked)
-      ) {
-        set_signal_status(reaction, DIRTY);
-        schedule_effect(
-          /** @type {Effect} */
-          reaction,
-        );
-      }
-    }
-  }
-}
-function depends_on(reaction, sources, checked) {
-  const depends = checked.get(reaction);
-  if (depends !== void 0) return depends;
-  if (reaction.deps !== null) {
-    for (const dep of reaction.deps) {
-      if (includes.call(sources, dep)) {
-        return true;
       }
       if (
-        (dep.f & DERIVED) !== 0 &&
-        depends_on(
-          /** @type {Derived} */
-          dep,
-          sources,
-          checked,
-        )
+        write_version !== version &&
+        current_batch !== null &&
+        captured_writes !== null
       ) {
-        checked.set(
-          /** @type {Derived} */
-          dep,
-          true,
-        );
-        return true;
+        for (const value of captured_writes) {
+          var write = current_batch.current.get(value);
+          if (write !== void 0 && write.wv > version) {
+            (earlier_writes ??= /* @__PURE__ */ new Map()).set(value, write);
+          }
+        }
       }
     }
+    captured_writes?.clear();
   }
-  checked.set(reaction, false);
-  return false;
+  eager_block_effects = null;
+  return earlier_writes;
 }
-function schedule_effect(effect2) {
-  current_batch.schedule(effect2);
+function later_writer(batch, source2) {
+  var later = batch.next;
+  while (later !== null && (later.is_fork || !later.current.has(source2))) {
+    later = later.next;
+  }
+  return later;
 }
-function reset_branch(effect2, tracked) {
-  if ((effect2.f & BRANCH_EFFECT) !== 0 && (effect2.f & CLEAN) !== 0) {
+function apply(source2, entry) {
+  invalidate_derived_checks();
+  source2.v = entry.v;
+  source2.wv = entry.wv;
+  source2.f = entry.e ? source2.f | ERROR_VALUE : source2.f & ~ERROR_VALUE;
+  if ((source2.f & DERIVED) !== 0) {
+    source2.f |= ASSIGNED;
+    update_derived_status(
+      /** @type {Derived} */
+      source2,
+    );
+  }
+}
+function in_real_world(fn) {
+  var previous_batch_values = batch_values;
+  var previous_view_cache = view_cache;
+  var previous_view_batch = view_batch;
+  batch_values = view_cache = view_batch = null;
+  try {
+    fn();
+  } finally {
+    batch_values = previous_batch_values;
+    view_cache = previous_view_cache;
+    view_batch = previous_view_batch;
+  }
+}
+function reset_branch(effect2, force = false) {
+  if (
+    !force &&
+    (effect2.f & BRANCH_EFFECT) !== 0 &&
+    (effect2.f & CLEAN) !== 0
+  ) {
     return;
   }
-  if ((effect2.f & DIRTY) !== 0) {
-    tracked.d.push(effect2);
-  } else if ((effect2.f & MAYBE_DIRTY) !== 0) {
-    tracked.m.push(effect2);
-  }
   set_signal_status(effect2, CLEAN);
   var e = effect2.first;
   while (e !== null) {
-    reset_branch(e, tracked);
-    e = e.next;
-  }
-}
-function reset_all(effect2) {
-  set_signal_status(effect2, CLEAN);
-  var e = effect2.first;
-  while (e !== null) {
-    reset_all(e);
+    reset_branch(e, force);
     e = e.next;
   }
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/reactivity/sources.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dev/tracing.js
+var tracing_expressions = null;
+function tag(source2, label2) {
+  source2.label = label2;
+  tag_proxy(source2.v, label2);
+  return source2;
+}
+function tag_proxy(value, label2) {
+  value?.[PROXY_PATH_SYMBOL]?.(label2);
+  return value;
+}
+function label(value) {
+  if (typeof value === "symbol") return `Symbol(${value.description})`;
+  if (typeof value === "function") return "<function>";
+  if (typeof value === "object" && value) return "<object>";
+  return String(value);
+}
+
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/reactivity/sources.js
 var eager_effects = /* @__PURE__ */ new Set();
-var old_values = /* @__PURE__ */ new Map();
 function set_eager_effects(v) {
   eager_effects = v;
 }
@@ -7551,7 +8050,6 @@ function set_eager_effects_deferred() {
 function source(v, stack2) {
   var signal = {
     f: 0,
-    // TODO ideally we could skip this altogether, but it causes type errors
     v,
     reactions: null,
     equals,
@@ -7588,7 +8086,7 @@ function mutable_source(initial_value, immutable = false, trackable = true) {
   }
   return s;
 }
-function set2(source2, value, should_proxy = false) {
+function check_mutation(source2) {
   if (
     active_reaction !== null && // since we are untracking the function inside `$inspect.with` we need to add this check
     // to ensure we error if state is set inside an inspect effect
@@ -7600,6 +8098,12 @@ function set2(source2, value, should_proxy = false) {
   ) {
     state_unsafe_mutation();
   }
+}
+function set2(source2, value, should_proxy = false) {
+  check_mutation(source2);
+  return unchecked_set(source2, value, should_proxy);
+}
+function unchecked_set(source2, value, should_proxy = false) {
   let new_value = should_proxy ? proxy(value) : value;
   if (dev_fallback_default) {
     tag_proxy(
@@ -7610,20 +8114,29 @@ function set2(source2, value, should_proxy = false) {
   }
   return internal_set(source2, new_value, legacy_updates);
 }
-var seen = null;
-var count_deps = 0;
+function set_number(source2, value) {
+  check_mutation(source2);
+  return internal_set(source2, value, legacy_updates);
+}
 function internal_set(source2, value, updated_during_traversal = null) {
-  if (!source2.equals(value)) {
-    if (is_destroying_effect) {
-      old_values.set(source2, value);
-    } else if (!old_values.has(source2)) {
-      old_values.set(source2, source2.v);
-    }
+  var same = source2.equals(value) && (source2.f & ERROR_VALUE) === 0;
+  var entry = batch_values?.get(source2);
+  if (
+    !same ||
+    (entry !== void 0 && (entry.e || !source2.equals.call(entry, value)))
+  ) {
     var batch = Batch.ensure();
-    batch.capture(source2, value);
+    if ((source2.f & (DERIVED | DIRTY | ASSIGNED)) === (DERIVED | DIRTY)) {
+      execute_derived(
+        /** @type {Derived} */
+        source2,
+      );
+    }
+    batch.capture(source2, value, same, false, updated_during_traversal);
     if (dev_fallback_default) {
       if (tracing_mode_flag || active_effect !== null) {
         source2.updated ??= /* @__PURE__ */ new Map();
+        source_stacks.add(source2);
         const count = (source2.updated.get("")?.count ?? 0) + 1;
         source2.updated.set("", {
           error:
@@ -7634,12 +8147,12 @@ function internal_set(source2, value, updated_during_traversal = null) {
         if (tracing_mode_flag || count > 5) {
           const error = get_error("updated at");
           if (error !== null) {
-            let entry = source2.updated.get(error.stack);
-            if (!entry) {
-              entry = { error, count: 0 };
-              source2.updated.set(error.stack, entry);
+            let entry2 = source2.updated.get(error.stack);
+            if (!entry2) {
+              entry2 = { error, count: 0 };
+              source2.updated.set(error.stack, entry2);
             }
-            entry.count++;
+            entry2.count++;
           }
         }
       }
@@ -7647,22 +8160,6 @@ function internal_set(source2, value, updated_during_traversal = null) {
         source2.set_during_effect = true;
       }
     }
-    if ((source2.f & DERIVED) !== 0) {
-      const derived3 =
-        /** @type {Derived} */
-        source2;
-      if ((source2.f & DIRTY) !== 0) {
-        execute_derived(derived3);
-      }
-      if (batch_values === null) {
-        update_derived_status(derived3);
-      }
-    }
-    source2.wv = increment_write_version();
-    seen = null;
-    count_deps = 0;
-    mark_reactions(source2, DIRTY, updated_during_traversal);
-    seen = null;
     if (
       is_runes() &&
       active_effect !== null &&
@@ -7675,14 +8172,16 @@ function internal_set(source2, value, updated_during_traversal = null) {
         untracked_writes.push(source2);
       }
     }
-    if (!batch.is_fork && eager_effects.size > 0 && !eager_effects_deferred) {
-      flush_eager_effects();
-    }
+  } else if (is_destroying_effect) {
+    teardown_write(source2);
   }
   return value;
 }
 function flush_eager_effects() {
   eager_effects_deferred = false;
+  in_real_world(run_eager_effects);
+}
+function run_eager_effects() {
   for (const effect2 of eager_effects) {
     if ((effect2.f & CLEAN) !== 0) {
       set_signal_status(effect2, MAYBE_DIRTY);
@@ -7702,59 +8201,14 @@ function flush_eager_effects() {
 function update(source2, d = 1) {
   var value = get(source2);
   var result = d === 1 ? value++ : value--;
-  set2(source2, value);
+  set_number(source2, value);
   return result;
 }
-function increment(source2) {
-  set2(source2, source2.v + 1);
-}
-function mark_reactions(signal, status, updated_during_traversal) {
-  var reactions = signal.reactions;
-  if (reactions === null) return;
-  var runes = is_runes();
-  var length = reactions.length;
-  count_deps += length;
-  if (count_deps > 1e5 && seen === null) seen = /* @__PURE__ */ new Set();
-  if (seen !== null) {
-    if (seen.has(signal)) return;
-    seen.add(signal);
-  }
-  for (var i = 0; i < length; i++) {
-    var reaction = reactions[i];
-    var flags2 = reaction.f;
-    if (!runes && reaction === active_effect) continue;
-    var not_dirty = (flags2 & DIRTY) === 0;
-    if (not_dirty) {
-      set_signal_status(reaction, status);
-    }
-    if ((flags2 & EAGER_EFFECT) !== 0) {
-      eager_effects.add(
-        /** @type {Effect} */
-        reaction,
-      );
-    } else if ((flags2 & DERIVED) !== 0) {
-      var derived3 =
-        /** @type {Derived} */
-        reaction;
-      batch_values?.delete(derived3);
-      mark_reactions(derived3, MAYBE_DIRTY, updated_during_traversal);
-    } else if (not_dirty) {
-      var effect2 =
-        /** @type {Effect} */
-        reaction;
-      if ((flags2 & BLOCK_EFFECT) !== 0 && eager_block_effects !== null) {
-        eager_block_effects.add(effect2);
-      }
-      if (updated_during_traversal !== null) {
-        updated_during_traversal.push(effect2);
-      } else {
-        schedule_effect(effect2);
-      }
-    }
-  }
+function unchecked_increment(source2) {
+  unchecked_set(source2, source2.v + 1);
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/proxy.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/proxy.js
 var regex_is_valid_identifier = /^[a-zA-Z_$][a-zA-Z_$0-9]*$/;
 function proxy(value) {
   if (
@@ -7831,6 +8285,7 @@ function proxy(value) {
         ) {
           state_descriptors_fixed();
         }
+        check_mutation(version);
         var s = sources.get(prop2);
         if (s === void 0) {
           with_parent(() => {
@@ -7842,24 +8297,25 @@ function proxy(value) {
             return s2;
           });
         } else {
-          set2(s, descriptor.value, true);
+          unchecked_set(s, descriptor.value, true);
         }
         return true;
       },
       deleteProperty(target, prop2) {
+        check_mutation(version);
         var s = sources.get(prop2);
         if (s === void 0) {
           if (prop2 in target) {
             const s2 = with_parent(() => state(UNINITIALIZED, stack2));
             sources.set(prop2, s2);
-            increment(version);
+            unchecked_increment(version);
             if (dev_fallback_default) {
               tag(s2, get_label(path, prop2));
             }
           }
         } else {
-          set2(s, UNINITIALIZED);
-          increment(version);
+          unchecked_set(s, UNINITIALIZED);
+          unchecked_increment(version);
         }
         return true;
       },
@@ -7923,7 +8379,7 @@ function proxy(value) {
           (s !== void 0 && s.v !== UNINITIALIZED) || Reflect.has(target, prop2);
         if (
           s !== void 0 ||
-          (active_effect !== null &&
+          ((active_effect !== null || active_reaction !== null) &&
             (!has || get_descriptor(target, prop2)?.writable))
         ) {
           if (s === void 0) {
@@ -7945,13 +8401,14 @@ function proxy(value) {
         return has;
       },
       set(target, prop2, value2, receiver) {
+        check_mutation(version);
         var s = sources.get(prop2);
         var has = prop2 in target;
         if (is_proxied_array && prop2 === "length") {
           for (var i = value2; i < /** @type {Source<number>} */ s.v; i += 1) {
             var other_s = sources.get(i + "");
             if (other_s !== void 0) {
-              set2(other_s, UNINITIALIZED);
+              unchecked_set(other_s, UNINITIALIZED);
             } else if (i in target) {
               other_s = with_parent(() => state(UNINITIALIZED, stack2));
               sources.set(i + "", other_s);
@@ -7967,13 +8424,13 @@ function proxy(value) {
             if (dev_fallback_default) {
               tag(s, get_label(path, prop2));
             }
-            set2(s, proxy(value2));
+            unchecked_set(s, proxy(value2));
             sources.set(prop2, s);
           }
         } else {
           has = s.v !== UNINITIALIZED;
           var p = with_parent(() => proxy(value2));
-          set2(s, p);
+          unchecked_set(s, p);
         }
         var descriptor = Reflect.getOwnPropertyDescriptor(target, prop2);
         if (descriptor?.set) {
@@ -7986,10 +8443,10 @@ function proxy(value) {
               sources.get("length");
             var n = Number(prop2);
             if (Number.isInteger(n) && n >= ls.v) {
-              set2(ls, n + 1);
+              unchecked_set(ls, n + 1);
             }
           }
-          increment(version);
+          unchecked_increment(version);
         }
         return true;
       },
@@ -8062,7 +8519,7 @@ function inspectable_array(array) {
   });
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dev/equality.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dev/equality.js
 function init_array_prototype_warnings() {
   const array_prototype2 = Array.prototype;
   const cleanup = Array.__svelte_cleanup;
@@ -8113,12 +8570,12 @@ function init_array_prototype_warnings() {
   };
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/operations.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/operations.js
 var $window;
 var $document;
 var is_firefox;
-var first_child_getter;
-var next_sibling_getter;
+var first_child_getter = invalid_bundler_config;
+var next_sibling_getter = invalid_bundler_config;
 function init_operations() {
   if ($window !== void 0) {
     return;
@@ -8141,15 +8598,46 @@ function init_operations() {
     text_prototype[TEXT_CACHE] = void 0;
   }
   if (dev_fallback_default) {
-    element_prototype.__svelte_meta = null;
+    define_property(element_prototype, "__svelte_meta", {
+      value: null,
+      enumerable: false,
+      writable: true,
+      configurable: true,
+    });
     init_array_prototype_warnings();
   }
 }
-function create_text(value = "") {
+function create_text(value) {
+  if (current_renderer)
+    return (
+      /** @type {Text} */
+      current_renderer.createText(value)
+    );
   return document.createTextNode(value);
+}
+function create_hydration_text() {
+  if (current_renderer)
+    return (
+      /** @type {Text} */
+      current_renderer.createText("")
+    );
+  return document.createTextNode("");
+}
+function create_anchor() {
+  if (current_renderer)
+    return (
+      /** @type {Text} */
+      current_renderer.createComment("")
+    );
+  return document.createTextNode("");
 }
 // @__NO_SIDE_EFFECTS__
 function get_first_child(node) {
+  if (current_renderer)
+    return (
+      /** @type {TemplateNode | null} */
+      current_renderer.getFirstChild(node)
+    );
   return (
     /** @type {TemplateNode | null} */
     first_child_getter.call(node)
@@ -8157,6 +8645,11 @@ function get_first_child(node) {
 }
 // @__NO_SIDE_EFFECTS__
 function get_next_sibling(node) {
+  if (current_renderer)
+    return (
+      /** @type {TemplateNode | null} */
+      current_renderer.getNextSibling(node)
+    );
   return (
     /** @type {TemplateNode | null} */
     next_sibling_getter.call(node)
@@ -8168,10 +8661,12 @@ function child(node, is_text) {
   }
   var child2 = /* @__PURE__ */ get_first_child(hydrate_node);
   if (child2 === null) {
-    child2 = hydrate_node.appendChild(create_text());
-  } else if (is_text && child2.nodeType !== TEXT_NODE) {
-    var text2 = create_text();
-    child2?.before(text2);
+    child2 =
+      /** @type {TemplateNode} */
+      append_child(hydrate_node, create_hydration_text());
+  } else if (is_text && node_type(child2) !== TEXT_NODE) {
+    var text2 = create_hydration_text();
+    insert_before(child2, text2);
     set_hydrate_node(text2);
     return text2;
   }
@@ -8187,14 +8682,14 @@ function child(node, is_text) {
 function first_child(node, is_text = false) {
   if (!hydrating) {
     var first = /* @__PURE__ */ get_first_child(node);
-    if (first instanceof Comment && first.data === "")
+    if (is_comment(first) && get_node_value(first) === "")
       return /* @__PURE__ */ get_next_sibling(first);
     return first;
   }
   if (is_text) {
-    if (hydrate_node?.nodeType !== TEXT_NODE) {
-      var text2 = create_text();
-      hydrate_node?.before(text2);
+    if (node_type(hydrate_node) !== TEXT_NODE) {
+      var text2 = create_hydration_text();
+      if (hydrate_node) insert_before(hydrate_node, text2);
       set_hydrate_node(text2);
       return text2;
     }
@@ -8226,12 +8721,12 @@ function sibling(node, count = 1, is_text = false) {
     return next_sibling;
   }
   if (is_text) {
-    if (next_sibling?.nodeType !== TEXT_NODE) {
-      var text2 = create_text();
+    if (node_type(next_sibling) !== TEXT_NODE) {
+      var text2 = create_hydration_text();
       if (next_sibling === null) {
-        last_sibling?.after(text2);
+        if (last_sibling) insert_after(last_sibling, text2);
       } else {
-        next_sibling.before(text2);
+        insert_before(next_sibling, text2);
       }
       set_hydrate_node(text2);
       return text2;
@@ -8245,17 +8740,28 @@ function sibling(node, count = 1, is_text = false) {
   return next_sibling;
 }
 function clear_text_content(node) {
+  if (current_renderer) {
+    var child2 = current_renderer.getFirstChild(node);
+    while (child2 !== null) {
+      var next2 = current_renderer.getNextSibling(child2);
+      current_renderer.remove(child2);
+      child2 = next2;
+    }
+    return;
+  }
   node.textContent = "";
 }
 function should_defer_append() {
-  if (!async_mode_flag) return false;
-  if (eager_block_effects !== null) return false;
+  if (!async_mode_flag && eager_block_writes === null) return false;
   var flags2 =
     /** @type {Effect} */
     active_effect.f;
   return (flags2 & REACTION_RAN) !== 0;
 }
 function create_element(tag2, namespace, is2) {
+  if (current_renderer) {
+    return current_renderer.createElement(tag2);
+  }
   if (namespace == null || namespace === NAMESPACE_HTML) {
     return (
       /** @type {T extends keyof HTMLElementTagNameMap ? HTMLElementTagNameMap[T] : Element} */
@@ -8271,7 +8777,35 @@ function create_element(tag2, namespace, is2) {
       : document.createElementNS(namespace, tag2)
   );
 }
+function create_fragment() {
+  if (current_renderer)
+    return (
+      /** @type {DocumentFragment} */
+      current_renderer.createFragment()
+    );
+  return document.createDocumentFragment();
+}
+function create_comment(data = "") {
+  if (current_renderer)
+    return (
+      /** @type {Comment} */
+      current_renderer.createComment(data)
+    );
+  return document.createComment(data);
+}
+function set_attribute(element2, key2, value = "") {
+  if (current_renderer) {
+    current_renderer.setAttribute(element2, key2, value);
+    return;
+  }
+  if (key2.startsWith("xlink:")) {
+    element2.setAttributeNS("http://www.w3.org/1999/xlink", key2, value);
+    return;
+  }
+  return element2.setAttribute(key2, value);
+}
 function merge_text_nodes(text2) {
+  if (current_renderer) return;
   if (
     /** @type {string} */
     text2.nodeValue.length < 65536
@@ -8279,19 +8813,223 @@ function merge_text_nodes(text2) {
     return;
   }
   let next2 = text2.nextSibling;
-  while (next2 !== null && next2.nodeType === TEXT_NODE) {
+  while (next2 !== null && node_type(next2) === TEXT_NODE) {
     next2.remove();
     text2.nodeValue += /** @type {string} */ next2.nodeValue;
     next2 = text2.nextSibling;
   }
 }
+function is_comment(node) {
+  if (current_renderer) return !!node && node_type(node) === COMMENT_NODE;
+  return node instanceof Comment;
+}
+function node_type(node) {
+  if (node == null) return void 0;
+  if (current_renderer) {
+    const type = current_renderer.getNodeType(node);
+    return CUSTOM_RENDERER_NODE_TYPE_MAP[type];
+  }
+  return node.nodeType;
+}
+function node_name(node) {
+  if (current_renderer) {
+    return "";
+  }
+  return node.nodeName;
+}
+function get_last_child(node) {
+  if (current_renderer)
+    return (
+      /** @type {TemplateNode | null} */
+      current_renderer.getLastChild(node)
+    );
+  return (
+    /** @type {TemplateNode | null} */
+    node.lastChild
+  );
+}
+function get_parent_node(node) {
+  if (current_renderer)
+    return (
+      /** @type {TemplateNode | null} */
+      current_renderer.getParent(node)
+    );
+  return (
+    /** @type {TemplateNode | null} */
+    node.parentNode
+  );
+}
+function append_child(parent, child2) {
+  if (current_renderer) {
+    current_renderer.insert(parent, child2, null);
+    return child2;
+  }
+  return parent.appendChild(child2);
+}
+function insert_before(ref_node, new_node) {
+  if (current_renderer) {
+    var parent = current_renderer.getParent(ref_node);
+    current_renderer.insert(parent, new_node, ref_node);
+    return;
+  }
+  ref_node.before(new_node);
+}
+function insert_after(ref_node, new_node) {
+  if (current_renderer) {
+    var parent = current_renderer.getParent(ref_node);
+    var next2 = current_renderer.getNextSibling(ref_node);
+    current_renderer.insert(parent, new_node, next2);
+    return;
+  }
+  ref_node.after(new_node);
+}
+function remove_node(node) {
+  if (current_renderer) {
+    current_renderer.remove(node);
+    return;
+  }
+  node.remove();
+}
+function remove_child(parent, child2) {
+  if (current_renderer) {
+    current_renderer.remove(child2);
+    return child2;
+  }
+  return (
+    /** @type {ChildNode} */
+    parent.removeChild(child2)
+  );
+}
+function set_text_content(node, value) {
+  if (current_renderer) {
+    custom_renderer_unsupported_operation("textContent");
+  }
+  node.textContent = value;
+}
+function set_node_value(node, value) {
+  if (current_renderer) {
+    current_renderer.setText(node, value);
+    return;
+  }
+  node.nodeValue = value;
+}
+function get_node_value(node) {
+  if (current_renderer) return current_renderer.getText(node);
+  return node.nodeValue;
+}
+function set_renderer_property(renderer, element2, name, value) {
+  if (value == null) {
+    renderer.removeAttribute(element2, name);
+  } else {
+    renderer.setAttribute(element2, name, value);
+  }
+}
+function set_element_value(element2, value) {
+  if (current_renderer) {
+    set_renderer_property(current_renderer, element2, "value", value);
+    return;
+  }
+  element2.value = value ?? "";
+}
+function set_element_checked(element2, checked) {
+  if (current_renderer) {
+    set_renderer_property(current_renderer, element2, "checked", checked);
+    return;
+  }
+  element2.checked = checked;
+}
+function set_element_default_value(element2, value) {
+  if (current_renderer) {
+    set_renderer_property(current_renderer, element2, "defaultValue", value);
+    return;
+  }
+  const existing_value = element2.value;
+  element2.defaultValue = value;
+  element2.value = existing_value;
+}
+function set_element_default_checked(element2, checked) {
+  if (current_renderer) {
+    set_renderer_property(
+      current_renderer,
+      element2,
+      "defaultChecked",
+      checked,
+    );
+    return;
+  }
+  const existing_value = element2.checked;
+  element2.defaultChecked = checked;
+  element2.checked = existing_value;
+}
+function get_attribute(element2, name) {
+  if (current_renderer) return current_renderer.getAttribute(element2, name);
+  return element2.getAttribute(name);
+}
+function remove_attribute(element2, name) {
+  if (current_renderer) {
+    current_renderer.removeAttribute(element2, name);
+    return;
+  }
+  element2.removeAttribute(name);
+}
+function has_attribute(element2, name) {
+  if (current_renderer) return current_renderer.hasAttribute(element2, name);
+  return element2.hasAttribute(name);
+}
+function set_inner_html(element2, value) {
+  if (current_renderer) {
+    custom_renderer_unsupported_operation("innerHTML");
+  }
+  element2.innerHTML = value;
+}
+function clone_node(node, deep) {
+  if (current_renderer) {
+    custom_renderer_unsupported_operation("cloneNode");
+  }
+  return node.cloneNode(deep);
+}
+function import_node2(node, deep) {
+  if (current_renderer) {
+    custom_renderer_unsupported_operation("importNode");
+  }
+  return document.importNode(node, deep);
+}
+function add_event_listener(target, type, handler, options) {
+  if (current_renderer) {
+    current_renderer.addEventListener(target, type, handler, options);
+    return;
+  }
+  target.addEventListener(type, handler, options);
+}
+function remove_event_listener(target, type, handler, options) {
+  if (current_renderer) {
+    current_renderer.removeEventListener(target, type, handler, options);
+    return;
+  }
+  target.removeEventListener(type, handler, options);
+}
+function style_set_property(element2, property, value, priority) {
+  element2.style.setProperty(property, value, priority);
+}
+function style_remove_property(element2, property) {
+  element2.style.removeProperty(property);
+}
+function set_css_text(element2, value) {
+  if (current_renderer) {
+    current_renderer.setAttribute(element2, "style", value);
+    return;
+  }
+  element2.style.cssText = value;
+}
+function class_list_toggle(element2, name, force) {
+  element2.classList.toggle(name, force);
+}
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/error-handling.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/error-handling.js
 var adjustments = /* @__PURE__ */ new WeakMap();
 function handle_error(error) {
   var effect2 = active_effect;
   if (effect2 === null) {
-    active_reaction.f |= ERROR_VALUE;
     return error;
   }
   if (
@@ -8374,7 +9112,7 @@ function apply_adjustments(error) {
   }
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/reactivity/effects.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/reactivity/effects.js
 function validate_effect(rune) {
   if (active_effect === null) {
     if (active_reaction === null) {
@@ -8409,6 +9147,8 @@ function create_effect(type, fn) {
   var effect2 = {
     ctx: component_context,
     deps: null,
+    dv: null,
+    edges: null,
     nodes: null,
     f: type | DIRTY | CONNECTED,
     first: null,
@@ -8421,17 +9161,17 @@ function create_effect(type, fn) {
     teardown: null,
     wv: 0,
     ac: null,
+    r: current_renderer,
   };
   if (dev_fallback_default) {
     effect2.component_function = dev_current_component_function;
   }
-  current_batch?.register_created_effect(effect2);
   var e = effect2;
   if ((type & EFFECT) !== 0) {
     if (collected_effects !== null) {
       collected_effects.push(effect2);
     } else {
-      Batch.ensure().schedule(effect2);
+      Batch.ensure().schedule(effect2, DIRTY);
     }
   } else if (fn !== null) {
     try {
@@ -8441,7 +9181,7 @@ function create_effect(type, fn) {
       throw e2;
     }
     if (
-      e.deps === null &&
+      e.edges === null &&
       e.teardown === null &&
       e.nodes === null &&
       e.first === e.last && // either `null`, or a singular child
@@ -8511,6 +9251,7 @@ function user_effect(fn) {
 function create_user_effect(fn) {
   return create_effect(EFFECT | USER_EFFECT, fn);
 }
+var eager_effects_used = false;
 function effect_root(fn) {
   Batch.ensure();
   const effect2 = create_effect(ROOT_EFFECT | EFFECT_PRESERVED, fn);
@@ -8572,6 +9313,8 @@ function execute_effect_teardown(effect2) {
   var teardown2 = effect2.teardown;
   if (teardown2 !== null) {
     const previously_destroying_effect = is_destroying_effect;
+    const previous_teardown_version = teardown_version;
+    const previous_teardown_context = teardown_context;
     const previous_reaction = active_reaction;
     set_is_destroying_effect(true);
     set_active_reaction(null);
@@ -8580,7 +9323,11 @@ function execute_effect_teardown(effect2) {
     } catch (error) {
       invoke_error_boundary(error, effect2.parent);
     } finally {
-      set_is_destroying_effect(previously_destroying_effect);
+      set_is_destroying_effect(
+        previously_destroying_effect,
+        previous_teardown_version,
+      );
+      set_teardown_context(previous_teardown_context);
       set_active_reaction(previous_reaction);
     }
   }
@@ -8589,12 +9336,7 @@ function destroy_effect_children(signal, remove_dom = false) {
   var effect2 = signal.first;
   signal.first = signal.last = null;
   while (effect2 !== null) {
-    const controller = effect2.ac;
-    if (controller !== null) {
-      without_reactive_context(() => {
-        controller.abort(STALE_REACTION);
-      });
-    }
+    abort_all(effect2);
     var next2 = effect2.next;
     if ((effect2.f & ROOT_EFFECT) !== 0) {
       effect2.parent = null;
@@ -8616,28 +9358,35 @@ function destroy_block_effect_children(signal) {
 }
 function destroy_effect(effect2, remove_dom = true) {
   var removed = false;
-  if (
-    (remove_dom || (effect2.f & HEAD_EFFECT) !== 0) &&
-    effect2.nodes !== null &&
-    effect2.nodes.end !== null
-  ) {
-    remove_effect_dom(
-      effect2.nodes.start,
-      /** @type {TemplateNode} */
-      effect2.nodes.end,
-    );
-    removed = true;
-  }
-  effect2.f |= DESTROYING;
-  destroy_effect_children(effect2, remove_dom && !removed);
-  remove_reactions(effect2, 0);
-  var transitions = effect2.nodes && effect2.nodes.t;
-  if (transitions !== null) {
-    for (const transition2 of transitions) {
-      transition2.stop();
+  var previous_renderer = custom_renderers_flag
+    ? push_renderer(effect2.r)
+    : null;
+  try {
+    if (
+      (remove_dom || (effect2.f & HEAD_EFFECT) !== 0) &&
+      effect2.nodes !== null &&
+      effect2.nodes.end !== null
+    ) {
+      remove_effect_dom(
+        effect2.nodes.start,
+        /** @type {TemplateNode} */
+        effect2.nodes.end,
+      );
+      removed = true;
     }
+    effect2.f |= DESTROYING;
+    destroy_effect_children(effect2, remove_dom && !removed);
+    remove_reactions(effect2);
+    var transitions = effect2.nodes && effect2.nodes.t;
+    if (transitions !== null) {
+      for (const transition2 of transitions) {
+        transition2.stop();
+      }
+    }
+    execute_effect_teardown(effect2);
+  } finally {
+    if (custom_renderers_flag) pop_renderer(previous_renderer);
   }
-  execute_effect_teardown(effect2);
   effect2.f ^= DESTROYING;
   effect2.f |= DESTROYED;
   var parent = effect2.parent;
@@ -8652,16 +9401,22 @@ function destroy_effect(effect2, remove_dom = true) {
     effect2.teardown =
     effect2.ctx =
     effect2.deps =
+    effect2.dv =
+    effect2.edges =
     effect2.fn =
     effect2.nodes =
     effect2.ac =
     effect2.b =
+    effect2.r =
       null;
 }
 function remove_effect_dom(node, end) {
   while (node !== null) {
     var next2 = node === end ? null : get_next_sibling(node);
-    node.remove();
+    remove_node(
+      /** @type {ChildNode} */
+      node,
+    );
     node = next2;
   }
 }
@@ -8686,7 +9441,21 @@ function pause_effect(effect2, callback, destroy = true) {
   };
   var remaining = transitions.length;
   if (remaining > 0) {
-    var check = () => --remaining || fn();
+    var context = teardown_context;
+    var check = () => {
+      if (!--remaining) {
+        var previous_context = teardown_context;
+        try {
+          if (context) {
+            context.derived_cache.clear();
+            set_teardown_context(context);
+          }
+          fn();
+        } finally {
+          if (context) set_teardown_context(previous_context);
+        }
+      }
+    };
     for (var transition2 of transitions) {
       transition2.out(check);
     }
@@ -8728,8 +9497,7 @@ function resume_children(effect2, local) {
   if ((effect2.f & INERT) === 0) return;
   effect2.f ^= INERT;
   if ((effect2.f & CLEAN) === 0) {
-    set_signal_status(effect2, DIRTY);
-    Batch.ensure().schedule(effect2);
+    Batch.ensure().schedule(effect2, MAYBE_DIRTY);
   }
   var child2 = effect2.first;
   while (child2 !== null) {
@@ -8750,23 +9518,87 @@ function resume_children(effect2, local) {
 }
 function move_effect(effect2, fragment) {
   if (!effect2.nodes) return;
-  var node = effect2.nodes.start;
-  var end = effect2.nodes.end;
-  while (node !== null) {
-    var next2 = node === end ? null : get_next_sibling(node);
-    fragment.append(node);
-    node = next2;
+  var previous_renderer = custom_renderers_flag
+    ? push_renderer(effect2.r)
+    : null;
+  try {
+    var node = effect2.nodes.start;
+    var end = effect2.nodes.end;
+    while (node !== null) {
+      var next2 = node === end ? null : get_next_sibling(node);
+      append_child(fragment, node);
+      node = next2;
+    }
+  } finally {
+    if (custom_renderers_flag) pop_renderer(previous_renderer);
   }
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/legacy.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/legacy.js
 var captured_signals = null;
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/runtime.js
-var is_destroying_effect = false;
-function set_is_destroying_effect(value) {
-  is_destroying_effect = value;
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/elements/misc.js
+function autofocus(dom, value) {
+  if (value) {
+    const body = document.body;
+    dom.autofocus = true;
+    queue_micro_task(() => {
+      if (document.activeElement === body) {
+        dom.focus();
+      }
+    });
+  }
 }
+function remove_textarea_child(dom) {
+  if (hydrating && get_first_child(dom) !== null) {
+    clear_text_content(dom);
+  }
+}
+var listening_to_form_reset = false;
+function add_form_reset_listener() {
+  if (!listening_to_form_reset) {
+    listening_to_form_reset = true;
+    add_event_listener(
+      document,
+      "reset",
+      (evt) => {
+        Promise.resolve().then(() => {
+          if (!evt.defaultPrevented) {
+            for (const e of /**@type {HTMLFormElement} */
+            evt.target.elements) {
+              e[FORM_RESET_HANDLER]?.();
+            }
+          }
+        });
+      },
+      // In the capture phase to guarantee we get noticed of it (no possibility of stopPropagation)
+      { capture: true },
+    );
+  }
+}
+
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/elements/bindings/shared.js
+function without_reactive_context(fn) {
+  var previous_reaction = active_reaction;
+  var previous_effect = active_effect;
+  set_active_reaction(null);
+  set_active_effect(null);
+  try {
+    return fn();
+  } finally {
+    set_active_reaction(previous_reaction);
+    set_active_effect(previous_effect);
+  }
+}
+
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/runtime.js
+var is_destroying_effect = false;
+var teardown_version = 0;
+function set_is_destroying_effect(value, version = write_version) {
+  is_destroying_effect = value;
+  teardown_version = version;
+}
+var teardown_run = { v: void 0, wv: 0, e: false, assigned: false };
 var active_reaction = null;
 var untracking = false;
 function set_active_reaction(reaction) {
@@ -8788,6 +9620,7 @@ function push_reaction_value(value) {
 }
 var new_deps = null;
 var skipped_deps = 0;
+var view_read_versions = null;
 var untracked_writes = null;
 function set_untracked_writes(value) {
   untracked_writes = value;
@@ -8798,43 +9631,168 @@ var update_version = read_version;
 function set_update_version(value) {
   update_version = value;
 }
-function increment_write_version() {
+var checked_deps = 0;
+var derived_checks = null;
+var derived_checks_version = 0;
+function invalidate_derived_checks() {
+  if (checked_deps !== 0) {
+    derived_checks?.clear();
+    derived_checks_version++;
+  }
+}
+function end_derived_checks() {
+  checked_deps = 0;
+  derived_checks = null;
+}
+function get_view_check(derived3) {
+  if (derived_checks === null) return;
+  var check = derived_checks.get(derived3);
+  if (check && check.entry.wv === check.wv) return check.entry;
+}
+function set_view_check(derived3, entry, version) {
+  if (derived_checks !== null && version === derived_checks_version) {
+    derived_checks.set(derived3, { entry, wv: entry.wv });
+  }
+}
+function increment_write_version(is_derived = false) {
+  if (!is_derived) invalidate_derived_checks();
   return ++write_version;
+}
+function version_of(signal) {
+  if (batch_values === null) {
+    update_derived(signal);
+    return signal.wv;
+  }
+  if ((signal.f & DERIVED) !== 0) {
+    return get_view(
+      /** @type {Derived} */
+      signal,
+    ).wv;
+  }
+  return (batch_values.get(signal) ?? signal).wv;
+}
+function is_current(deps, dv) {
+  if (deps !== null) {
+    if (checked_deps !== 0 && batch_values !== null) {
+      checked_deps += dv.length;
+      if (checked_deps > 1e5) derived_checks ??= /* @__PURE__ */ new Map();
+    }
+    for (var i = 0; i < dv.length; i++) {
+      if (version_of(deps[i]) !== dv[i]) return false;
+    }
+  }
+  return true;
+}
+function changed_since(deps, wv, unchanged = null) {
+  if (deps !== null) {
+    for (var i = 0; i < deps.length; i++) {
+      var dep = deps[i];
+      if ((dep.f & DERIVED) === 0) {
+        if (version_of(dep) > wv) return true;
+        continue;
+      }
+      var run3 =
+        /** @type {Derived} */
+        dep;
+      if (batch_values === null) {
+        update_derived(
+          /** @type {Derived} */
+          dep,
+        );
+      } else {
+        run3 = get_view(
+          /** @type {Derived} */
+          dep,
+        );
+      }
+      if (run3.wv > wv) {
+        var assigned =
+          run3 === dep ? (dep.f & ASSIGNED) !== 0 : !("dv" in run3);
+        if (assigned) return true;
+        if (unchanged === null) {
+          unchanged = /* @__PURE__ */ new Set();
+        } else if (unchanged.has(run3)) {
+          continue;
+        }
+        if (
+          changed_since(
+            /** @type {DerivedRecord} */
+            run3.deps,
+            wv,
+            unchanged,
+          )
+        ) {
+          return true;
+        }
+        unchanged.add(run3);
+      }
+    }
+  }
+  return false;
+}
+function run_of(reaction) {
+  return (
+    ((reaction.f & (BLOCK_EFFECT | ASYNC)) !== 0 &&
+      view_batch?.get_record(reaction)) ||
+    reaction
+  );
 }
 function is_dirty(reaction) {
   var flags2 = reaction.f;
-  if ((flags2 & DIRTY) !== 0) {
-    return true;
+  if ((flags2 & (DIRTY | MAYBE_DIRTY)) === 0) {
+    return false;
   }
-  if ((flags2 & MAYBE_DIRTY) !== 0) {
-    var dependencies =
-      /** @type {Value[]} */
-      reaction.deps;
-    var length = dependencies.length;
-    for (var i = 0; i < length; i++) {
-      var dependency = dependencies[i];
+  if ((flags2 & ASSIGNED) !== 0) {
+    if (changed_since(reaction.deps, reaction.wv)) return true;
+  } else if ((flags2 & DIRTY) !== 0) {
+    return true;
+  } else {
+    var run3 = run_of(reaction);
+    var deps = run3.deps;
+    var dv = run3.dv;
+    if (dv === null) return true;
+    if (batch_values === null) {
+      var checking = checked_deps !== 0;
+      var checks_version = derived_checks_version;
+      if (checking) {
+        checked_deps += dv.length;
+        if (checked_deps > 1e5) {
+          derived_checks ??= /* @__PURE__ */ new Map();
+          if (
+            (flags2 & CONNECTED) === 0 &&
+            derived_checks.get(
+              /** @type {Derived} */
+              reaction,
+            ) === null
+          ) {
+            return false;
+          }
+        }
+      }
+      for (var i = 0, length = dv.length; i < length; i++) {
+        var dependency =
+          /** @type {Value[]} */
+          deps[i];
+        update_derived(dependency);
+        if (dependency.wv !== dv[i]) return true;
+      }
       if (
-        is_dirty(
-          /** @type {Derived} */
-          dependency,
-        )
+        checking &&
+        (flags2 & (CONNECTED | DERIVED)) === DERIVED &&
+        checks_version === derived_checks_version
       ) {
-        update_derived(
+        derived_checks?.set(
           /** @type {Derived} */
-          dependency,
+          reaction,
+          null,
         );
       }
-      if (dependency.wv > reaction.wv) {
-        return true;
-      }
+    } else if (!is_current(deps, dv)) {
+      return true;
     }
-    if (
-      (flags2 & CONNECTED) !== 0 && // During time traveling we don't want to reset the status so that
-      // traversal of the graph in the other batches still happens
-      batch_values === null
-    ) {
-      set_signal_status(reaction, CLEAN);
-    }
+  }
+  if ((flags2 & CONNECTED) !== 0) {
+    set_signal_status(reaction, CLEAN);
   }
   return false;
 }
@@ -8862,21 +9820,104 @@ function schedule_possible_effect_self_invalidation(
         false,
       );
     } else if (effect2 === reaction) {
-      if (root35) {
-        set_signal_status(reaction, DIRTY);
-      } else if ((reaction.f & CLEAN) !== 0) {
-        set_signal_status(reaction, MAYBE_DIRTY);
-      }
-      schedule_effect(
+      current_batch.schedule(
         /** @type {Effect} */
         reaction,
+        root35 ? DIRTY : MAYBE_DIRTY,
       );
     }
   }
 }
+var abort_controller = null;
+var abort_signals_used = false;
+function abort_signal(controller) {
+  if (abort_signals_used && controller) {
+    without_reactive_context(() => controller.abort(STALE_REACTION));
+  }
+}
+function abort_record(reaction, record, rerun = false) {
+  if (!abort_signals_used || !record?.ac) return;
+  for (var b = first_batch; b !== null; b = b.next) {
+    if (
+      b.records?.get(reaction) === record &&
+      !(rerun && (b === view_batch || supersedes(current_batch, b)))
+    ) {
+      return;
+    }
+  }
+  abort_signal(record.ac);
+  record.ac = null;
+}
+function abort_replaced(reaction, flags2) {
+  var batch = current_batch;
+  var is_derived = (flags2 & DERIVED) !== 0;
+  if (is_derived && is_destroying_effect) return;
+  var real = batch === null || !batch.is_fork;
+  abort_record(reaction, view_batch?.records?.get(reaction), true);
+  if (
+    is_derived ? batch_values === null || (real && is_outdated(reaction)) : real
+  ) {
+    abort_signal(reaction.ac);
+  }
+  for (var b = first_batch; b !== null; b = b.next) {
+    if (supersedes(batch, b))
+      abort_record(reaction, b.records?.get(reaction), true);
+  }
+}
+function set_global_signal(reaction) {
+  abort_signal(reaction.ac);
+  reaction.ac = abort_controller;
+}
+function is_outdated({ deps, dv }) {
+  return (
+    dv === null ||
+    dv.some(
+      (version, i) =>
+        /** @type {Value[]} */
+        deps[i].wv !== version,
+    )
+  );
+}
+function supersedes(batch, other) {
+  return (
+    batch !== null &&
+    !batch.is_fork &&
+    !other.is_fork &&
+    other.id < batch.id &&
+    (batch_values === null ||
+      other.previous.size === 0 ||
+      batch.folded.includes(other))
+  );
+}
+function abort_all(reaction) {
+  if (!abort_signals_used || (reaction.f & HAS_ABORT_CONTROLLER) === 0)
+    return false;
+  reaction.f ^= HAS_ABORT_CONTROLLER;
+  abort_signal(reaction.ac);
+  reaction.ac = null;
+  for (var b = first_batch; b !== null; b = b.next) {
+    var record = b.records?.get(reaction);
+    if (record?.ac) {
+      abort_signal(record.ac);
+      record.ac = null;
+    }
+  }
+  return true;
+}
+function is_recorded_effect(flags2) {
+  if (
+    (flags2 & ASYNC) === 0 &&
+    (flags2 & (BLOCK_EFFECT | REACTION_RAN)) !== (BLOCK_EFFECT | REACTION_RAN)
+  ) {
+    return false;
+  }
+  return view_batch !== null && view_batch === current_batch;
+}
 function update_reaction(reaction) {
+  const batch = current_batch;
   var previous_deps = new_deps;
   var previous_skipped_deps = skipped_deps;
+  var previous_view_read_versions = view_read_versions;
   var previous_untracked_writes = untracked_writes;
   var previous_reaction = active_reaction;
   var previous_sources = current_sources;
@@ -8886,6 +9927,7 @@ function update_reaction(reaction) {
   var flags2 = reaction.f;
   new_deps = /** @type {null | Value[]} */ null;
   skipped_deps = 0;
+  view_read_versions = null;
   untracked_writes = null;
   active_reaction =
     (flags2 & (BRANCH_EFFECT | ROOT_EFFECT)) === 0 ? reaction : null;
@@ -8893,11 +9935,10 @@ function update_reaction(reaction) {
   set_component_context(reaction.ctx);
   untracking = false;
   update_version = ++read_version;
-  if (reaction.ac !== null) {
-    without_reactive_context(() => {
-      reaction.ac.abort(STALE_REACTION);
-    });
-    reaction.ac = null;
+  var previous_abort_controller = abort_controller;
+  abort_controller = null;
+  if (abort_signals_used && (flags2 & HAS_ABORT_CONTROLLER) !== 0) {
+    abort_replaced(reaction, flags2);
   }
   try {
     reaction.f |= REACTION_IS_UPDATING;
@@ -8906,12 +9947,12 @@ function update_reaction(reaction) {
       reaction.fn;
     var result = fn();
     reaction.f |= REACTION_RAN;
-    var deps = update_dependencies(reaction);
+    update_dependencies(reaction, flags2, result, false);
     if (
       is_runes() &&
       untracked_writes !== null &&
-      !untracking &&
-      deps !== null &&
+      !untracking && // bail out if the effect didn't read anything
+      (new_deps !== null || skipped_deps > 0) &&
       (reaction.f & (DERIVED | MAYBE_DIRTY | DIRTY)) === 0
     ) {
       for (
@@ -8949,51 +9990,358 @@ function update_reaction(reaction) {
         }
       }
     }
-    if ((reaction.f & ERROR_VALUE) !== 0) {
-      reaction.f ^= ERROR_VALUE;
-    }
     return result;
   } catch (error) {
-    update_dependencies(reaction);
-    return handle_error(error);
+    var value = error;
+    try {
+      value = handle_error(error);
+    } finally {
+      update_dependencies(reaction, flags2, value, value === error);
+    }
+    return value;
   } finally {
+    var signal =
+      /** @type {AbortController | null} */
+      abort_controller?.signal;
+    if (abort_signals_used && batch !== null && signal !== void 0) {
+      signal.addEventListener("abort", () => {
+        if (current_batch !== null) {
+          const target = merge_target(batch);
+          if (target !== current_batch && target.linked && !target.is_fork) {
+            current_batch.merge_requests.add(target);
+          }
+        }
+      });
+    }
     reaction.f ^= REACTION_IS_UPDATING;
     new_deps = previous_deps;
     skipped_deps = previous_skipped_deps;
+    view_read_versions = previous_view_read_versions;
     untracked_writes = previous_untracked_writes;
     active_reaction = previous_reaction;
     current_sources = previous_sources;
     set_component_context(previous_component_context);
     untracking = previous_untracking;
     update_version = previous_update_version;
+    abort_controller = previous_abort_controller;
   }
 }
-function update_dependencies(reaction) {
+function update_dependencies(reaction, flags2, value, error) {
   var deps = reaction.deps;
-  var is_fork = current_batch?.is_fork;
-  if (new_deps !== null) {
-    var i;
-    if (!is_fork) {
-      remove_reactions(reaction, skipped_deps);
-    }
-    if (deps !== null && skipped_deps > 0) {
-      deps.length = skipped_deps + new_deps.length;
-      for (i = 0; i < new_deps.length; i++) {
-        deps[skipped_deps + i] = new_deps[i];
-      }
-    } else {
-      reaction.deps = deps = new_deps;
-    }
-    if (effect_tracking() && (reaction.f & CONNECTED) !== 0) {
-      for (i = skipped_deps; i < deps.length; i++) {
-        (deps[i].reactions ??= []).push(reaction);
-      }
-    }
-  } else if (!is_fork && deps !== null && skipped_deps < deps.length) {
-    remove_reactions(reaction, skipped_deps);
-    deps.length = skipped_deps;
+  var length = skipped_deps + (new_deps === null ? 0 : new_deps.length);
+  var dv = reaction.dv;
+  if ((reaction.f & DESTROYED) !== 0) {
+    abort_signal(abort_controller);
+    return;
   }
-  return deps;
+  if (
+    abort_signals_used &&
+    abort_controller !== null &&
+    (reaction.f & HAS_ABORT_CONTROLLER) === 0
+  ) {
+    abort_signal(abort_controller);
+    abort_controller = null;
+  }
+  if ((flags2 & DERIVED) !== 0 && is_destroying_effect) {
+    var wv = 0;
+    for (var j = 0; j < length; j++) {
+      var dep =
+        j < skipped_deps
+          ? /** @type {Value[]} */
+            deps[j]
+          : /** @type {Value[]} */
+            new_deps[j - skipped_deps];
+      wv = Math.max(wv, teardown_version_of(dep));
+    }
+    teardown_run = {
+      v: value,
+      wv,
+      e: error,
+      assigned: (flags2 & ASSIGNED) !== 0,
+    };
+    return;
+  }
+  if (
+    (flags2 & DERIVED) !== 0 &&
+    batch_values === null &&
+    first_batch !== null &&
+    first_batch.next !== null
+  ) {
+    keep_global_run(
+      /** @type {Derived} */
+      reaction,
+      flags2,
+    );
+  }
+  if (
+    new_deps === null &&
+    batch_values === null &&
+    dv !== null &&
+    length === deps?.length &&
+    reaction.edges === deps &&
+    (flags2 & (BLOCK_EFFECT | ASYNC)) === 0
+  ) {
+    for (var i = 0; i < length; i++) dv[i] = deps[i].wv;
+    if (dv.length !== length) dv.length = length;
+    if ((flags2 & DERIVED) !== 0)
+      set_derived_value(
+        /** @type {Derived} */
+        reaction,
+        value,
+        error,
+      );
+    if (abort_signals_used && (reaction.ac || abort_controller))
+      set_global_signal(reaction);
+    return;
+  }
+  update_record(reaction, flags2, length, value, error);
+}
+function set_derived_value(derived3, value, error) {
+  var flags2 = derived3.f & ~ASSIGNED;
+  if (error || (flags2 & ERROR_VALUE) !== 0 || !derived3.equals(value)) {
+    derived3.v = value;
+    derived3.wv = increment_write_version(true);
+    flags2 = error ? flags2 | ERROR_VALUE : flags2 & ~ERROR_VALUE;
+  }
+  derived3.f = flags2;
+  update_derived_status(derived3);
+}
+function update_record(reaction, flags2, length, value, error) {
+  var should_record = is_recorded_effect(flags2);
+  if (batch_values !== null && (flags2 & DERIVED) !== 0) {
+    var written = batch_values.get(
+      /** @type {Derived} */
+      reaction,
+    );
+    if (
+      written !== void 0 &&
+      written.wv !== /** @type {Derived} */ reaction.wv
+    ) {
+      should_record = true;
+    }
+  }
+  var deps = reaction.deps;
+  var read = deps;
+  if (new_deps !== null || skipped_deps !== deps?.length) {
+    read =
+      skipped_deps === 0
+        ? new_deps
+        : /** @type {Value[]} */
+          deps.slice(0, skipped_deps).concat(new_deps ?? []);
+  }
+  var dv =
+    !should_record && batch_values === null && reaction.dv !== null
+      ? reaction.dv
+      : [];
+  for (var i = 0; i < length; i++) {
+    var dep =
+      /** @type {Value[]} */
+      read[i];
+    dv[i] = seen_version(dep);
+    if (
+      batch_values !== null &&
+      (flags2 & DERIVED) !== 0 &&
+      (dv[i] !== dep.wv || (dep.f & (DERIVED | CLEAN)) === DERIVED)
+    ) {
+      should_record = true;
+    }
+  }
+  if (dv.length !== length) dv.length = length;
+  if (!should_record && batch_values !== null && (flags2 & DERIVED) !== 0) {
+    keep_global_run(
+      /** @type {Derived} */
+      reaction,
+      flags2,
+    );
+  }
+  var keep = should_record || has_batch_record(reaction);
+  var tracking = effect_tracking() && (reaction.f & CONNECTED) !== 0;
+  var edges = reaction.edges;
+  if (should_record && edges !== null) {
+    if (new_deps !== null) {
+      reaction.edges = edges = edges.slice();
+      for (dep of new_deps) {
+        if (!includes.call(edges, dep)) {
+          edges.push(dep);
+          if (tracking) (dep.reactions ??= []).push(reaction);
+        }
+      }
+    }
+  } else if (!keep && edges === deps) {
+    if (edges !== null) {
+      for (i = skipped_deps; i < edges.length; i++)
+        remove_reaction(reaction, edges[i]);
+    }
+    if (tracking && new_deps !== null) {
+      for (dep of new_deps) (dep.reactions ??= []).push(reaction);
+    }
+    reaction.edges = read;
+  } else {
+    var added = new Set(read);
+    if (keep) {
+      for (var b = first_batch; b !== null; b = b.next) {
+        for (dep of b.records?.get(reaction)?.deps ?? []) added.add(dep);
+      }
+    }
+    var next2 = keep ? Array.from(added) : read;
+    for (dep of edges ?? []) {
+      if (!added.delete(dep)) remove_reaction(reaction, dep);
+    }
+    if (tracking) {
+      for (dep of added) (dep.reactions ??= []).push(reaction);
+    }
+    reaction.edges = next2;
+  }
+  if (should_record) {
+    var batch =
+      /** @type {Batch} */
+      view_batch;
+    (batch.records ??= /* @__PURE__ */ new Map()).set(
+      reaction,
+      (flags2 & DERIVED) !== 0
+        ? {
+            deps: read,
+            dv,
+            v: value,
+            e: error,
+            wv: derived_version(
+              /** @type {Derived} */
+              reaction,
+              batch,
+              value,
+              error,
+            ),
+            ac: abort_controller,
+          }
+        : { deps: read, dv, ac: abort_controller },
+    );
+  } else {
+    reaction.deps = read;
+    reaction.dv = dv;
+    if (abort_signals_used && (reaction.ac || abort_controller))
+      set_global_signal(reaction);
+    if ((flags2 & DERIVED) !== 0) {
+      set_derived_value(
+        /** @type {Derived} */
+        reaction,
+        value,
+        error,
+      );
+      view_batch?.records?.delete(reaction);
+    }
+  }
+}
+function keep_global_run(derived3, flags2) {
+  var dv = derived3.dv;
+  if (
+    // no valid run, or one that doesn't depend on anything — which is only run again if it was invalidated
+    dv === null ||
+    dv.length === 0 || // an assigned value isn't a run, see `get_view`
+    (flags2 & ASSIGNED) !== 0
+  ) {
+    return;
+  }
+  var record;
+  var ac = abort_signals_used ? derived3.ac : null;
+  var live =
+    ac !== null &&
+    current_batch !== null &&
+    current_batch.is_fork &&
+    !ac.signal.aborted;
+  for (var batch = first_batch; batch !== null; batch = batch.next) {
+    if (batch !== view_batch && !batch.records?.has(derived3)) {
+      if (ac === null || live || supersedes(current_batch, batch)) {
+        record ??= {
+          deps: derived3.deps,
+          dv: dv.slice(),
+          v: derived3.v,
+          wv: derived3.wv,
+          e: (flags2 & ERROR_VALUE) !== 0,
+        };
+        (batch.records ??= /* @__PURE__ */ new Map()).set(derived3, record);
+      }
+    }
+  }
+  if (live && record !== void 0) {
+    record.ac = ac;
+    derived3.ac = null;
+  }
+}
+function seen_version(signal) {
+  if (batch_values === null) return signal.wv;
+  if ((signal.f & DERIVED) !== 0) {
+    var cache =
+      /** @type {Map<Derived, Derived | DerivedRecord | BatchValue>} */
+      view_cache;
+    var cached = cache.get(
+      /** @type {Derived} */
+      signal,
+    );
+    if (cached !== void 0) return cached.wv;
+    return (
+      view_read_versions?.get(
+        /** @type {Derived} */
+        signal,
+      ) ?? -1
+    );
+  }
+  return (batch_values.get(signal) ?? signal).wv;
+}
+function derived_version(derived3, batch, value, error) {
+  if (!error) {
+    var previous =
+      /** @type {DerivedRecord | undefined} */
+      batch.get_record(derived3);
+    if (
+      previous !== void 0 &&
+      !previous.e &&
+      derived3.equals.call(previous, value)
+    ) {
+      return previous.wv;
+    }
+    if ((derived3.f & ERROR_VALUE) === 0 && derived3.equals(value))
+      return derived3.wv;
+  }
+  return increment_write_version(true);
+}
+function promote_record(reaction, record) {
+  reaction.deps = record.deps;
+  reaction.dv = (reaction.f & DERIVED) !== 0 ? record.dv.slice() : record.dv;
+  if ((reaction.f & DERIVED) !== 0) {
+    var derived3 =
+      /** @type {Derived} */
+      reaction;
+    derived3.v = record.v;
+    derived3.wv = /** @type {number} */ record.wv;
+    derived3.f =
+      (record.e ? derived3.f | ERROR_VALUE : derived3.f & ~ERROR_VALUE) &
+      ~ASSIGNED;
+    update_derived_status(derived3);
+  }
+  if (abort_signals_used) abort_signal(reaction.ac);
+  reaction.ac = record.ac ?? null;
+  record.ac = null;
+}
+function has_batch_record(reaction) {
+  for (var batch = first_batch; batch !== null; batch = batch.next) {
+    if (batch.records?.has(reaction)) return true;
+  }
+  return false;
+}
+function prune_edges(effect2) {
+  var edges = effect2.edges;
+  var deps = effect2.deps;
+  if (edges === deps || has_batch_record(effect2)) return;
+  for (var dep of /** @type {Value[]} */
+  edges) {
+    if (deps === null || !includes.call(deps, dep))
+      remove_reaction(effect2, dep);
+  }
+  effect2.edges = deps;
+}
+function add_reaction(signal, reaction) {
+  var reactions = (signal.reactions ??= []);
+  if (!includes.call(reactions, reaction)) reactions.push(reaction);
 }
 function remove_reaction(signal, dependency) {
   let reactions = dependency.reactions;
@@ -9021,25 +10369,27 @@ function remove_reaction(signal, dependency) {
       dependency;
     if ((derived3.f & CONNECTED) !== 0) {
       derived3.f ^= CONNECTED;
+      view_cache?.delete(derived3);
     }
     if (derived3.v !== UNINITIALIZED) {
       update_derived_status(derived3);
     }
-    if (derived3.ac !== null) {
-      without_reactive_context(() => {
-        derived3.ac.abort(STALE_REACTION);
-        derived3.ac = null;
-        set_signal_status(derived3, DIRTY);
-      });
+    if (abort_signals_used && abort_all(derived3)) {
+      invalidate_derived_checks();
+      set_signal_status(derived3, DIRTY);
+      derived3.dv = null;
+      for (var b = first_batch; b !== null; b = b.next)
+        b.records?.delete(derived3);
+      view_cache?.delete(derived3);
     }
     freeze_derived_effects(derived3);
-    remove_reactions(derived3, 0);
+    remove_reactions(derived3);
   }
 }
-function remove_reactions(signal, start_index) {
-  var dependencies = signal.deps;
+function remove_reactions(signal) {
+  var dependencies = signal.edges;
   if (dependencies === null) return;
-  for (var i = start_index; i < dependencies.length; i++) {
+  for (var i = 0; i < dependencies.length; i++) {
     remove_reaction(signal, dependencies[i]);
   }
 }
@@ -9051,6 +10401,9 @@ function update_effect(effect2) {
   set_signal_status(effect2, CLEAN);
   var previous_effect = active_effect;
   active_effect = effect2;
+  var previous_renderer = custom_renderers_flag
+    ? push_renderer(effect2.r)
+    : null;
   if (dev_fallback_default) {
     var previous_component_fn = dev_current_component_function;
     set_dev_current_component_function(effect2.component_function);
@@ -9073,9 +10426,9 @@ function update_effect(effect2) {
       dev_fallback_default &&
       tracing_mode_flag &&
       (effect2.f & DIRTY) !== 0 &&
-      effect2.deps !== null
+      effect2.edges !== null
     ) {
-      for (var dep of effect2.deps) {
+      for (var dep of effect2.edges) {
         if (dep.set_during_effect) {
           dep.wv = increment_write_version();
           dep.set_during_effect = false;
@@ -9084,6 +10437,7 @@ function update_effect(effect2) {
     }
   } finally {
     active_effect = previous_effect;
+    if (custom_renderers_flag) pop_renderer(previous_renderer);
     if (dev_fallback_default) {
       set_dev_current_component_function(previous_component_fn);
       set_dev_stack(previous_stack);
@@ -9094,6 +10448,7 @@ function get(signal) {
   var flags2 = signal.f;
   var is_derived = (flags2 & DERIVED) !== 0;
   captured_signals?.add(signal);
+  var late_reader = null;
   if (active_reaction !== null && !untracking) {
     var destroyed =
       active_effect !== null && (active_effect.f & DESTROYED) !== 0;
@@ -9118,27 +10473,23 @@ function get(signal) {
           }
         }
       } else {
-        active_reaction.deps ??= [];
-        if (!includes.call(active_reaction.deps, signal)) {
-          active_reaction.deps.push(signal);
+        late_reader = active_reaction;
+        var edges = active_reaction.edges;
+        if (edges === null || !includes.call(edges, signal)) {
+          active_reaction.edges =
+            edges === null ? [signal] : [...edges, signal];
         }
-        var reactions = signal.reactions;
-        if (reactions === null) {
-          signal.reactions = [active_reaction];
-        } else if (!includes.call(reactions, active_reaction)) {
-          reactions.push(active_reaction);
-        }
+        add_reaction(signal, active_reaction);
       }
     }
   }
   if (dev_fallback_default) {
     if (
-      !untracking &&
-      reactivity_loss_tracker && // By checking that current/previous batch are null we filter out false positives.
+      !untracking && // By checking that no batch is active we filter out false positives.
       // reactivity_loss_tracker is only reset after a microtask, so if a flush happens
       // before that, we get warnings for things we shouldn't warn on.
-      current_batch === null &&
-      previous_batch === null &&
+      view_batch === null &&
+      reactivity_loss_tracker &&
       !reactivity_loss_tracker.warned &&
       (reactivity_loss_tracker.effect.f & REACTION_IS_UPDATING) === 0 &&
       !reactivity_loss_tracker.effect_deps.has(signal)
@@ -9177,59 +10528,94 @@ function get(signal) {
       }
     }
   }
-  if (is_destroying_effect && old_values.has(signal)) {
-    return old_values.get(signal);
+  if (is_destroying_effect) {
+    var held = teardown_view(signal);
+    if (held !== void 0) {
+      if (held.e) throw held.v;
+      return held.v;
+    }
   }
+  var view;
   if (is_derived) {
     var derived3 =
       /** @type {Derived} */
       signal;
-    if (is_destroying_effect) {
-      var value = derived3.v;
-      if (
-        ((derived3.f & CLEAN) === 0 && derived3.reactions !== null) ||
-        depends_on_old_values(derived3)
-      ) {
-        value = execute_derived(derived3);
-      }
-      old_values.set(derived3, value);
-      return value;
-    }
     var should_connect =
       (derived3.f & CONNECTED) === 0 &&
       !untracking &&
       active_reaction !== null &&
       (active_reaction.f & CONNECTED) !== 0;
     var is_new = (derived3.f & REACTION_RAN) === 0;
-    if (is_dirty(derived3)) {
-      if (should_connect) {
-        derived3.f |= CONNECTED;
+    if (should_connect) {
+      derived3.f |= CONNECTED;
+    }
+    if ((flags2 & CONNECTED) === 0 && !is_new && checked_deps === 0) {
+      checked_deps = 1;
+      try {
+        if (batch_values === null) {
+          update_derived(derived3);
+        } else {
+          view = get_view(derived3);
+        }
+      } finally {
+        end_derived_checks();
       }
+    } else if (batch_values === null) {
       update_derived(derived3);
+    } else {
+      view = get_view(derived3);
+    }
+    if (
+      view !== void 0 &&
+      (derived3.f & CONNECTED) === 0 &&
+      active_reaction !== null &&
+      !untracking &&
+      (active_reaction.f & REACTION_IS_UPDATING) !== 0
+    ) {
+      var seen2 = (view_read_versions ??= /* @__PURE__ */ new Map()).get(
+        derived3,
+      );
+      view_read_versions.set(
+        derived3,
+        seen2 === void 0 || seen2 === view.wv ? view.wv : -1,
+      );
     }
     if (should_connect && !is_new) {
       unfreeze_derived_effects(derived3);
       reconnect(derived3);
     }
+  } else if (batch_values !== null) {
+    view = batch_values.get(signal);
   }
-  if (batch_values?.has(signal)) {
-    return batch_values.get(signal);
+  if (late_reader !== null) {
+    record_late_read(
+      late_reader,
+      signal,
+      view === void 0 ? signal.wv : view.wv,
+    );
+  }
+  if (view !== void 0 && view !== signal) {
+    if (view.e) throw view.v;
+    return view.v;
   }
   if ((signal.f & ERROR_VALUE) !== 0) {
     throw signal.v;
   }
   return signal.v;
 }
+function record_late_read(reaction, signal, version) {
+  var run3 = run_of(reaction);
+  var deps = run3.deps;
+  if (run3.dv !== null && (deps === null || !includes.call(deps, signal))) {
+    run3.deps = deps === null ? [signal] : [...deps, signal];
+    run3.dv.push(version);
+  }
+}
 function reconnect(derived3) {
   derived3.f |= CONNECTED;
-  if (derived3.deps === null) return;
-  for (const dep of derived3.deps) {
-    var reactions = dep.reactions;
-    if (reactions === null) {
-      dep.reactions = [derived3];
-    } else if (!includes.call(reactions, derived3)) {
-      reactions.push(derived3);
-    }
+  if (derived3.edges === null) return;
+  for (const dep of derived3.edges) {
+    add_reaction(dep, derived3);
     if ((dep.f & DERIVED) !== 0 && (dep.f & CONNECTED) === 0) {
       unfreeze_derived_effects(
         /** @type {Derived} */
@@ -9242,24 +10628,54 @@ function reconnect(derived3) {
     }
   }
 }
-function depends_on_old_values(derived3) {
-  if (derived3.v === UNINITIALIZED) return true;
-  if (derived3.deps === null) return false;
-  for (const dep of derived3.deps) {
-    if (old_values.has(dep)) {
-      return true;
-    }
+function teardown_view(signal) {
+  var written =
+    signal.wv > teardown_version
+      ? void 0
+      : teardown_context?.reverted_values.get(signal);
+  if ((signal.f & DERIVED) === 0) return written;
+  var derived3 =
+    /** @type {Derived} */
+    signal;
+  var cache = (teardown_context ?? push_teardown_context()).derived_cache;
+  var record = cache.get(derived3);
+  if (record !== void 0) return record;
+  var held = written ?? batch_values?.get(derived3);
+  var assigned =
+    held === void 0 ? (derived3.f & ASSIGNED) !== 0 : held.assigned;
+  var dv = held === void 0 && !assigned ? derived3.dv : null;
+  var deps = derived3.deps ?? [];
+  var holds = assigned || dv !== null;
+  var length = dv?.length ?? deps.length;
+  held ??= {
+    v: derived3.v,
+    wv: derived3.wv,
+    e: (derived3.f & ERROR_VALUE) !== 0,
+    assigned: (derived3.f & ASSIGNED) !== 0,
+  };
+  for (var i = 0; holds && i < length; i++) {
+    var version = teardown_version_of(deps[i]);
+    holds = dv === null ? version <= held.wv : version === dv[i];
+  }
+  if (holds) {
+    record = held;
+  } else {
+    execute_derived(derived3);
+    record = teardown_run;
     if (
-      (dep.f & DERIVED) !== 0 &&
-      depends_on_old_values(
-        /** @type {Derived} */
-        dep,
-      )
+      held.wv < record.wv &&
+      !held.e &&
+      !record.e &&
+      derived3.equals.call(held, record.v)
     ) {
-      return true;
+      record.wv = held.wv;
     }
   }
-  return false;
+  cache.set(derived3, record);
+  return record;
+}
+function teardown_version_of(signal) {
+  return (teardown_view(signal) ?? batch_values?.get(signal) ?? signal).wv;
 }
 function untrack(fn) {
   var previous_untracking = untracking;
@@ -9322,7 +10738,7 @@ function deep_read(value, visited = /* @__PURE__ */ new Set()) {
   }
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/utils.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/utils.js
 function is_capture_event(name) {
   return (
     name.endsWith("capture") &&
@@ -9460,7 +10876,7 @@ function is_raw_text_element(name) {
   );
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dev/css.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dev/css.js
 var all_styles = /* @__PURE__ */ new Map();
 function register_style(hash2, style) {
   var styles = all_styles.get(hash2);
@@ -9471,34 +10887,59 @@ function register_style(hash2, style) {
   styles.add(style);
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/elements/events.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dev/elements.js
+function set_dev_metadata(element2, loc, parent = dev_stack) {
+  define_property(element2, "__svelte_meta", {
+    value: { parent, loc, component: component_context },
+    enumerable: false,
+    writable: true,
+    configurable: true,
+  });
+}
+
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/elements/events.js
 var event_symbol = /* @__PURE__ */ Symbol("events");
+var propagation_stopped_at = /* @__PURE__ */ Symbol("propagation stopped at");
 var all_registered_events = /* @__PURE__ */ new Set();
 var root_event_handles = /* @__PURE__ */ new Set();
 function create_event(event_name, dom, handler, options = {}) {
-  function target_handler(event2) {
+  var is_custom_renderer = current_renderer != null;
+  function target_handler(...args) {
+    if (is_custom_renderer) {
+      return without_reactive_context(() => {
+        return handler?.apply(
+          this,
+          /** @type {any} */
+          args,
+        );
+      });
+    }
+    var event2 =
+      /** @type {Event} */
+      args[0];
     if (!options.capture) {
       handle_event_propagation.call(dom, event2);
     }
-    if (!event2.cancelBubble) {
+    if (options.capture || event2[propagation_stopped_at] !== dom) {
       return without_reactive_context(() => {
         return handler?.call(this, event2);
       });
     }
   }
   if (
-    event_name.startsWith("pointer") ||
-    event_name.startsWith("touch") ||
-    event_name === "wheel"
+    !is_custom_renderer &&
+    (event_name.startsWith("pointer") ||
+      event_name.startsWith("touch") ||
+      event_name === "wheel")
   ) {
     target_handler.__removed = false;
     queue_micro_task(() => {
       if (!target_handler.__removed) {
-        dom.addEventListener(event_name, target_handler, options);
+        add_event_listener(dom, event_name, target_handler, options);
       }
     });
   } else {
-    dom.addEventListener(event_name, target_handler, options);
+    add_event_listener(dom, event_name, target_handler, options);
   }
   return target_handler;
 }
@@ -9506,14 +10947,16 @@ function event(event_name, dom, handler, capture2, passive2) {
   var options = { capture: capture2, passive: passive2 };
   var target_handler = create_event(event_name, dom, handler, options);
   if (
-    dom === document.body || // @ts-ignore
-    dom === window || // @ts-ignore
-    dom === document || // Firefox has quirky behavior, it can happen that we still get "canplay" events when the element is already removed
-    dom instanceof HTMLMediaElement
+    // if there's a renderer we will never add to body, window or document.
+    current_renderer == null &&
+    (dom === document.body || // @ts-ignore
+      dom === window || // @ts-ignore
+      dom === document || // Firefox has quirky behavior, it can happen that we still get "canplay" events when the element is already removed
+      dom instanceof HTMLMediaElement)
   ) {
     teardown(() => {
       target_handler.__removed = true;
-      dom.removeEventListener(event_name, target_handler, options);
+      remove_event_listener(dom, event_name, target_handler, options);
     });
   }
 }
@@ -9528,10 +10971,67 @@ function delegate(events) {
     fn(events);
   }
 }
+var delegated_listeners = /* @__PURE__ */ new Map();
+function listen_to_delegated_events(target) {
+  var registered_events = /* @__PURE__ */ new Set();
+  var event_handle = (events) => {
+    for (var i = 0; i < events.length; i++) {
+      var event_name = events[i];
+      if (registered_events.has(event_name)) continue;
+      registered_events.add(event_name);
+      var passive2 = is_passive_event(event_name);
+      for (const node of [target, document]) {
+        var counts = delegated_listeners.get(node);
+        if (counts === void 0) {
+          counts = /* @__PURE__ */ new Map();
+          delegated_listeners.set(node, counts);
+        }
+        var count = counts.get(event_name);
+        if (count === void 0) {
+          node.addEventListener(event_name, handle_event_propagation, {
+            passive: passive2,
+          });
+          counts.set(event_name, 1);
+        } else {
+          counts.set(event_name, count + 1);
+        }
+      }
+    }
+  };
+  event_handle(array_from(all_registered_events));
+  root_event_handles.add(event_handle);
+  return () => {
+    for (var event_name of registered_events) {
+      for (const node of [target, document]) {
+        var counts =
+          /** @type {Map<string, number>} */
+          delegated_listeners.get(node);
+        var count =
+          /** @type {number} */
+          counts.get(event_name);
+        if (--count == 0) {
+          node.removeEventListener(event_name, handle_event_propagation);
+          counts.delete(event_name);
+          if (counts.size === 0) {
+            delegated_listeners.delete(node);
+          }
+        } else {
+          counts.set(event_name, count);
+        }
+      }
+    }
+    root_event_handles.delete(event_handle);
+  };
+}
 var last_propagated_event = null;
 var last_propagated_event_clear_scheduled = false;
 function handle_event_propagation(event2) {
   var handler_element = this;
+  var was_stopped = event2.cancelBubble;
+  if (was_stopped && event2[propagation_stopped_at] === handler_element) return;
+  if (!was_stopped) {
+    delete event2[propagation_stopped_at];
+  }
   var owner_document =
     /** @type {Node} */
     handler_element.ownerDocument;
@@ -9602,7 +11102,12 @@ function handle_event_propagation(event2) {
           throw_error = error;
         }
       }
-      if (event2.cancelBubble) break;
+      if (event2.cancelBubble) {
+        if (!was_stopped) {
+          event2[propagation_stopped_at] = handler_element;
+        }
+        break;
+      }
       path_idx++;
       current_target =
         path_idx < path.length
@@ -9619,6 +11124,7 @@ function handle_event_propagation(event2) {
       throw throw_error;
     }
   } finally {
+    current_target = null;
     event2[event_symbol] = handler_element;
     delete event2.currentTarget;
     set_active_reaction(previous_reaction);
@@ -9626,7 +11132,7 @@ function handle_event_propagation(event2) {
   }
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/reconciler.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/reconciler.js
 var policy =
   // We gotta write it like this because after downleveling the pure comment may end up in the wrong location
   globalThis?.window?.trustedTypes &&
@@ -9647,11 +11153,11 @@ function create_trusted_html(html2) {
 }
 function create_fragment_from_html(html2) {
   var elem = create_element("template");
-  elem.innerHTML = create_trusted_html(html2.replaceAll("<!>", "<!---->"));
+  set_inner_html(elem, create_trusted_html(html2.replaceAll("<!>", "<!---->")));
   return elem.content;
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/template.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/template.js
 function assign_nodes(start, end) {
   var effect2 =
     /** @type {Effect} */
@@ -9679,15 +11185,15 @@ function from_html(content, flags2) {
     var clone =
       /** @type {TemplateNode} */
       use_import_node || is_firefox
-        ? document.importNode(node, true)
-        : node.cloneNode(true);
+        ? import_node2(node, true)
+        : clone_node(node, true);
     if (is_fragment) {
       var start =
         /** @type {TemplateNode} */
         get_first_child(clone);
       var end =
         /** @type {TemplateNode} */
-        clone.lastChild;
+        get_last_child(clone);
       assign_nodes(start, end);
     } else {
       assign_nodes(clone, clone);
@@ -9714,9 +11220,10 @@ function from_namespace(content, flags2, ns = "svg") {
         /** @type {Element} */
         get_first_child(fragment);
       if (is_fragment) {
-        node = document.createDocumentFragment();
+        node = create_fragment();
         while (get_first_child(root35)) {
-          node.appendChild(
+          append_child(
+            node,
             /** @type {TemplateNode} */
             get_first_child(root35),
           );
@@ -9727,14 +11234,14 @@ function from_namespace(content, flags2, ns = "svg") {
     }
     var clone =
       /** @type {TemplateNode} */
-      node.cloneNode(true);
+      clone_node(node, true);
     if (is_fragment) {
       var start =
         /** @type {TemplateNode} */
         get_first_child(clone);
       var end =
         /** @type {TemplateNode} */
-        clone.lastChild;
+        get_last_child(clone);
       assign_nodes(start, end);
     } else {
       assign_nodes(clone, clone);
@@ -9753,8 +11260,8 @@ function text(value = "") {
     return t;
   }
   var node = hydrate_node;
-  if (node.nodeType !== TEXT_NODE) {
-    node.before((node = create_text()));
+  if (node_type(node) !== TEXT_NODE) {
+    insert_before(node, (node = create_hydration_text()));
     set_hydrate_node(node);
   } else {
     merge_text_nodes(
@@ -9770,10 +11277,11 @@ function comment() {
     assign_nodes(hydrate_node, null);
     return hydrate_node;
   }
-  var frag = document.createDocumentFragment();
-  var start = document.createComment("");
-  var anchor = create_text();
-  frag.append(start, anchor);
+  var frag = create_fragment();
+  var start = create_comment("");
+  var anchor = create_anchor();
+  append_child(frag, start);
+  append_child(frag, anchor);
   assign_nodes(start, anchor);
   return frag;
 }
@@ -9791,46 +11299,18 @@ function append(anchor, dom) {
   if (anchor === null) {
     return;
   }
-  anchor.before(
+  insert_before(
+    anchor,
     /** @type {Node} */
     dom,
   );
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/reactivity/create-subscriber.js
-function createSubscriber(start) {
-  let subscribers = 0;
-  let version = source(0);
-  let stop;
-  if (dev_fallback_default) {
-    tag(version, "createSubscriber version");
-  }
-  return () => {
-    if (effect_tracking()) {
-      get(version);
-      render_effect(() => {
-        if (subscribers === 0) {
-          stop = untrack(() => start(() => increment(version)));
-        }
-        subscribers += 1;
-        return () => {
-          queue_micro_task(() => {
-            subscribers -= 1;
-            if (subscribers === 0) {
-              stop?.();
-              stop = void 0;
-              increment(version);
-            }
-          });
-        };
-      });
-    }
-  };
-}
-
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/blocks/boundary.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/blocks/boundary.js
 var flags = EFFECT_TRANSPARENT | EFFECT_PRESERVED;
+var boundaries_used = false;
 function boundary(node, props, children, transform_error) {
+  boundaries_used = true;
   new Boundary(node, props, children, transform_error);
 }
 var Boundary = class {
@@ -9861,30 +11341,37 @@ var Boundary = class {
   #failed_effect = null;
   /** @type {DocumentFragment | null} */
   #offscreen_fragment = null;
-  #local_pending_count = 0;
-  #pending_count = 0;
+  /**
+   * The number of pending async deriveds/expressions. Public so that `pending()` can
+   * create the `effect_pending` source with the current count
+   */
+  local_pending_count = 0;
   #pending_count_update_queued = false;
-  /** @type {Set<Effect>} */
-  #dirty_effects = /* @__PURE__ */ new Set();
-  /** @type {Set<Effect>} */
-  #maybe_dirty_effects = /* @__PURE__ */ new Set();
+  /**
+   * User effects created inside this boundary. They will run when the boundary is revealed
+   * @type {Effect[]}
+   */
+  #effects = [];
+  /**
+   * Async effects that are currently in flight, grouped by the batch that started them.
+   * A speculative fork's work must not hold up the real world's boundary.
+   * @type {Map<Batch, Map<Effect, number>>}
+   */
+  #pending = /* @__PURE__ */ new Map();
   /**
    * A source containing the number of pending async deriveds/expressions.
    * Only created if `$effect.pending()` is used inside the boundary,
    * otherwise updating the source results in needless `Batch.ensure()`
-   * calls followed by no-op flushes
+   * calls followed by no-op flushes. Created and cleared by `pending()` (outside the class, so
+   * that `createSubscriber` is tree-shaken when `$effect.pending()` is unused)
    * @type {Source<number> | null}
    */
-  #effect_pending = null;
-  #effect_pending_subscriber = createSubscriber(() => {
-    this.#effect_pending = source(this.#local_pending_count);
-    if (dev_fallback_default) {
-      tag(this.#effect_pending, "$effect.pending()");
-    }
-    return () => {
-      this.#effect_pending = null;
-    };
-  });
+  effect_pending = null;
+  /**
+   * Subscribes the current reaction to `effect_pending`. Created by `pending()` on first use
+   * @type {(() => void) | null}
+   */
+  effect_pending_subscriber = null;
   /**
    * @param {TemplateNode} node
    * @param {BoundaryProps} props
@@ -9935,9 +11422,11 @@ var Boundary = class {
     }
   }
   #hydrate_resolved_content() {
+    var was_hydrating = hydrating;
     try {
       this.#main_effect = branch(() => this.#children(this.#anchor));
     } catch (error) {
+      if (was_hydrating) set_hydrating(true);
       this.error(error);
     }
   }
@@ -10007,96 +11496,69 @@ var Boundary = class {
     this.#pending_effect = branch(() => pending2(this.#anchor));
     queue_micro_task(() => {
       if (this.#is_destroyed()) return;
-      var fragment = (this.#offscreen_fragment =
-        document.createDocumentFragment());
-      var anchor = create_text();
-      var handled = false;
-      fragment.append(anchor);
-      this.#main_effect = this.#run(() => {
-        try {
-          return branch(() => this.#children(anchor));
-        } catch (error) {
+      var previous_renderer = custom_renderers_flag
+        ? push_renderer(this.#effect.r)
+        : null;
+      try {
+        var fragment = (this.#offscreen_fragment = create_fragment());
+        var anchor = create_anchor();
+        append_child(fragment, anchor);
+        this.#main_effect = this.#run(() => {
           try {
-            this.error(error);
-            handled = true;
-          } catch (error2) {
-            invoke_error_boundary(error2, this.#effect.parent);
+            return branch(() => this.#children(anchor));
+          } catch (error) {
+            try {
+              this.error(error);
+            } catch (error2) {
+              invoke_error_boundary(error2, this.#effect.parent);
+            }
+            return null;
           }
-          return null;
-        }
-      });
-      if (this.#main_effect === null) {
-        this.#offscreen_fragment = null;
-        if (handled)
-          this.#resolve(
-            /** @type {Batch} */
-            current_batch,
+        });
+        if (this.#main_effect !== null && this.#pending.size === 0) {
+          this.is_pending = false;
+          insert_before(this.#anchor, fragment);
+          this.#offscreen_fragment = null;
+          pause_effect(
+            /** @type {Effect} */
+            this.#pending_effect,
+            () => {
+              this.#pending_effect = null;
+            },
           );
-        return;
-      }
-      if (this.#pending_count === 0) {
-        this.#anchor.before(fragment);
-        this.#offscreen_fragment = null;
-        pause_effect(
-          /** @type {Effect} */
-          this.#pending_effect,
-          () => {
-            this.#pending_effect = null;
-          },
-        );
-        this.#resolve(
-          /** @type {Batch} */
-          current_batch,
-        );
+        }
+      } finally {
+        if (custom_renderers_flag) pop_renderer(previous_renderer);
       }
     });
   }
   #render() {
     try {
       this.is_pending = this.has_pending_snippet();
-      this.#pending_count = 0;
-      this.#local_pending_count = 0;
+      this.local_pending_count = 0;
       this.#main_effect = branch(() => {
         this.#children(this.#anchor);
       });
-      if (this.#pending_count > 0) {
-        var fragment = (this.#offscreen_fragment =
-          document.createDocumentFragment());
-        move_effect(this.#main_effect, fragment);
-        const pending2 =
-          /** @type {(anchor: Node) => void} */
-          this.#props.pending;
-        this.#pending_effect = branch(() => pending2(this.#anchor));
+      if (!async_mode_flag || this.#pending.size === 0) {
+        this.is_pending = false;
       } else {
-        this.#resolve(
-          /** @type {Batch} */
-          current_batch,
-        );
+        const pending2 = this.#props.pending;
+        if (pending2) {
+          var fragment = (this.#offscreen_fragment = create_fragment());
+          move_effect(this.#main_effect, fragment);
+          this.#pending_effect = branch(() => pending2(this.#anchor));
+        }
       }
     } catch (error) {
       this.error(error);
     }
   }
   /**
-   * @param {Batch} batch
-   */
-  #resolve(batch) {
-    this.is_pending = false;
-    batch.transfer_effects(this.#dirty_effects, this.#maybe_dirty_effects);
-  }
-  /**
    * Defer an effect inside a pending boundary until the boundary resolves
    * @param {Effect} effect
    */
   defer_effect(effect2) {
-    defer_effect(effect2, this.#dirty_effects, this.#maybe_dirty_effects);
-  }
-  /**
-   * Returns `false` if the effect exists inside a boundary whose pending snippet is shown
-   * @returns {boolean}
-   */
-  is_rendered() {
-    return !this.is_pending && (!this.parent || this.parent.is_rendered());
+    this.#effects.push(effect2);
   }
   has_pending_snippet() {
     return !!this.#props.pending;
@@ -10112,6 +11574,9 @@ var Boundary = class {
     set_active_effect(this.#effect);
     set_active_reaction(this.#effect);
     set_component_context(this.#effect.ctx);
+    var previous_renderer = custom_renderers_flag
+      ? push_renderer(this.#effect.r)
+      : null;
     try {
       Batch.ensure();
       return fn();
@@ -10119,70 +11584,119 @@ var Boundary = class {
       set_active_effect(previous_effect);
       set_active_reaction(previous_reaction);
       set_component_context(previous_ctx);
+      if (custom_renderers_flag) pop_renderer(previous_renderer);
     }
   }
   /**
-   * Updates the pending count associated with the currently visible pending snippet,
-   * if any, such that we can replace the snippet with content once work is done
-   * @param {1 | -1} d
    * @param {Batch} batch
    */
-  #update_pending_count(d, batch) {
-    if (!this.has_pending_snippet()) {
-      if (this.parent) {
-        this.parent.#update_pending_count(d, batch);
-      }
-      return;
+  is_ready(batch) {
+    if (!async_mode_flag) return true;
+    if (batch.is_fork && this.#pending.size > 0) {
+      return false;
     }
-    this.#pending_count += d;
-    if (this.#pending_count === 0) {
-      this.#resolve(batch);
-      if (this.#pending_effect) {
-        pause_effect(this.#pending_effect, () => {
-          this.#pending_effect = null;
-        });
+    for (const [owner, pending2] of this.#pending) {
+      if (owner.is_fork) continue;
+      for (const effect2 of pending2.keys()) {
+        if (batch.is_blocked_by(effect2, this.#main_effect)) {
+          return false;
+        }
       }
-      if (this.#offscreen_fragment) {
-        this.#anchor.before(this.#offscreen_fragment);
+    }
+    return true;
+  }
+  /**
+   * @param {Effect[]} effects
+   */
+  reveal(effects) {
+    this.is_pending = false;
+    for (const effect2 of this.#effects) {
+      set_signal_status(effect2, DIRTY);
+      effects.push(effect2);
+    }
+    this.#effects.length = 0;
+    if (this.#pending_effect) {
+      pause_effect(this.#pending_effect, () => {
+        this.#pending_effect = null;
+      });
+    }
+    if (this.#offscreen_fragment) {
+      var previous_renderer = custom_renderers_flag
+        ? push_renderer(this.#effect.r)
+        : null;
+      try {
+        insert_before(this.#anchor, this.#offscreen_fragment);
         this.#offscreen_fragment = null;
+      } finally {
+        if (custom_renderers_flag) pop_renderer(previous_renderer);
       }
     }
   }
   /**
-   * Update the source that powers `$effect.pending()` inside this boundary,
-   * and controls when the current `pending` snippet (if any) is removed.
+   * @param {Effect} effect
+   * @param {Batch} batch
+   */
+  increment(effect2, batch) {
+    if (!async_mode_flag) return;
+    var pending2 = this.#pending.get(batch);
+    if (pending2 === void 0) {
+      this.#pending.set(batch, (pending2 = /* @__PURE__ */ new Map()));
+    }
+    var count = pending2.get(effect2) ?? 0;
+    pending2.set(effect2, count + 1);
+  }
+  /**
+   * @param {Effect} effect
+   * @param {Batch} batch
+   */
+  decrement(effect2, batch) {
+    if (!async_mode_flag) return;
+    var pending2 =
+      /** @type {Map<Effect, number>} */
+      this.#pending.get(batch);
+    var count =
+      /** @type {number} */
+      pending2.get(effect2);
+    if (count === 1) {
+      pending2.delete(effect2);
+      if (pending2.size === 0) {
+        this.#pending.delete(batch);
+      }
+      queue_micro_task(() => {
+        if (this.is_pending && !this.#is_destroyed()) {
+          Batch.ensure().schedule(this.#effect, MAYBE_DIRTY);
+        }
+      });
+    } else {
+      pending2.set(effect2, count - 1);
+    }
+  }
+  /**
+   * Update the source that powers `$effect.pending()` inside this boundary.
    * Do not call from inside the class
    * @param {1 | -1} d
-   * @param {Batch} batch
    */
-  update_pending_count(d, batch) {
-    this.#update_pending_count(d, batch);
-    this.#local_pending_count += d;
-    if (!this.#effect_pending || this.#pending_count_update_queued) return;
+  update_effect_pending(d) {
+    if (!async_mode_flag) return;
+    this.local_pending_count += d;
+    if (!this.effect_pending || this.#pending_count_update_queued) return;
     this.#pending_count_update_queued = true;
     queue_micro_task(() => {
       this.#pending_count_update_queued = false;
-      if (this.#effect_pending) {
-        internal_set(this.#effect_pending, this.#local_pending_count);
+      if (this.effect_pending) {
+        internal_set(this.effect_pending, this.local_pending_count);
       }
     });
-  }
-  get_effect_pending() {
-    this.#effect_pending_subscriber();
-    return get(
-      /** @type {Source<number>} */
-      this.#effect_pending,
-    );
   }
   /** @param {unknown} error */
   error(error) {
     if (error === HYDRATION_ERROR) {
       throw error;
     }
-    if (!this.#props.onerror && !this.#props.failed) {
+    if (!boundaries_used || (!this.#props.onerror && !this.#props.failed)) {
       throw error;
     }
-    if (current_batch?.is_fork) {
+    if (async_mode_flag && current_batch?.is_fork) {
       if (this.#main_effect) current_batch.skip_effect(this.#main_effect);
       if (this.#pending_effect) current_batch.skip_effect(this.#pending_effect);
       if (this.#failed_effect) current_batch.skip_effect(this.#failed_effect);
@@ -10197,6 +11711,7 @@ var Boundary = class {
    * @param {unknown} error
    */
   #handle_error(error) {
+    if (!boundaries_used) return;
     if (this.#main_effect) {
       destroy_effect(this.#main_effect);
       this.#main_effect = null;
@@ -10275,23 +11790,24 @@ var Boundary = class {
   }
 };
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/render.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/render.js
 var should_intro = true;
 function set_should_intro(value) {
   should_intro = value;
 }
 function set_text(text2, value) {
   var str = value == null ? "" : typeof value === "object" ? `${value}` : value;
-  if (str !== /** @type {any} */ (text2[TEXT_CACHE] ??= text2.nodeValue)) {
+  if (
+    str !== /** @type {any} */ (text2[TEXT_CACHE] ??= get_node_value(text2))
+  ) {
     text2[TEXT_CACHE] = str;
-    text2.nodeValue = `${str}`;
+    set_node_value(text2, `${str}`);
   }
 }
 function mount(component2, options) {
   return _mount(component2, options);
 }
 function hydrate(component2, options) {
-  init_operations();
   options.intro = options.intro ?? false;
   const target = options.target;
   const was_hydrating = hydrating;
@@ -10300,9 +11816,8 @@ function hydrate(component2, options) {
     var anchor = get_first_child(target);
     while (
       anchor &&
-      (anchor.nodeType !== COMMENT_NODE ||
-        /** @type {Comment} */
-        anchor.data !== HYDRATION_START)
+      (node_type(anchor) !== COMMENT_NODE ||
+        get_node_value(anchor) !== HYDRATION_START)
     ) {
       anchor = get_next_sibling(anchor);
     }
@@ -10315,6 +11830,9 @@ function hydrate(component2, options) {
       anchor,
     );
     const instance2 = _mount(component2, { ...options, anchor });
+    if (async_mode_flag && current_batch !== null) {
+      current_batch.commit_writes();
+    }
     set_hydrating(false);
     return (
       /**  @type {Exports} */
@@ -10335,7 +11853,6 @@ function hydrate(component2, options) {
     if (options.recover === false) {
       hydration_failed();
     }
-    init_operations();
     clear_text_content(target);
     set_hydrating(false);
     return mount(component2, options);
@@ -10344,16 +11861,41 @@ function hydrate(component2, options) {
     set_hydrate_node(previous_hydrate_node);
   }
 }
-var listeners = /* @__PURE__ */ new Map();
-function _mount(
+function _mount(Component, options) {
+  if (custom_renderers_flag && options.renderer) {
+    var previous_renderer = push_renderer(options.renderer);
+    try {
+      return _mount_inner(Component, options);
+    } finally {
+      pop_renderer(previous_renderer);
+    }
+  }
+  return _mount_inner(Component, options);
+}
+function _mount_inner(
   Component,
-  { target, anchor, props = {}, events, context, intro = true, transformError },
+  {
+    target,
+    anchor,
+    props = {},
+    events,
+    context,
+    intro = true,
+    transformError,
+    renderer,
+  },
 ) {
-  init_operations();
   var component2 = void 0;
   var unmount2 = component_root(() => {
-    var anchor_node = anchor ?? target.appendChild(create_text());
-    boundary(
+    var anchor_node =
+      anchor ??
+      /** @type {Text} */
+      append_child(
+        /** @type {Node} */
+        target,
+        create_anchor(),
+      );
+    new Boundary(
       /** @type {TemplateNode} */
       anchor_node,
       {
@@ -10382,9 +11924,8 @@ function _mount(
           active_effect.nodes.end = hydrate_node;
           if (
             hydrate_node === null ||
-            hydrate_node.nodeType !== COMMENT_NODE ||
-            /** @type {Comment} */
-            hydrate_node.data !== HYDRATION_END
+            node_type(hydrate_node) !== COMMENT_NODE ||
+            get_node_value(hydrate_node) !== HYDRATION_END
           ) {
             hydration_mismatch();
             throw HYDRATION_ERROR;
@@ -10394,56 +11935,25 @@ function _mount(
       },
       transformError,
     );
-    var registered_events = /* @__PURE__ */ new Set();
-    var event_handle = (events2) => {
-      for (var i = 0; i < events2.length; i++) {
-        var event_name = events2[i];
-        if (registered_events.has(event_name)) continue;
-        registered_events.add(event_name);
-        var passive2 = is_passive_event(event_name);
-        for (const node of [target, document]) {
-          var counts = listeners.get(node);
-          if (counts === void 0) {
-            counts = /* @__PURE__ */ new Map();
-            listeners.set(node, counts);
-          }
-          var count = counts.get(event_name);
-          if (count === void 0) {
-            node.addEventListener(event_name, handle_event_propagation, {
-              passive: passive2,
-            });
-            counts.set(event_name, 1);
-          } else {
-            counts.set(event_name, count + 1);
-          }
-        }
-      }
-    };
-    event_handle(array_from(all_registered_events));
-    root_event_handles.add(event_handle);
+    var stop_listening = renderer
+      ? null
+      : listen_to_delegated_events(
+          /** @type {EventTarget} */
+          target,
+        );
     return () => {
-      for (var event_name of registered_events) {
-        for (const node of [target, document]) {
-          var counts =
-            /** @type {Map<string, number>} */
-            listeners.get(node);
-          var count =
-            /** @type {number} */
-            counts.get(event_name);
-          if (--count == 0) {
-            node.removeEventListener(event_name, handle_event_propagation);
-            counts.delete(event_name);
-            if (counts.size === 0) {
-              listeners.delete(node);
-            }
-          } else {
-            counts.set(event_name, count);
-          }
-        }
-      }
-      root_event_handles.delete(event_handle);
+      stop_listening?.();
       if (anchor_node !== anchor) {
-        anchor_node.parentNode?.removeChild(anchor_node);
+        var parent = get_parent_node(
+          /** @type {Node} */
+          anchor_node,
+        );
+        if (parent)
+          remove_child(
+            parent,
+            /** @type {ChildNode} */
+            anchor_node,
+          );
       }
     };
   });
@@ -10463,7 +11973,7 @@ function unmount(component2, options) {
   return Promise.resolve();
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/blocks/branches.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/blocks/branches.js
 var BranchManager = class {
   /** @type {TemplateNode} */
   anchor;
@@ -10501,78 +12011,89 @@ var BranchManager = class {
    */
   #transition = true;
   /**
+   * The renderer that was active when this BranchManager was created.
+   * Needed so that #commit can push the correct renderer when doing DOM operations
+   * outside of an effect context (e.g. as a batch commit callback).
+   * @type {Renderer | null}
+   */
+  #renderer = null;
+  /**
    * @param {TemplateNode} anchor
    * @param {boolean} transition
    */
   constructor(anchor, transition2 = true) {
     this.anchor = anchor;
     this.#transition = transition2;
+    this.#renderer = current_renderer;
   }
   /**
    * @param {Batch} batch
    */
   #commit = (batch) => {
     if (!this.#batches.has(batch)) return;
-    var key2 =
-      /** @type {Key} */
-      this.#batches.get(batch);
-    var onscreen = this.#onscreen.get(key2);
-    if (onscreen) {
-      resume_effect(onscreen);
-      this.#outroing.delete(key2);
-    } else {
-      var offscreen = this.#offscreen.get(key2);
-      if (offscreen) {
-        resume_effect(offscreen.effect);
-        this.#onscreen.set(key2, offscreen.effect);
-        this.#offscreen.delete(key2);
-        if (dev_fallback_default) {
-          offscreen.fragment.lastChild[HMR_ANCHOR] = this.anchor;
-        }
-        offscreen.fragment.lastChild.remove();
-        this.anchor.before(offscreen.fragment);
-        onscreen = offscreen.effect;
-      }
-    }
-    for (const [b, k] of this.#batches) {
-      this.#batches.delete(b);
-      if (b === batch) {
-        break;
-      }
-      const offscreen2 = this.#offscreen.get(k);
-      if (offscreen2) {
-        destroy_effect(offscreen2.effect);
-        this.#offscreen.delete(k);
-      }
-    }
-    for (const [k, effect2] of this.#onscreen) {
-      if (k === key2 || this.#outroing.has(k)) continue;
-      const on_destroy = () => {
-        const keys = Array.from(this.#batches.values());
-        if (keys.includes(k)) {
-          var fragment = document.createDocumentFragment();
-          move_effect(effect2, fragment);
-          fragment.append(create_text());
-          this.#offscreen.set(k, { effect: effect2, fragment });
-        } else {
-          destroy_effect(effect2);
-        }
-        this.#outroing.delete(k);
-        this.#onscreen.delete(k);
-      };
-      if (this.#transition || !onscreen) {
-        this.#outroing.add(k);
-        pause_effect(effect2, on_destroy, false);
+    var previous_renderer = custom_renderers_flag
+      ? push_renderer(this.#renderer)
+      : null;
+    try {
+      var key2 =
+        /** @type {Key} */
+        this.#batches.get(batch);
+      var onscreen = this.#onscreen.get(key2);
+      if (onscreen) {
+        resume_effect(onscreen);
+        this.#outroing.delete(key2);
       } else {
-        on_destroy();
+        var offscreen = this.#offscreen.get(key2);
+        if (offscreen) {
+          resume_effect(offscreen.effect);
+          this.#onscreen.set(key2, offscreen.effect);
+          this.#offscreen.delete(key2);
+          if (dev_fallback_default) {
+            get_last_child(offscreen.fragment)[HMR_ANCHOR] = this.anchor;
+          }
+          remove_node(
+            /** @type {ChildNode} */
+            get_last_child(offscreen.fragment),
+          );
+          insert_before(this.anchor, offscreen.fragment);
+          onscreen = offscreen.effect;
+          onscreen.f &= ~EFFECT_OFFSCREEN;
+        }
       }
+      this.#discard(batch);
+      for (const [k, effect2] of this.#onscreen) {
+        if (k === key2 || this.#outroing.has(k)) continue;
+        const on_destroy = () => {
+          const keys = Array.from(this.#batches.values());
+          if (keys.includes(k)) {
+            var fragment = create_fragment();
+            move_effect(effect2, fragment);
+            append_child(fragment, create_anchor());
+            this.#offscreen.set(k, { effect: effect2, fragment });
+          } else {
+            destroy_effect(effect2);
+          }
+          this.#outroing.delete(k);
+          this.#onscreen.delete(k);
+        };
+        if (this.#transition || !onscreen) {
+          this.#outroing.add(k);
+          pause_effect(effect2, on_destroy, false);
+        } else {
+          on_destroy();
+        }
+      }
+    } finally {
+      if (custom_renderers_flag) pop_renderer(previous_renderer);
     }
   };
   /**
    * @param {Batch} batch
    */
   #discard = (batch) => {
-    this.#batches.delete(batch);
+    for (const b of this.#batches.keys()) {
+      if (b === batch || !b.linked) this.#batches.delete(b);
+    }
     const keys = Array.from(this.#batches.values());
     for (const [k, branch2] of this.#offscreen) {
       if (!keys.includes(k)) {
@@ -10593,13 +12114,13 @@ var BranchManager = class {
     var defer = should_defer_append();
     if (fn && !this.#onscreen.has(key2) && !this.#offscreen.has(key2)) {
       if (defer) {
-        var fragment = document.createDocumentFragment();
-        var target = create_text();
-        fragment.append(target);
-        this.#offscreen.set(key2, {
-          effect: branch(() => fn(target)),
-          fragment,
-        });
+        var fragment = create_fragment();
+        var target = create_anchor();
+        append_child(fragment, target);
+        var effect2 = branch(() => fn(target));
+        effect2.f |= EFFECT_OFFSCREEN;
+        batch.unskip_new_effect(effect2);
+        this.#offscreen.set(key2, { effect: effect2, fragment });
       } else {
         this.#onscreen.set(
           key2,
@@ -10609,11 +12130,11 @@ var BranchManager = class {
     }
     this.#batches.set(batch, key2);
     if (defer) {
-      for (const [k, effect2] of this.#onscreen) {
+      for (const [k, effect3] of this.#onscreen) {
         if (k === key2) {
-          batch.unskip_effect(effect2);
+          batch.unskip_effect(effect3);
         } else {
-          batch.skip_effect(effect2);
+          batch.skip_effect(effect3);
         }
       }
       for (const [k, branch2] of this.#offscreen) {
@@ -10634,7 +12155,7 @@ var BranchManager = class {
   }
 };
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/blocks/if.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/blocks/if.js
 function if_block(node, fn, elseif = false) {
   var marker;
   if (hydrating) {
@@ -10673,7 +12194,7 @@ function if_block(node, fn, elseif = false) {
   }, flags2);
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/blocks/key.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/blocks/key.js
 var NAN = /* @__PURE__ */ Symbol("NaN");
 function key(node, get_key, render_fn) {
   if (hydrating) {
@@ -10693,15 +12214,171 @@ function key(node, get_key, render_fn) {
   });
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/blocks/each.js
+// node_modules/.pnpm/clsx@2.1.1/node_modules/clsx/dist/clsx.mjs
+function r(e) {
+  var t,
+    f,
+    n = "";
+  if ("string" == typeof e || "number" == typeof e) n += e;
+  else if ("object" == typeof e)
+    if (Array.isArray(e)) {
+      var o = e.length;
+      for (t = 0; t < o; t++)
+        e[t] && (f = r(e[t])) && (n && (n += " "), (n += f));
+    } else for (f in e) e[f] && (n && (n += " "), (n += f));
+  return n;
+}
+function clsx() {
+  for (var e, t, f = 0, n = "", o = arguments.length; f < o; f++)
+    (e = arguments[f]) && (t = r(e)) && (n && (n += " "), (n += t));
+  return n;
+}
+
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/shared/attributes.js
+function clsx2(value) {
+  if (typeof value === "object") {
+    return clsx(value);
+  } else {
+    return value ?? "";
+  }
+}
+var whitespace = [..." 	\n\r\f\xA0\v\uFEFF"];
+function to_class(value, hash2, directives) {
+  var classname = value == null ? "" : "" + value;
+  if (hash2) {
+    classname = classname ? classname + " " + hash2 : hash2;
+  }
+  if (directives) {
+    for (var key2 of Object.keys(directives)) {
+      if (directives[key2]) {
+        classname = classname ? classname + " " + key2 : key2;
+      } else if (classname.length) {
+        var len = key2.length;
+        var a = 0;
+        while ((a = classname.indexOf(key2, a)) >= 0) {
+          var b = a + len;
+          if (
+            (a === 0 || whitespace.includes(classname[a - 1])) &&
+            (b === classname.length || whitespace.includes(classname[b]))
+          ) {
+            classname =
+              (a === 0 ? "" : classname.substring(0, a)) +
+              classname.substring(b + 1);
+          } else {
+            a = b;
+          }
+        }
+      }
+    }
+  }
+  return classname === "" ? null : classname;
+}
+function append_styles(styles, important = false) {
+  var separator = important ? " !important;" : ";";
+  var css = "";
+  for (var key2 of Object.keys(styles)) {
+    var value = styles[key2];
+    if (value != null && value !== "") {
+      css += " " + key2 + ": " + value + separator;
+    }
+  }
+  return css;
+}
+function to_css_name(name) {
+  if (name[0] !== "-" || name[1] !== "-") {
+    return name.toLowerCase();
+  }
+  return name;
+}
+function to_style(value, styles) {
+  if (styles) {
+    var new_style = "";
+    var normal_styles;
+    var important_styles;
+    if (Array.isArray(styles)) {
+      normal_styles = styles[0];
+      important_styles = styles[1];
+    } else {
+      normal_styles = styles;
+    }
+    if (value) {
+      value = String(value)
+        .replaceAll(/\/\*.*?\*\//g, "")
+        .trim();
+      var in_str = false;
+      var in_apo = 0;
+      var in_comment = false;
+      var reserved_names = [];
+      if (normal_styles) {
+        reserved_names.push(...Object.keys(normal_styles).map(to_css_name));
+      }
+      if (important_styles) {
+        reserved_names.push(...Object.keys(important_styles).map(to_css_name));
+      }
+      var start_index = 0;
+      var name_index = -1;
+      const len = value.length;
+      for (var i = 0; i < len; i++) {
+        var c = value[i];
+        if (in_comment) {
+          if (c === "/" && value[i - 1] === "*") {
+            in_comment = false;
+          }
+        } else if (in_str) {
+          if (in_str === c) {
+            in_str = false;
+          }
+        } else if (c === "/" && value[i + 1] === "*") {
+          in_comment = true;
+        } else if (c === '"' || c === "'") {
+          in_str = c;
+        } else if (c === "(") {
+          in_apo++;
+        } else if (c === ")") {
+          in_apo--;
+        }
+        if (!in_comment && in_str === false && in_apo === 0) {
+          if (c === ":" && name_index === -1) {
+            name_index = i;
+          } else if (c === ";" || i === len - 1) {
+            if (name_index !== -1) {
+              var name = to_css_name(
+                value.substring(start_index, name_index).trim(),
+              );
+              if (!reserved_names.includes(name)) {
+                if (c !== ";") {
+                  i++;
+                }
+                var property = value.substring(start_index, i).trim();
+                new_style += " " + property + ";";
+              }
+            }
+            start_index = i + 1;
+            name_index = -1;
+          }
+        }
+      }
+    }
+    if (normal_styles) {
+      new_style += append_styles(normal_styles);
+    }
+    if (important_styles) {
+      new_style += append_styles(important_styles, true);
+    }
+    new_style = new_style.trim();
+    return new_style === "" ? null : new_style;
+  }
+  return value == null ? null : String(value);
+}
+
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/blocks/each.js
 function index(_, i) {
   return i;
 }
 function pause_effects(state2, to_destroy, controlled_anchor) {
-  var transitions = [];
+  var done = [];
   var length = to_destroy.length;
   var group;
-  var remaining = to_destroy.length;
   for (var i = 0; i < length; i++) {
     let effect2 = to_destroy[i];
     pause_effect(
@@ -10721,62 +12398,89 @@ function pause_effects(state2, to_destroy, controlled_anchor) {
             }
           }
         } else {
-          remaining -= 1;
+          done.push(effect2);
         }
       },
       false,
     );
   }
-  if (remaining === 0) {
-    var fast_path =
-      transitions.length === 0 &&
-      controlled_anchor !== null &&
-      state2.pending.size === 0;
+  if (done.length === length) {
+    var fast_path = controlled_anchor !== null && state2.pending.size === 0;
     if (fast_path) {
       var anchor =
         /** @type {Element} */
         controlled_anchor;
       var parent_node =
         /** @type {Element} */
-        anchor.parentNode;
+        get_parent_node(anchor);
       clear_text_content(parent_node);
-      parent_node.append(anchor);
+      append_child(parent_node, anchor);
       state2.items.clear();
     }
     destroy_effects(state2, to_destroy, !fast_path);
   } else {
     group = {
       pending: new Set(to_destroy),
-      done: /* @__PURE__ */ new Set(),
+      done: new Set(done),
     };
+    for (const effect2 of done) {
+      group.pending.delete(effect2);
+    }
     (state2.outrogroups ??= /* @__PURE__ */ new Set()).add(group);
   }
 }
-function destroy_effects(state2, to_destroy, remove_dom = true) {
-  var preserved_effects;
-  if (state2.pending.size > 0) {
-    preserved_effects = /* @__PURE__ */ new Set();
-    for (const keys of state2.pending.values()) {
-      for (const key2 of keys) {
-        preserved_effects.add(
-          /** @type {EachItem} */
-          state2.items.get(key2).e,
-        );
-      }
+function selected_effects(state2) {
+  var selected = /* @__PURE__ */ new Set();
+  for (const keys of state2.pending.values()) {
+    for (const key2 of keys) {
+      selected.add(
+        /** @type {EachItem} */
+        state2.items.get(key2).e,
+      );
     }
   }
+  return selected;
+}
+function destroy_effects(state2, to_destroy, remove_dom = true) {
+  var preserved_effects =
+    state2.pending.size > 0 ? selected_effects(state2) : void 0;
   for (var i = 0; i < to_destroy.length; i++) {
     var e = to_destroy[i];
     if (preserved_effects?.has(e)) {
       e.f |= EFFECT_OFFSCREEN;
-      const fragment = document.createDocumentFragment();
+      const fragment = create_fragment();
       move_effect(e, fragment);
+      if (e !== state2.effect.last) {
+        link(state2, e.prev, e.next);
+        link(state2, state2.effect.last, e);
+        link(state2, e, null);
+      }
     } else {
       destroy_effect(to_destroy[i], remove_dom);
     }
   }
 }
-var offscreen_anchor;
+function is_outroing(state2, effect2) {
+  if (state2.outrogroups !== null) {
+    for (const group of state2.outrogroups) {
+      if (group.pending.has(effect2) || group.done.has(effect2)) return true;
+    }
+  }
+  return false;
+}
+var offscreen_anchors = /* @__PURE__ */ new WeakMap();
+var dom_weak_key = {};
+function get_offscreen_anchor() {
+  var cached = offscreen_anchors.get(current_renderer ?? dom_weak_key);
+  if (cached) return cached;
+  var offscreen_anchor = create_anchor();
+  if (current_renderer) {
+    var fragment = create_fragment();
+    append_child(fragment, offscreen_anchor);
+  }
+  offscreen_anchors.set(current_renderer ?? dom_weak_key, offscreen_anchor);
+  return offscreen_anchor;
+}
 function each(
   node,
   flags2,
@@ -10788,13 +12492,15 @@ function each(
   var anchor = node;
   var items = /* @__PURE__ */ new Map();
   var is_controlled = (flags2 & EACH_IS_CONTROLLED) !== 0;
+  var renderer = current_renderer;
   if (is_controlled) {
     var parent_node =
       /** @type {Element} */
       node;
     anchor = hydrating
       ? set_hydrate_node(get_first_child(parent_node))
-      : parent_node.appendChild(create_text());
+      : /** @type {Text} */
+        append_child(parent_node, create_anchor());
   }
   if (hydrating) {
     hydrate_next();
@@ -10820,27 +12526,53 @@ function each(
     if ((state2.effect.f & DESTROYED) !== 0) {
       return;
     }
-    state2.pending.delete(batch);
-    var array = get(each_array);
-    state2.fallback = fallback2;
-    reconcile(state2, array, anchor, flags2, get_key);
-    if (fallback2 !== null) {
-      if (array.length === 0) {
-        if ((fallback2.f & EFFECT_OFFSCREEN) === 0) {
-          resume_effect(fallback2);
+    var previous_renderer = custom_renderers_flag
+      ? push_renderer(renderer)
+      : null;
+    try {
+      state2.pending.delete(batch);
+      var array = get(each_array);
+      state2.fallback = fallback2;
+      reconcile(state2, array, anchor, flags2, get_key);
+      if (fallback2 !== null) {
+        if (array.length === 0) {
+          if ((fallback2.f & EFFECT_OFFSCREEN) === 0) {
+            resume_effect(fallback2);
+          } else {
+            fallback2.f ^= EFFECT_OFFSCREEN;
+            move(fallback2, null, anchor);
+          }
         } else {
-          fallback2.f ^= EFFECT_OFFSCREEN;
-          move(fallback2, null, anchor);
+          pause_effect(fallback2, () => {
+            fallback2 = null;
+          });
         }
-      } else {
-        pause_effect(fallback2, () => {
-          fallback2 = null;
-        });
       }
+    } finally {
+      if (custom_renderers_flag) pop_renderer(previous_renderer);
     }
+    destroy_unselected();
   }
   function discard(batch) {
     state2.pending.delete(batch);
+    if ((state2.effect.f & DESTROYED) === 0) {
+      destroy_unselected();
+    }
+  }
+  function destroy_unselected() {
+    var selected;
+    var effect3 = state2.effect.last;
+    while (effect3 !== null) {
+      var prev = effect3.prev;
+      if ((effect3.f & BRANCH_EFFECT) !== 0 && effect3 !== fallback2) {
+        if ((effect3.f & EFFECT_OFFSCREEN) === 0) break;
+        selected ??= selected_effects(state2);
+        if (!selected.has(effect3) && !is_outroing(state2, effect3)) {
+          destroy_effect(effect3);
+        }
+      }
+      effect3 = prev;
+    }
   }
   var effect2 = block(() => {
     var array =
@@ -10865,9 +12597,8 @@ function each(
     for (var index2 = 0; index2 < length; index2 += 1) {
       if (
         hydrating &&
-        hydrate_node.nodeType === COMMENT_NODE &&
-        /** @type {Comment} */
-        hydrate_node.data === HYDRATION_END
+        node_type(hydrate_node) === COMMENT_NODE &&
+        get_node_value(hydrate_node) === HYDRATION_END
       ) {
         anchor = /** @type {Comment} */ hydrate_node;
         mismatch = true;
@@ -10891,7 +12622,7 @@ function each(
       } else {
         item = create_item(
           items,
-          first_run ? anchor : (offscreen_anchor ??= create_text()),
+          first_run ? anchor : get_offscreen_anchor(),
           value,
           key2,
           index2,
@@ -10901,6 +12632,7 @@ function each(
         );
         if (!first_run) {
           item.e.f |= EFFECT_OFFSCREEN;
+          if (defer) batch.unskip_new_effect(item.e);
         }
         items.set(key2, item);
       }
@@ -10910,10 +12642,16 @@ function each(
       if (first_run) {
         fallback2 = branch(() => fallback_fn(anchor));
       } else {
-        fallback2 = branch(() =>
-          fallback_fn((offscreen_anchor ??= create_text())),
-        );
+        fallback2 = branch(() => fallback_fn(get_offscreen_anchor()));
         fallback2.f |= EFFECT_OFFSCREEN;
+        if (defer) batch.unskip_new_effect(fallback2);
+      }
+    }
+    if (defer && fallback2 !== null) {
+      if (length === 0) {
+        batch.unskip_effect(fallback2);
+      } else {
+        batch.skip_effect(fallback2);
       }
     }
     if (length > keys.size) {
@@ -11112,11 +12850,14 @@ function reconcile(state2, array, anchor, flags2, get_key) {
         (flags2 & EACH_IS_CONTROLLED) !== 0 && length === 0 ? anchor : null;
       if (is_animated) {
         for (i = 0; i < destroy_length; i += 1) {
-          to_destroy[i].nodes?.a?.measure();
+          var am = to_destroy[i].nodes?.a;
+          am?.measure();
+          am?.capture_size();
         }
-        for (i = 0; i < destroy_length; i += 1) {
-          to_destroy[i].nodes?.a?.fix();
-        }
+        for (i = 0; i < destroy_length; i += 1)
+          to_destroy[i].nodes?.a?.set_position();
+        for (i = 0; i < destroy_length; i += 1)
+          to_destroy[i].nodes?.a?.set_transform();
       }
       pause_effects(state2, to_destroy, controlled_anchor);
     }
@@ -11176,7 +12917,7 @@ function move(effect2, next2, anchor) {
     var next_node =
       /** @type {TemplateNode} */
       get_next_sibling(node);
-    dest.before(node);
+    insert_before(dest, node);
     if (node === end) {
       return;
     }
@@ -11211,7 +12952,7 @@ function validate_each_keys(array, key_fn) {
   }
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/blocks/snippet.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/blocks/snippet.js
 function snippet(node, get_snippet, ...args) {
   var branches = new BranchManager(node);
   block(() => {
@@ -11226,7 +12967,7 @@ function snippet(node, get_snippet, ...args) {
   }, EFFECT_TRANSPARENT);
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/blocks/svelte-component.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/blocks/svelte-component.js
 function component(node, get_component, render_fn) {
   var hydration_start_node;
   if (hydrating) {
@@ -11263,13 +13004,13 @@ function component(node, get_component, render_fn) {
   }, EFFECT_TRANSPARENT);
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/elements/transitions.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/elements/transitions.js
 var animation_effect_override = null;
 function set_animation_effect_override(v) {
   animation_effect_override = v;
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/blocks/svelte-element.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/blocks/svelte-element.js
 function element(node, get_tag, is_svg, render_fn, get_namespace, location2) {
   let was_hydrating = hydrating;
   if (hydrating) {
@@ -11278,7 +13019,7 @@ function element(node, get_tag, is_svg, render_fn, get_namespace, location2) {
   var filename =
     dev_fallback_default && location2 && component_context?.function[FILENAME];
   var element2 = null;
-  if (hydrating && hydrate_node.nodeType === ELEMENT_NODE) {
+  if (hydrating && node_type(hydrate_node) === ELEMENT_NODE) {
     element2 = /** @type {Element} */ hydrate_node;
     hydrate_next();
   }
@@ -11309,24 +13050,31 @@ function element(node, get_tag, is_svg, render_fn, get_namespace, location2) {
             element2
           : create_element(next_tag, ns);
         if (dev_fallback_default && location2) {
-          element2.__svelte_meta = {
-            parent: dev_stack,
-            loc: {
-              file: filename,
-              line: location2[0],
-              column: location2[1],
-            },
-          };
+          set_dev_metadata(element2, {
+            file: filename,
+            line: location2[0],
+            column: location2[1],
+          });
+        }
+        if (
+          dev_fallback_default &&
+          !current_renderer &&
+          (ns == null || ns === NAMESPACE_HTML) &&
+          is_svg_tag(next_tag) &&
+          create_element(next_tag) instanceof HTMLUnknownElement
+        ) {
+          svelte_element_invalid_namespace(next_tag);
         }
         assign_nodes(element2, element2);
         if (render_fn) {
           var tmp_comment = null;
           if (hydrating && is_raw_text_element(next_tag)) {
-            element2.append((tmp_comment = document.createComment("")));
+            append_child(element2, (tmp_comment = create_comment("")));
           }
           var child_anchor = hydrating
             ? get_first_child(element2)
-            : element2.appendChild(create_text());
+            : /** @type {Text} */
+              append_child(element2, create_anchor());
           if (hydrating) {
             if (child_anchor === null) {
               set_hydrating(false);
@@ -11336,11 +13084,13 @@ function element(node, get_tag, is_svg, render_fn, get_namespace, location2) {
           }
           set_animation_effect_override(parent_effect);
           render_fn(element2, child_anchor);
-          tmp_comment?.remove();
+          if (tmp_comment) {
+            remove_child(element2, tmp_comment);
+          }
           set_animation_effect_override(null);
         }
         active_effect.nodes.end = element2;
-        if (!is_hydrating) anchor2.before(element2);
+        if (!is_hydrating) insert_before(anchor2, element2);
       }
       if (hydrating) {
         set_hydrate_node(anchor2);
@@ -11361,9 +13111,19 @@ function element(node, get_tag, is_svg, render_fn, get_namespace, location2) {
     set_hydrate_node(anchor);
   }
 }
+function is_svg_tag(tag2) {
+  try {
+    return (
+      get_prototype_of(create_element(tag2, NAMESPACE_SVG)) !==
+      SVGElement.prototype
+    );
+  } catch {
+    return false;
+  }
+}
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/css.js
-function append_styles(anchor, css) {
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/css.js
+function append_styles2(anchor, css) {
   effect(() => {
     anchor = active_effect?.parent?.nodes?.start ?? anchor;
     var root35 = anchor.getRootNode();
@@ -11372,13 +13132,13 @@ function append_styles(anchor, css) {
       root35.host
         ? /** @type {ShadowRoot} */
           root35
-        : /** @type {Document} */
-          (root35.head ?? /** @type {Document} */ root35.ownerDocument.head);
-    if (!target.querySelector("#" + css.hash)) {
+        : (/** @type {Document} */
+          root35.head ?? /** @type {Document} */ root35.ownerDocument.head);
+    if (!(/** @type {Element} */ target.querySelector("#" + css.hash))) {
       const style = create_element("style");
       style.id = css.hash;
-      style.textContent = css.code;
-      target.appendChild(style);
+      set_text_content(style, css.code);
+      append_child(target, style);
       if (dev_fallback_default) {
         register_style(css.hash, style);
       }
@@ -11386,7 +13146,7 @@ function append_styles(anchor, css) {
   });
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/elements/actions.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/elements/actions.js
 function action(dom, action2, get_value) {
   effect(() => {
     var payload = untrack(() => action2(dom, get_value?.()) || {});
@@ -11413,7 +13173,7 @@ function action(dom, action2, get_value) {
   });
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/elements/attachments.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/elements/attachments.js
 function attach(node, get_fn) {
   var fn = void 0;
   var e;
@@ -11435,177 +13195,27 @@ function attach(node, get_fn) {
   });
 }
 
-// node_modules/.pnpm/clsx@2.1.1/node_modules/clsx/dist/clsx.mjs
-function r(e) {
-  var t,
-    f,
-    n = "";
-  if ("string" == typeof e || "number" == typeof e) n += e;
-  else if ("object" == typeof e)
-    if (Array.isArray(e)) {
-      var o = e.length;
-      for (t = 0; t < o; t++)
-        e[t] && (f = r(e[t])) && (n && (n += " "), (n += f));
-    } else for (f in e) e[f] && (n && (n += " "), (n += f));
-  return n;
-}
-function clsx() {
-  for (var e, t, f = 0, n = "", o = arguments.length; f < o; f++)
-    (e = arguments[f]) && (t = r(e)) && (n && (n += " "), (n += t));
-  return n;
-}
-
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/shared/attributes.js
-function clsx2(value) {
-  if (typeof value === "object") {
-    return clsx(value);
-  } else {
-    return value ?? "";
-  }
-}
-var whitespace = [..." 	\n\r\f\xA0\v\uFEFF"];
-function to_class(value, hash2, directives) {
-  var classname = value == null ? "" : "" + value;
-  if (hash2) {
-    classname = classname ? classname + " " + hash2 : hash2;
-  }
-  if (directives) {
-    for (var key2 of Object.keys(directives)) {
-      if (directives[key2]) {
-        classname = classname ? classname + " " + key2 : key2;
-      } else if (classname.length) {
-        var len = key2.length;
-        var a = 0;
-        while ((a = classname.indexOf(key2, a)) >= 0) {
-          var b = a + len;
-          if (
-            (a === 0 || whitespace.includes(classname[a - 1])) &&
-            (b === classname.length || whitespace.includes(classname[b]))
-          ) {
-            classname =
-              (a === 0 ? "" : classname.substring(0, a)) +
-              classname.substring(b + 1);
-          } else {
-            a = b;
-          }
-        }
-      }
-    }
-  }
-  return classname === "" ? null : classname;
-}
-function append_styles2(styles, important = false) {
-  var separator = important ? " !important;" : ";";
-  var css = "";
-  for (var key2 of Object.keys(styles)) {
-    var value = styles[key2];
-    if (value != null && value !== "") {
-      css += " " + key2 + ": " + value + separator;
-    }
-  }
-  return css;
-}
-function to_css_name(name) {
-  if (name[0] !== "-" || name[1] !== "-") {
-    return name.toLowerCase();
-  }
-  return name;
-}
-function to_style(value, styles) {
-  if (styles) {
-    var new_style = "";
-    var normal_styles;
-    var important_styles;
-    if (Array.isArray(styles)) {
-      normal_styles = styles[0];
-      important_styles = styles[1];
-    } else {
-      normal_styles = styles;
-    }
-    if (value) {
-      value = String(value)
-        .replaceAll(/\/\*.*?\*\//g, "")
-        .trim();
-      var in_str = false;
-      var in_apo = 0;
-      var in_comment = false;
-      var reserved_names = [];
-      if (normal_styles) {
-        reserved_names.push(...Object.keys(normal_styles).map(to_css_name));
-      }
-      if (important_styles) {
-        reserved_names.push(...Object.keys(important_styles).map(to_css_name));
-      }
-      var start_index = 0;
-      var name_index = -1;
-      const len = value.length;
-      for (var i = 0; i < len; i++) {
-        var c = value[i];
-        if (in_comment) {
-          if (c === "/" && value[i - 1] === "*") {
-            in_comment = false;
-          }
-        } else if (in_str) {
-          if (in_str === c) {
-            in_str = false;
-          }
-        } else if (c === "/" && value[i + 1] === "*") {
-          in_comment = true;
-        } else if (c === '"' || c === "'") {
-          in_str = c;
-        } else if (c === "(") {
-          in_apo++;
-        } else if (c === ")") {
-          in_apo--;
-        }
-        if (!in_comment && in_str === false && in_apo === 0) {
-          if (c === ":" && name_index === -1) {
-            name_index = i;
-          } else if (c === ";" || i === len - 1) {
-            if (name_index !== -1) {
-              var name = to_css_name(
-                value.substring(start_index, name_index).trim(),
-              );
-              if (!reserved_names.includes(name)) {
-                if (c !== ";") {
-                  i++;
-                }
-                var property = value.substring(start_index, i).trim();
-                new_style += " " + property + ";";
-              }
-            }
-            start_index = i + 1;
-            name_index = -1;
-          }
-        }
-      }
-    }
-    if (normal_styles) {
-      new_style += append_styles2(normal_styles);
-    }
-    if (important_styles) {
-      new_style += append_styles2(important_styles, true);
-    }
-    new_style = new_style.trim();
-    return new_style === "" ? null : new_style;
-  }
-  return value == null ? null : String(value);
-}
-
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/elements/class.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/elements/class.js
 function set_class(dom, is_html, value, hash2, prev_classes, next_classes) {
   var prev =
     /** @type {any} */
     dom[CLASS_CACHE];
-  if (hydrating || prev !== value || prev === void 0) {
+  if (
+    hydrating ||
+    prev !== value ||
+    prev === void 0 || // for edge case of `class={undefined}`
+    // custom renderers only deal in attributes, so rather than toggling individual classes
+    // (which would mean editing the `class` attribute), always set the whole thing
+    (custom_renderers_flag && current_renderer !== null)
+  ) {
     var next_class_name = to_class(value, hash2, next_classes);
-    if (!hydrating || next_class_name !== dom.getAttribute("class")) {
+    if (!hydrating || next_class_name !== get_attribute(dom, "class")) {
       if (next_class_name == null) {
-        dom.removeAttribute("class");
+        remove_attribute(dom, "class");
       } else if (is_html) {
         dom.className = next_class_name;
       } else {
-        dom.setAttribute("class", next_class_name);
+        set_attribute(dom, "class", next_class_name);
       }
     }
     dom[CLASS_CACHE] = value;
@@ -11613,22 +13223,37 @@ function set_class(dom, is_html, value, hash2, prev_classes, next_classes) {
     for (var key2 in next_classes) {
       var is_present = !!next_classes[key2];
       if (prev_classes == null || is_present !== !!prev_classes[key2]) {
-        dom.classList.toggle(key2, is_present);
+        class_list_toggle(
+          /** @type {HTMLElement} */
+          dom,
+          key2,
+          is_present,
+        );
       }
     }
   }
   return next_classes;
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/elements/style.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/elements/style.js
 function update_styles(dom, prev = {}, next2, priority) {
   for (var key2 in next2) {
     var value = next2[key2];
     if (prev[key2] !== value) {
       if (next2[key2] == null) {
-        dom.style.removeProperty(key2);
+        style_remove_property(
+          /** @type {HTMLElement} */
+          dom,
+          key2,
+        );
       } else {
-        dom.style.setProperty(key2, value, priority);
+        style_set_property(
+          /** @type {HTMLElement} */
+          dom,
+          key2,
+          value,
+          priority,
+        );
       }
     }
   }
@@ -11637,13 +13262,21 @@ function set_style(dom, value, prev_styles, next_styles) {
   var prev =
     /** @type {any} */
     dom[STYLE_CACHE];
-  if (hydrating || prev !== value) {
+  if (
+    hydrating ||
+    prev !== value ||
+    (custom_renderers_flag && current_renderer !== null)
+  ) {
     var next_style_attr = to_style(value, next_styles);
-    if (!hydrating || next_style_attr !== dom.getAttribute("style")) {
+    if (!hydrating || next_style_attr !== get_attribute(dom, "style")) {
       if (next_style_attr == null) {
-        dom.removeAttribute("style");
+        remove_attribute(dom, "style");
       } else {
-        dom.style.cssText = next_style_attr;
+        set_css_text(
+          /** @type {HTMLElement} */
+          dom,
+          next_style_attr,
+        );
       }
     }
     dom[STYLE_CACHE] = value;
@@ -11658,12 +13291,18 @@ function set_style(dom, value, prev_styles, next_styles) {
   return next_styles;
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/elements/bindings/select.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/elements/bindings/select.js
 function set_selected(option, selected) {
+  if (current_renderer) {
+    set_renderer_property(current_renderer, option, "selected", selected);
+    return;
+  }
   if (selected) {
-    if (!option.hasAttribute("selected")) option.setAttribute("selected", "");
+    if (!has_attribute(option, "selected")) {
+      set_attribute(option, "selected", "");
+    }
   } else {
-    option.removeAttribute("selected");
+    remove_attribute(option, "selected");
   }
 }
 function set_default_select_value(select, value) {
@@ -11772,7 +13411,7 @@ function is_selectedcontent_mutation(entry) {
   return false;
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/elements/attributes.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/elements/attributes.js
 var CLASS = /* @__PURE__ */ Symbol("class");
 var STYLE = /* @__PURE__ */ Symbol("style");
 var IS_CUSTOM_ELEMENT = /* @__PURE__ */ Symbol("is custom element");
@@ -11788,12 +13427,12 @@ function remove_input_defaults(input) {
   var remove_defaults = () => {
     if (already_removed) return;
     already_removed = true;
-    if (input.hasAttribute("value")) {
+    if (has_attribute(input, "value")) {
       var value = input.value;
       set_attribute2(input, "value", null);
       input.value = value;
     }
-    if (input.hasAttribute("checked")) {
+    if (has_attribute(input, "checked")) {
       var checked = input.checked;
       set_attribute2(input, "checked", null);
       input.checked = checked;
@@ -11807,14 +13446,15 @@ function set_value(element2, value) {
   var attributes = get_attributes(element2);
   if (
     attributes.value ===
-      (attributes.value = value ?? void 0) || // treat null and undefined the same for the initial value // @ts-expect-error
-    // `progress` elements always need their value set when it's `0`
-    (element2.value === value &&
-      (value !== 0 || element2.nodeName !== PROGRESS_TAG))
+      (attributes.value = value ?? void 0) || // treat null and undefined the same for the initial value // `progress` elements always need their value set when it's `0`
+    (current_renderer == null &&
+      /** @type {any} */
+      element2.value === value &&
+      (value !== 0 || node_name(element2) !== PROGRESS_TAG))
   ) {
     return;
   }
-  element2.value = value ?? "";
+  set_element_value(element2, value);
 }
 function set_checked(element2, checked) {
   var attributes = get_attributes(element2);
@@ -11824,16 +13464,16 @@ function set_checked(element2, checked) {
   ) {
     return;
   }
-  element2.checked = checked;
+  set_element_checked(element2, checked);
 }
 function set_attribute2(element2, attribute, value, skip_warning) {
   var attributes = get_attributes(element2);
   if (hydrating) {
-    attributes[attribute] = element2.getAttribute(attribute);
+    attributes[attribute] = get_attribute(element2, attribute);
     if (
       attribute === "src" ||
       attribute === "srcset" ||
-      (attribute === "href" && element2.nodeName === LINK_TAG)
+      (attribute === "href" && node_name(element2) === LINK_TAG)
     ) {
       if (!skip_warning) {
         check_src_in_dev_hydration(element2, attribute, value ?? "");
@@ -11841,19 +13481,27 @@ function set_attribute2(element2, attribute, value, skip_warning) {
       return;
     }
   }
-  if (attributes[attribute] === (attributes[attribute] = value)) return;
+  var previous = attributes[attribute];
+  if (previous === (attributes[attribute] = value)) return;
   if (attribute === "loading") {
     element2[LOADING_ATTR_SYMBOL] = value;
   }
   if (value == null) {
-    element2.removeAttribute(attribute);
+    remove_attribute(element2, attribute);
   } else if (
     typeof value !== "string" &&
     get_setters(element2).has(attribute)
   ) {
     element2[attribute] = value;
-  } else {
-    element2.setAttribute(attribute, value);
+  } else if (
+    // while hydrating, skip a number or boolean whose string the server already rendered
+    !(
+      hydrating &&
+      (typeof value === "number" || typeof value === "boolean") &&
+      previous === String(value)
+    )
+  ) {
+    set_attribute(element2, attribute, value);
   }
 }
 function set_custom_element_data(node, prop2, value) {
@@ -11871,9 +13519,11 @@ function set_custom_element_data(node, prop2, value) {
       prop2 !== "style" && // Don't compute setters for custom elements while they aren't registered yet,
       // because during their upgrade/instantiation they might add more setters.
       // Instead, fall back to a simple "an object, then set as property" heuristic.
-      (setters_cache.has(node.getAttribute("is") || node.nodeName) || // customElements may not be available in browser extension contexts
+      (setters_cache.has(get_attribute(node, "is") || node_name(node)) || // customElements may not be available in browser extension contexts
       !customElements ||
-      customElements.get(node.getAttribute("is") || node.nodeName.toLowerCase())
+      customElements.get(
+        get_attribute(node, "is") || node_name(node).toLowerCase(),
+      )
         ? get_setters(node).has(prop2)
         : value && typeof value === "object")
     ) {
@@ -11897,7 +13547,11 @@ function set_attributes(
   should_remove_defaults = false,
   skip_warning = false,
 ) {
-  if (hydrating && should_remove_defaults && element2.nodeName === INPUT_TAG) {
+  if (
+    hydrating &&
+    should_remove_defaults &&
+    node_name(element2) === INPUT_TAG
+  ) {
     if (!("defaultValue" in next2 || "defaultChecked" in next2)) {
       remove_input_defaults(
         /** @type {HTMLInputElement} */
@@ -11913,8 +13567,8 @@ function set_attributes(
     set_hydrating(false);
   }
   var current = prev || {};
-  var is_option_element = element2.nodeName === OPTION_TAG;
-  var is_select_element = element2.nodeName === SELECT_TAG;
+  var is_option_element = node_name(element2) === OPTION_TAG;
+  var is_select_element = node_name(element2) === SELECT_TAG;
   try {
     for (var key2 in prev) {
       if (!(key2 in next2) && key2[0] + key2[1] !== "$$") {
@@ -11931,7 +13585,9 @@ function set_attributes(
     }
     var setters = get_setters(element2);
     if (
-      element2.nodeName === INPUT_TAG &&
+      // the following logic only makes sense in a DOM environment
+      current_renderer == null &&
+      node_name(element2) === INPUT_TAG &&
       "type" in next2 &&
       ("value" in next2 || "__value" in next2)
     ) {
@@ -11952,7 +13608,8 @@ function set_attributes(
         continue;
       }
       if (key3 === "class") {
-        var is_html = element2.namespaceURI === "http://www.w3.org/1999/xhtml";
+        var is_html =
+          current_renderer == null && element2.namespaceURI === NAMESPACE_HTML;
         set_class(
           element2,
           is_html,
@@ -11974,25 +13631,29 @@ function set_attributes(
       var prev_value = current[key3];
       if (
         value === prev_value &&
-        !(value === void 0 && element2.hasAttribute(key3))
+        !(value === void 0 && has_attribute(element2, key3))
       ) {
         continue;
       }
       current[key3] = value;
       var prefix = key3[0] + key3[1];
       if (prefix === "$$") continue;
+      if (prefix !== "on" && key3.length > 2 && prefix.toLowerCase() === "on")
+        continue;
       if (prefix === "on") {
         const opts = {};
         const event_handle_key = "$$" + key3;
         let event_name = key3.slice(2);
-        var is_delegated = can_delegate_event(event_name);
+        var is_delegated =
+          current_renderer == null && can_delegate_event(event_name);
         if (is_capture_event(event_name)) {
           event_name = event_name.slice(0, -7);
           opts.capture = true;
         }
         if (!is_delegated && prev_value) {
           if (value != null) continue;
-          element2.removeEventListener(
+          remove_event_listener(
+            element2,
             event_name,
             current[event_handle_key],
             opts,
@@ -12003,8 +13664,8 @@ function set_attributes(
           delegated(event_name, element2, value);
           delegate([event_name]);
         } else if (value != null) {
-          let handle = function (evt) {
-            current[key3].call(this, evt);
+          let handle = function (...args) {
+            current[key3].apply(this, args);
           };
           current[event_handle_key] = create_event(
             event_name,
@@ -12016,11 +13677,19 @@ function set_attributes(
       } else if (key3 === "style") {
         set_attribute2(element2, key3, value);
       } else if (key3 === "autofocus") {
-        autofocus(
-          /** @type {HTMLElement} */
-          element2,
-          Boolean(value),
-        );
+        if (current_renderer == null) {
+          autofocus(
+            /** @type {HTMLElement} */
+            element2,
+            Boolean(value),
+          );
+        } else {
+          if (value) {
+            set_attribute(element2, key3, value);
+          } else {
+            remove_attribute(element2, key3);
+          }
+        }
       } else if (
         !is_custom_element &&
         (key3 === "__value" || (key3 === "value" && value != null))
@@ -12031,7 +13700,7 @@ function set_attributes(
           element2.value !== value ||
           (value === 0 && element2.nodeName === PROGRESS_TAG)
         ) {
-          element2.value = value;
+          set_element_value(element2, value);
         }
       } else if (key3 === "selected" && is_option_element) {
         set_selected(
@@ -12048,25 +13717,41 @@ function set_attributes(
         if (is_select_element && name === "defaultValue") continue;
         if (value == null && !is_custom_element && !is_default) {
           attributes[key3] = null;
-          if (name === "value" || name === "checked") {
+          if (
+            (name === "value" || name === "checked") &&
+            current_renderer == null
+          ) {
             let input =
               /** @type {HTMLInputElement} */
               element2;
             const use_default = prev === void 0;
             if (name === "value") {
               let previous = input.defaultValue;
-              input.removeAttribute(name);
-              input.defaultValue = previous;
-              input.value = input.__value = use_default ? previous : null;
+              remove_attribute(input, name);
+              set_element_default_value(input, previous);
+              set_element_value(
+                input,
+                (input.__value = use_default ? previous : null),
+              );
             } else {
               let previous = input.defaultChecked;
-              input.removeAttribute(name);
-              input.defaultChecked = previous;
-              input.checked = use_default ? previous : false;
+              remove_attribute(input, name);
+              set_element_default_checked(input, previous);
+              set_element_checked(input, use_default ? previous : false);
             }
           } else {
-            element2.removeAttribute(key3);
+            remove_attribute(element2, key3);
+            if (name === "value") {
+              element2.__value = null;
+            }
           }
+        } else if (is_default && current_renderer != null) {
+          if (name === "defaultValue") {
+            set_element_default_value(element2, value);
+          } else {
+            set_element_default_checked(element2, value);
+          }
+          if (name in attributes) attributes[name] = UNINITIALIZED;
         } else if (
           is_default ||
           ((is_custom_element || typeof value !== "string") &&
@@ -12074,7 +13759,7 @@ function set_attributes(
         ) {
           element2[name] = value;
           if (name in attributes) attributes[name] = UNINITIALIZED;
-        } else if (typeof value !== "function") {
+        } else if (current_renderer != null || typeof value !== "function") {
           set_attribute2(element2, name, value, skip_warning);
         }
       }
@@ -12099,7 +13784,7 @@ function attribute_effect(
   flatten(blockers, sync, async2, (values) => {
     var prev = void 0;
     var effects = {};
-    var is_select = element2.nodeName === SELECT_TAG;
+    var is_select = node_name(element2) === SELECT_TAG;
     var inited2 = false;
     managed(() => {
       var next2 = fn(...values.map(get));
@@ -12161,17 +13846,28 @@ function get_attributes(element2) {
     /** @type {Record<string | symbol, unknown>} **/
     /** @type {any} */
     element2[ATTRIBUTES_CACHE] ??= {
-      [IS_CUSTOM_ELEMENT]: element2.nodeName.includes("-"),
-      [IS_HTML]: element2.namespaceURI === NAMESPACE_HTML,
+      [IS_CUSTOM_ELEMENT]: node_name(element2).includes("-"),
+      [IS_HTML]:
+        current_renderer == null && element2.namespaceURI === NAMESPACE_HTML,
     }
   );
 }
 var setters_cache = /* @__PURE__ */ new Map();
+var empty_setters = /* @__PURE__ */ new Set();
 function get_setters(element2) {
-  var cache_key = element2.getAttribute("is") || element2.nodeName;
+  if (current_renderer) return empty_setters;
+  var is2 = get_attribute(element2, "is");
+  var cache_key = is2 || node_name(element2);
   var setters = setters_cache.get(cache_key);
   if (setters) return setters;
-  setters_cache.set(cache_key, (setters = /* @__PURE__ */ new Set()));
+  setters = /* @__PURE__ */ new Set();
+  if (
+    !customElements ||
+    !(is2 || cache_key.includes("-")) ||
+    customElements.get(is2 || cache_key.toLowerCase())
+  ) {
+    setters_cache.set(cache_key, setters);
+  }
   var descriptors;
   var proto = element2;
   var element_proto = Element.prototype;
@@ -12192,9 +13888,9 @@ function get_setters(element2) {
   return setters;
 }
 function check_src_in_dev_hydration(element2, attribute, value) {
-  if (!dev_fallback_default) return;
+  if (!dev_fallback_default || current_renderer != null) return;
   if (attribute === "srcset" && srcset_url_equal(element2, value)) return;
-  if (src_url_equal(element2.getAttribute(attribute) ?? "", value)) return;
+  if (src_url_equal(get_attribute(element2, attribute) ?? "", value)) return;
   hydration_attribute_changed(
     attribute,
     element2.outerHTML.replace(element2.innerHTML, element2.innerHTML && "..."),
@@ -12202,7 +13898,7 @@ function check_src_in_dev_hydration(element2, attribute, value) {
   );
 }
 function src_url_equal(element_src, url) {
-  if (element_src === url) return true;
+  if (element_src === url || current_renderer != null) return true;
   return (
     new URL(element_src, document.baseURI).href ===
     new URL(url, document.baseURI).href
@@ -12212,6 +13908,7 @@ function split_srcset(srcset) {
   return srcset.split(",").map((src) => src.trim().split(" ").filter(Boolean));
 }
 function srcset_url_equal(element2, srcset) {
+  if (current_renderer != null) return true;
   var element_urls = split_srcset(element2.srcset);
   var urls = split_srcset(srcset);
   return (
@@ -12229,7 +13926,7 @@ function srcset_url_equal(element2, srcset) {
   );
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/elements/bindings/this.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/elements/bindings/this.js
 function is_bound_this(bound_value, element_or_component) {
   return (
     bound_value === element_or_component ||
@@ -12290,7 +13987,7 @@ function bind_this(
   return element_or_component;
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/store/utils.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/store/utils.js
 function subscribe_to_store(store, run3, invalidate) {
   if (store == null) {
     run3(void 0);
@@ -12307,7 +14004,7 @@ function subscribe_to_store(store, run3, invalidate) {
   return unsub.unsubscribe ? () => unsub.unsubscribe() : unsub;
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/store/shared/index.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/store/shared/index.js
 var subscriber_queue = [];
 function writable(value, start = noop) {
   let stop = null;
@@ -12364,7 +14061,7 @@ function get2(store) {
   return value;
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/reactivity/store.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/reactivity/store.js
 var is_store_binding = false;
 var IS_UNMOUNTED = /* @__PURE__ */ Symbol("unmounted");
 function store_get(store, store_name, stores) {
@@ -12425,7 +14122,7 @@ function capture_store_binding(fn) {
   }
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/reactivity/props.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/reactivity/props.js
 var rest_props_handler = {
   get(target, key2) {
     if (target.exclude.has(key2)) return;
@@ -12666,7 +14363,7 @@ function prop(props, key2, flags2, fallback2) {
   );
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/legacy/legacy-client.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/legacy/legacy-client.js
 function createClassComponent(options) {
   return new Svelte4Component(options);
 }
@@ -12708,7 +14405,7 @@ var Svelte4Component = class {
         },
       },
     );
-    this.#instance = (options.hydrate ? hydrate : mount)(options.component, {
+    const render_options = {
       target: options.target,
       anchor: options.anchor,
       props,
@@ -12716,7 +14413,10 @@ var Svelte4Component = class {
       intro: options.intro ?? false,
       recover: options.recover,
       transformError: options.transformError,
-    });
+    };
+    this.#instance = options.hydrate
+      ? hydrate(options.component, render_options)
+      : mount(options.component, render_options);
     if (
       !async_mode_flag &&
       (!options?.props?.$$host || options.sync === false)
@@ -12771,7 +14471,7 @@ var Svelte4Component = class {
   }
 };
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/elements/custom-element.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/client/dom/elements/custom-element.js
 var SvelteElement;
 if (typeof HTMLElement === "function") {
   SvelteElement = class extends HTMLElement {
@@ -13011,7 +14711,7 @@ function get_custom_elements_slots(element2) {
   return result;
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/index-client.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/index-client.js
 if (dev_fallback_default) {
   let throw_rune_error = function (rune) {
     if (!(rune in globalThis)) {
@@ -13062,17 +14762,20 @@ function init_update_callbacks(context) {
   return (l.u ??= { a: [], b: [], m: [] });
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/version.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/init-operations.js
+init_operations();
+
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/version.js
 var PUBLIC_VERSION = "5";
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/disclose-version.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/internal/disclose-version.js
 if (typeof window !== "undefined") {
-  ((window.__svelte ??= {}).v ??= /* @__PURE__ */ new Set()).add(
+  ((globalThis.__svelte ??= {}).v ??= /* @__PURE__ */ new Set()).add(
     PUBLIC_VERSION,
   );
 }
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/reactivity/set.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/reactivity/set.js
 var read_methods = ["forEach", "isDisjointFrom", "isSubsetOf", "isSupersetOf"];
 var set_like_methods = [
   "difference",
@@ -13161,40 +14864,43 @@ var SvelteSet = class _SvelteSet extends Set {
   }
   /** @param {T} value */
   add(value) {
+    check_mutation(this.#version);
     if (!super.has(value)) {
       super.add(value);
-      set2(this.#size, super.size);
-      increment(this.#version);
+      unchecked_set(this.#size, super.size);
+      unchecked_increment(this.#version);
     }
     return this;
   }
   /** @param {T} value */
   delete(value) {
-    var deleted = super.delete(value);
     var sources = this.#sources;
     var s = sources.get(value);
+    check_mutation(this.#version);
+    var deleted = super.delete(value);
     if (s !== void 0) {
       sources.delete(value);
-      set2(s, false);
+      unchecked_set(s, false);
     }
     if (deleted) {
-      set2(this.#size, super.size);
-      increment(this.#version);
+      unchecked_set(this.#size, super.size);
+      unchecked_increment(this.#version);
     }
     return deleted;
   }
   clear() {
+    check_mutation(this.#version);
     if (super.size === 0) {
       return;
     }
     super.clear();
     var sources = this.#sources;
     for (var s of sources.values()) {
-      set2(s, false);
+      unchecked_set(s, false);
     }
     sources.clear();
-    set2(this.#size, 0);
-    increment(this.#version);
+    unchecked_set(this.#size, 0);
+    unchecked_increment(this.#version);
   }
   keys() {
     return this.values();
@@ -13215,7 +14921,7 @@ var SvelteSet = class _SvelteSet extends Set {
   }
 };
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/reactivity/url-search-params.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/reactivity/url-search-params.js
 var REPLACE = /* @__PURE__ */ Symbol("replace");
 var SvelteURLSearchParams = class extends URLSearchParams {
   #version = dev_fallback_default
@@ -13237,6 +14943,7 @@ var SvelteURLSearchParams = class extends URLSearchParams {
   [REPLACE](params) {
     if (this.#updating) return;
     if (params.toString() === super.toString()) return;
+    check_mutation(this.#version);
     this.#updating = true;
     for (const key2 of [...super.keys()]) {
       super.delete(key2);
@@ -13244,7 +14951,7 @@ var SvelteURLSearchParams = class extends URLSearchParams {
     for (const [key2, value] of params) {
       super.append(key2, value);
     }
-    increment(this.#version);
+    unchecked_increment(this.#version);
     this.#updating = false;
   }
   /**
@@ -13253,9 +14960,10 @@ var SvelteURLSearchParams = class extends URLSearchParams {
    * @returns {void}
    */
   append(name, value) {
+    check_mutation(this.#version);
     super.append(name, value);
     this.#update_url();
-    increment(this.#version);
+    unchecked_increment(this.#version);
   }
   /**
    * @param {string} name
@@ -13263,11 +14971,12 @@ var SvelteURLSearchParams = class extends URLSearchParams {
    * @returns {void}
    */
   delete(name, value) {
+    check_mutation(this.#version);
     var has_value = super.has(name, value);
     super.delete(name, value);
     if (has_value) {
       this.#update_url();
-      increment(this.#version);
+      unchecked_increment(this.#version);
     }
   }
   /**
@@ -13314,6 +15023,7 @@ var SvelteURLSearchParams = class extends URLSearchParams {
    * @returns {void}
    */
   set(name, value) {
+    check_mutation(this.#version);
     var previous = super.getAll(name);
     super.set(name, value);
     var current = super.getAll(name);
@@ -13322,13 +15032,14 @@ var SvelteURLSearchParams = class extends URLSearchParams {
       previous.some((value2, i) => value2 !== current[i])
     ) {
       this.#update_url();
-      increment(this.#version);
+      unchecked_increment(this.#version);
     }
   }
   sort() {
+    check_mutation(this.#version);
     super.sort();
     this.#update_url();
-    increment(this.#version);
+    unchecked_increment(this.#version);
   }
   toString() {
     get(this.#version);
@@ -13351,7 +15062,7 @@ var SvelteURLSearchParams = class extends URLSearchParams {
   }
 };
 
-// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/reactivity/url.js
+// node_modules/.pnpm/svelte@5.60.0_@typescript-eslint+types@8.74.0/node_modules/svelte/src/reactivity/url.js
 var current_url = null;
 function get_current_url() {
   return current_url;
@@ -14972,15 +16683,15 @@ function stepTree(entries, sources = [], relatedEntries = []) {
 // custom_components/occupied/frontend/src/lib/actions/dom.ts
 function properties(node, values) {
   const target = node;
-  const apply2 = (next2) => {
+  const apply3 = (next2) => {
     for (const key2 in next2) {
       if (target[key2] !== next2[key2]) {
         Reflect.set(target, key2, next2[key2]);
       }
     }
   };
-  apply2(values);
-  return { update: apply2 };
+  apply3(values);
+  return { update: apply3 };
 }
 function reference(node, callback) {
   callback(node);
@@ -15138,7 +16849,7 @@ var $$css = {
 };
 function StaggerSettings($$anchor, $$props) {
   push($$props, true);
-  append_styles($$anchor, $$css);
+  append_styles2($$anchor, $$css);
   let settings = prop($$props, "settings", 15),
     disabled = prop($$props, "disabled", 3, false);
   let error = user_derived(() => staggerPeriodError(settings()));
@@ -15272,7 +16983,7 @@ function AdvancedStepSettings($$anchor, $$props) {
     dialog.showModal();
     dialog.querySelector("input")?.focus();
   });
-  function apply2() {
+  function apply3() {
     if (get(dayError) || get(staggerError) || $$props.panel.busy) {
       return;
     }
@@ -15444,7 +17155,7 @@ function AdvancedStepSettings($$anchor, $$props) {
     $$props.onClose?.apply(this, $$args);
   });
   delegated("click", button_1, () => dialog.close());
-  delegated("click", button_2, apply2);
+  delegated("click", button_2, apply3);
   append($$anchor, dialog_1);
   pop();
 }
@@ -16432,7 +18143,7 @@ var $$css2 = {
 };
 function TimingEditor($$anchor, $$props) {
   push($$props, true);
-  append_styles($$anchor, $$css2);
+  append_styles2($$anchor, $$css2);
   let heading = prop($$props, "heading", 3, "timing"),
     clockLabel = prop($$props, "clockLabel", 3, "start_time_window"),
     windowEndLabel = prop(
@@ -17193,7 +18904,7 @@ var $$css3 = {
 };
 function EntityRow($$anchor, $$props) {
   push($$props, true);
-  append_styles($$anchor, $$css3);
+  append_styles2($$anchor, $$css3);
   let readOnlyTarget = prop($$props, "readOnlyTarget", 3, false);
   let form = user_derived(() => $$props.context.form),
     t = user_derived(() => $$props.context.t),
@@ -18182,7 +19893,7 @@ var $$css4 = {
 };
 function ActionEditor($$anchor, $$props) {
   push($$props, true);
-  append_styles($$anchor, $$css4);
+  append_styles2($$anchor, $$css4);
   let heading = prop($$props, "heading", 3, "action"),
     kindLabel = prop($$props, "kindLabel", 3, "step_type"),
     entityLabel = prop($$props, "entityLabel", 3, "entities_label"),
@@ -20127,7 +21838,7 @@ var instance = /* @__PURE__ */ createEngine(tables_generated_default);
 var cn = /* @__PURE__ */ wrapClsx(instance.mergeString, instance);
 var twMerge = instance.merge;
 
-// node_modules/.pnpm/kumo-svelte@0.19.1_svelte@5.57.2_@typescript-eslint+types@8.68.0_/node_modules/kumo-svelte/dist/components/loader/Loader.svelte
+// node_modules/.pnpm/kumo-svelte@0.19.1_svelte@5.60.0_@typescript-eslint+types@8.74.0_/node_modules/kumo-svelte/dist/components/loader/Loader.svelte
 var KUMO_LOADER_VARIANTS = {
   size: {
     xs: {
@@ -20201,7 +21912,7 @@ function TooltipProvider($$anchor, $$props) {
   append($$anchor, fragment);
 }
 
-// node_modules/.pnpm/kumo-svelte@0.19.1_svelte@5.57.2_@typescript-eslint+types@8.68.0_/node_modules/kumo-svelte/dist/components/button/Button.svelte
+// node_modules/.pnpm/kumo-svelte@0.19.1_svelte@5.60.0_@typescript-eslint+types@8.74.0_/node_modules/kumo-svelte/dist/components/button/Button.svelte
 var rest_excludes2 = /* @__PURE__ */ new Set([
   "$$slots",
   "$$events",
@@ -21551,7 +23262,7 @@ function AdvancedRandomSettings($$anchor, $$props) {
     dialog.showModal();
     dialog.querySelector("input")?.focus();
   });
-  function apply2() {
+  function apply3() {
     if ($$props.panel.busy || get(staggerError)) {
       return;
     }
@@ -21665,7 +23376,7 @@ function AdvancedRandomSettings($$anchor, $$props) {
     $$props.onClose?.apply(this, $$args);
   });
   delegated("click", button, () => dialog.close());
-  delegated("click", button_1, apply2);
+  delegated("click", button_1, apply3);
   append($$anchor, dialog_1);
   pop();
 }
@@ -21965,7 +23676,7 @@ function RandomWeekdaysDialog($$anchor, $$props) {
     dialog.showModal();
     dialog.querySelector("input")?.focus();
   });
-  function apply2() {
+  function apply3() {
     if ($$props.panel.busy || get(dayError)) {
       return;
     }
@@ -22101,7 +23812,7 @@ function RandomWeekdaysDialog($$anchor, $$props) {
     $$props.onClose?.apply(this, $$args);
   });
   delegated("click", button_1, () => dialog.close());
-  delegated("click", button_2, apply2);
+  delegated("click", button_2, apply3);
   append($$anchor, dialog_1);
   pop();
 }
@@ -22377,7 +24088,7 @@ var $$css5 = {
 };
 function RandomEventEditor($$anchor, $$props) {
   push($$props, true);
-  append_styles($$anchor, $$css5);
+  append_styles2($$anchor, $$css5);
   let context = user_derived(() => {
     void $$props.revision;
     return createRandomEditorContext($$props.panel);
@@ -23251,14 +24962,15 @@ function StepsView($$anchor, $$props) {
         node_4,
         19,
         () => get(tree),
-        ({ entry, depth, branches }) => entry.id,
+        ({ entry, depth: depth2, branches }) => entry.id,
         ($$anchor3, $$item, index2) => {
           let entry = () => get($$item).entry;
-          let depth = () => get($$item).depth;
+          let depth2 = () => get($$item).depth;
           let branches = () => get($$item).branches;
           const stem = user_derived(
             () =>
-              (get(tree)[get(index2) + 1]?.depth ?? 0) > depth() && depth() < 3,
+              (get(tree)[get(index2) + 1]?.depth ?? 0) > depth2() &&
+              depth2() < 3,
           );
           var div_2 = root_49();
           var span = child(div_2);
@@ -23285,7 +24997,7 @@ function StepsView($$anchor, $$props) {
                         null,
                         classes,
                         {
-                          "step-tree-branch": level === depth() - 1,
+                          "step-tree-branch": level === depth2() - 1,
                           "step-tree-last": !get(continues),
                         },
                       )),
@@ -23293,7 +25005,7 @@ function StepsView($$anchor, $$props) {
                   append($$anchor5, span_1);
                 };
                 if_block(node_6, ($$render) => {
-                  if (get(continues) || level === depth() - 1)
+                  if (get(continues) || level === depth2() - 1)
                     $$render(consequent_1);
                 });
               }
@@ -23304,7 +25016,7 @@ function StepsView($$anchor, $$props) {
           {
             var consequent_2 = ($$anchor4) => {
               var span_2 = root_315();
-              template_effect(() => set_style(span_2, `--level:${depth()}`));
+              template_effect(() => set_style(span_2, `--level:${depth2()}`));
               append($$anchor4, span_2);
             };
             if_block(node_7, ($$render) => {
@@ -23334,7 +25046,7 @@ function StepsView($$anchor, $$props) {
                     return entry().randomEntry;
                   },
                   get depth() {
-                    return depth();
+                    return depth2();
                   },
                   get entries() {
                     return get(entries);
@@ -23363,7 +25075,7 @@ function StepsView($$anchor, $$props) {
                     return entry();
                   },
                   get depth() {
-                    return depth();
+                    return depth2();
                   },
                   get entries() {
                     return get(entries);
@@ -23403,7 +25115,7 @@ function StepsView($$anchor, $$props) {
   pop();
 }
 
-// node_modules/.pnpm/kumo-svelte@0.19.1_svelte@5.57.2_@typescript-eslint+types@8.68.0_/node_modules/kumo-svelte/dist/components/badge/Badge.svelte
+// node_modules/.pnpm/kumo-svelte@0.19.1_svelte@5.60.0_@typescript-eslint+types@8.74.0_/node_modules/kumo-svelte/dist/components/badge/Badge.svelte
 var KUMO_BADGE_BASE_STYLES =
   "inline-flex w-fit flex-none shrink-0 items-center justify-self-start gap-1 rounded-full px-2 py-0.5 text-xs/4 font-medium whitespace-nowrap [a:hover_&]:ring [a:hover_&]:ring-current";
 var KUMO_BADGE_VARIANTS = {
@@ -23543,7 +25255,7 @@ var $$css6 = {
 };
 function RunConditionSettings($$anchor, $$props) {
   push($$props, true);
-  append_styles($$anchor, $$css6);
+  append_styles2($$anchor, $$css6);
   let data = user_derived(() => {
     void $$props.revision;
     return {
@@ -24162,7 +25874,7 @@ var $$css7 = {
 };
 function SettingsView($$anchor, $$props) {
   push($$props, true);
-  append_styles($$anchor, $$css7);
+  append_styles2($$anchor, $$css7);
   let panel = prop($$props, "panel", 7);
   let data = user_derived(() => {
     void $$props.revision;
@@ -25110,7 +26822,7 @@ var $$css8 = {
 };
 function PreviewStateGraph($$anchor, $$props) {
   push($$props, true);
-  append_styles($$anchor, $$css8);
+  append_styles2($$anchor, $$css8);
   let names = prop($$props, "names", 19, () => ({})),
     eventTime = prop($$props, "eventTime", 3, null);
   let ready = state(false);
@@ -25458,7 +27170,7 @@ var $$css9 = {
 };
 function Timeline($$anchor, $$props) {
   push($$props, true);
-  append_styles($$anchor, $$css9);
+  append_styles2($$anchor, $$css9);
   const nowMarker = ($$anchor2) => {
     var tbody = root30();
     var tr = child(tbody);
@@ -26070,7 +27782,7 @@ var $$css10 = {
 };
 function LivePreviewControls($$anchor, $$props) {
   push($$props, true);
-  append_styles($$anchor, $$css10);
+  append_styles2($$anchor, $$css10);
   let t = user_derived(() => $$props.panel.t);
   let session = user_derived(() =>
     $$props.panel.liveVisible ? $$props.panel.liveSession : null,
@@ -26515,7 +28227,7 @@ var $$css11 = {
 };
 function PreviewView($$anchor, $$props) {
   push($$props, true);
-  append_styles($$anchor, $$css11);
+  append_styles2($$anchor, $$css11);
   const dayHeading = ($$anchor2) => {
     var div = root_224();
     var div_1 = child(div);

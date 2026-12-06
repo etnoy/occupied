@@ -57,12 +57,9 @@
   {#if conflicts.length > 0}
     <p class="entity-conflict-message" role="alert">
       {#each conflicts as entity (entity)}
-        <span class="step-warning-message"
-          >{t("off_entity_action_conflict").replace(
-            "{entity}",
-            () => entity,
-          )}</span
-        >
+        <span class="step-warning-message">
+          {t("off_entity_action_conflict").replace("{entity}", () => entity)}
+        </span>
       {/each}
     </p>
   {/if}
@@ -140,8 +137,10 @@
           onclick={() => {
             flushSync(() => (adding = true));
             focusEditor(panel, `${fieldPrefix}entities`);
-          }}>{t("add_entity")}</button
+          }}
         >
+          {t("add_entity")}
+        </button>
       {/if}
     {/if}
   {:else}
