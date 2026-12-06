@@ -3,7 +3,7 @@ import { actionTargets } from "../utils/custom-action.js";
 
 export function entityAvailability(
   states: HomeAssistant["states"],
-  programs: (Program | undefined)[],
+  programs: Array<Program | undefined>,
 ): string {
   const entities = new Set<string>();
 
@@ -28,7 +28,7 @@ export function entityAvailability(
     [...entities].sort().map((entity) => {
       const state = states?.[entity]?.state;
 
-      const availability = state == null ? "missing" : "available";
+      const availability = state === undefined ? "missing" : "available";
 
       return [
         entity,
@@ -82,7 +82,10 @@ export class PanelRecovery {
     this.availability = undefined;
   }
 
-  observe(states: HomeAssistant["states"], programs: (Program | undefined)[]) {
+  observe(
+    states: HomeAssistant["states"],
+    programs: Array<Program | undefined>,
+  ) {
     if (!states) {
       return;
     }

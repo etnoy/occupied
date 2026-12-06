@@ -43,7 +43,7 @@
     void context;
     const state = panel._hass.states?.[entity]?.state;
 
-    return state == null || state === "unknown" || state === "unavailable";
+    return [undefined, "unknown", "unavailable"].includes(state);
   });
 
   let conflict = $derived.by(() => {
@@ -122,7 +122,7 @@
     },
   ]);
 
-  function setValue(key: SettingKey, value?: string | number[]) {
+  function setValue(key: SettingKey, value?: string | Array<number>) {
     if (key === "rgbColor") {
       updateEntityColor(form, entity, Array.isArray(value) ? value : undefined);
     } else {

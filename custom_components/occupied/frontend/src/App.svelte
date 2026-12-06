@@ -16,6 +16,7 @@
   import PreviewView from "./lib/components/preview/PreviewView.svelte";
   import UnsavedStepDialog from "./lib/components/shared/UnsavedStepDialog.svelte";
   import RandomEventEditor from "./lib/components/random/RandomEventEditor.svelte";
+  import { Badge } from "kumo-svelte/components/badge";
 
   let {
     panel: controller,
@@ -135,7 +136,17 @@
 
   let { t, notices, primary, issues, issueTabs } = $derived(state);
 
-  const primaryTabs: [Tab, string][] = [
+  function instanceStatus(instance: { paused: boolean; enabled: boolean }) {
+    if (instance.paused) {
+      return { variant: "warning", label: "paused" } as const;
+    }
+
+    return instance.enabled
+      ? ({ variant: "success", label: "enabled" } as const)
+      : ({ variant: "neutral", label: "disabled" } as const);
+  }
+
+  const primaryTabs: Array<[Tab, string]> = [
     ["steps", "activity"],
     ["preview", "preview"],
     ["settings", "settings"],
@@ -180,91 +191,108 @@
     <p class={className}>{text}</p>
   {/if}
 {/snippet}
-<ha-top-app-bar-fixed back-button narrow={panel.hasAttribute("narrow")}>
-  <div slot="title">Occupied</div>
-  <main>
-    {#each panel.selectedInstance?.overlaps || [] as overlap (overlap.config_entry_id)}
-      <p class="banner" role="status">
-        {t("shared_devices_with")}
-        {overlap.name}: {overlap.entities.join(", ")}. {t(
-          "instance_overlap_hint",
-        )}
-      </p>
-    {/each}
-    {@render toolbar()}
-    <div id="notice" class="banner" role="status" hidden={!notices}>
-      {notices}
-    </div>
-    <nav aria-label={t("occupied")}>
-      {#each primaryTabs as [id, label] (id)}
-        <button
-          type="button"
-          data-tab={id}
-          class:tab-warning={issueTabs.has(id)}
-          aria-current={panel.tab === id ? "page" : "false"}
-          disabled={panel.starting ||
-            !panel.selectedInstance?.loaded ||
-            (panel.recovering && id !== "settings")}
-          onclick={() => panel.navigate(id)}
-        >
-          {t(label)}
-        </button>
+<div
+  class="occ-root"
+  data-mode={panel._hass?.themes?.darkMode ? "dark" : "light"}
+>
+  <ha-top-app-bar-fixed back-button narrow={panel.hasAttribute("narrow")}>
+    <div slot="title">Occupied</div>
+    <main>
+      {#each panel.selectedInstance?.overlaps || [] as overlap (overlap.config_entry_id)}
+        <p class="banner" role="status">
+          {t("shared_devices_with")}
+          {overlap.name}: {overlap.entities.join(", ")}. {t(
+            "instance_overlap_hint",
+          )}
+        </p>
       {/each}
-    </nav>
-    <div id="secondary-nav">
-      {#if !primary}
-        <button
-          type="button"
-          class="text-button"
-          onclick={() => panel.navigate("steps")}
-        >
-          {t("back_to_steps")}
-        </button>
-      {/if}
-    </div>
-    <div id="issues">
-      {#each issues as issue (issue)}
-        {@render renderIssue(issue, primary)}
-      {/each}
-    </div>
-    <div id="view">
-      {#key `${panel.selectedEntry}:${panel.tab}`}
-        <svelte:boundary>
-          {#snippet failed(error)}
-            <p class="error">{t(errorMessage(error))}</p>
-            <p class="error">
-              {t("draft_invalid_hint")}
-            </p>
-          {/snippet}
-          {#if !hasProgram(panel) && panel.starting}
-            <p role="status" aria-live="polite">
-              {t("waiting_for_home_assistant")}
-            </p>
-          {:else if !hasProgram(panel) && panel.selectedEntry && !panel.selectedInstance?.loaded}
-            <p>
-              {t("instance_unavailable_hint")}
-            </p>
-          {:else if !hasProgram(panel)}
-            <!-- Initial loads recover automatically; keep an existing view mounted. -->
-          {:else if panel.recovering && panel.tab !== "settings"}
-            <button type="button" onclick={() => panel.navigate("settings")}
-              >{t("settings")}</button
+      {@render toolbar()}
+      <div id="notice" class="banner" role="status" hidden={!notices}>
+        {notices}
+      </div>
+      <header class="panel-header">
+        {#if panel.selectedInstance}
+          {@const instance = panel.selectedInstance}
+          {@const status = instanceStatus(instance)}
+          <div class="panel-title">
+            <h1>{instance.name}</h1>
+            <Badge appearance="dot" variant={status.variant}
+              >{t(status.label)}</Badge
             >
-          {:else if panel.stepEditor && !panel.stepEditor.existing}
-            <StepEditor {panel} {revision} />
-          {:else if panel.randomEditor && !panel.randomEditor.existing}
-            <RandomEventEditor {panel} {revision} />
-          {:else if panel.tab === "steps"}
-            <StepsView {panel} {revision} />
-          {:else if panel.tab === "settings"}
-            <SettingsView {panel} {revision} />
-          {:else if panel.tab === "preview"}
-            <PreviewView {panel} {revision} />
-          {/if}
-        </svelte:boundary>
-      {/key}
-    </div>
-  </main>
-</ha-top-app-bar-fixed>
-{#if panel.pendingStepExit && hasProgram(panel)}
-  <UnsavedStepDialog {panel} />{/if}
+          </div>
+        {/if}
+        <nav aria-label={t("occupied")}>
+          {#each primaryTabs as [id, label] (id)}
+            <button
+              type="button"
+              data-tab={id}
+              class:tab-warning={issueTabs.has(id)}
+              aria-current={panel.tab === id ? "page" : "false"}
+              disabled={panel.starting ||
+                !panel.selectedInstance?.loaded ||
+                (panel.recovering && id !== "settings")}
+              onclick={() => panel.navigate(id)}
+            >
+              {t(label)}
+            </button>
+          {/each}
+        </nav>
+      </header>
+      <div id="secondary-nav">
+        {#if !primary}
+          <button
+            type="button"
+            class="text-button"
+            onclick={() => panel.navigate("steps")}
+          >
+            {t("back_to_steps")}
+          </button>
+        {/if}
+      </div>
+      <div id="issues">
+        {#each issues as issue (issue)}
+          {@render renderIssue(issue, primary)}
+        {/each}
+      </div>
+      <div id="view">
+        {#key `${panel.selectedEntry}:${panel.tab}`}
+          <svelte:boundary>
+            {#snippet failed(error)}
+              <p class="error">{t(errorMessage(error))}</p>
+              <p class="error">
+                {t("draft_invalid_hint")}
+              </p>
+            {/snippet}
+            {#if !hasProgram(panel) && panel.starting}
+              <p role="status" aria-live="polite">
+                {t("waiting_for_home_assistant")}
+              </p>
+            {:else if !hasProgram(panel) && panel.selectedEntry && !panel.selectedInstance?.loaded}
+              <p>
+                {t("instance_unavailable_hint")}
+              </p>
+            {:else if !hasProgram(panel)}
+              <!-- Initial loads recover automatically; keep an existing view mounted. -->
+            {:else if panel.recovering && panel.tab !== "settings"}
+              <button type="button" onclick={() => panel.navigate("settings")}
+                >{t("settings")}</button
+              >
+            {:else if panel.stepEditor && !panel.stepEditor.existing}
+              <StepEditor {panel} {revision} />
+            {:else if panel.randomEditor && !panel.randomEditor.existing}
+              <RandomEventEditor {panel} {revision} />
+            {:else if panel.tab === "steps"}
+              <StepsView {panel} {revision} />
+            {:else if panel.tab === "settings"}
+              <SettingsView {panel} {revision} />
+            {:else if panel.tab === "preview"}
+              <PreviewView {panel} {revision} />
+            {/if}
+          </svelte:boundary>
+        {/key}
+      </div>
+    </main>
+  </ha-top-app-bar-fixed>
+  {#if panel.pendingStepExit && hasProgram(panel)}
+    <UnsavedStepDialog {panel} />{/if}
+</div>

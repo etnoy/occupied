@@ -186,12 +186,12 @@ const event = (hour: number, action: Action, kind = "step"): PlannedEvent => ({
   kind,
   action: {
     action: action.action!,
-    entities: action.entities as string[],
+    entities: action.entities as Array<string>,
     data: action.data,
   },
 });
 
-const plan = (events: PlannedEvent[]): Plan => ({
+const plan = (events: Array<PlannedEvent>): Plan => ({
   simulation_date: "2026-10-13",
   timezone: "UTC",
   behavior_hash: "hash",

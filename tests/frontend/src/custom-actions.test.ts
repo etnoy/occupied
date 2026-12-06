@@ -25,7 +25,11 @@ import {
   randomEditor,
   randomEntries,
 } from "@occupied/lib/models/random-model.js";
-import type { Action, Program } from "@occupied/lib/types.js";
+import type {
+  Action,
+  Program,
+  WebSocketResponses,
+} from "@occupied/lib/types.js";
 
 void test("imported custom actions show one entity per line and save unchanged", () => {
   const actions = [
@@ -123,7 +127,7 @@ void test("on/off migration uses current unsaved targets and prepares scene-styl
 });
 
 void test("cover, scene, and service migration retain targets and data", () => {
-  const sources: Action[] = [
+  const sources: Array<Action> = [
     {
       action: "cover.set_cover_position",
       entities: ["cover.blind"],
@@ -236,18 +240,14 @@ void test("unvalidated text cannot save stale actions and late responses cannot 
   form.customYaml += "\n# changed";
   assert.throws(() => buildAction(form), /custom_yaml_validation_error/);
 
-  let resolve!: (
-    value: import("@occupied/lib/types.js").WebSocketResponses["action_yaml"],
-  ) => void;
+  let resolve!: (value: WebSocketResponses["action_yaml"]) => void;
 
   const panel = {
     version: 1,
     t: translator(),
     activeEditor: {},
     ws: () =>
-      new Promise<
-        import("@occupied/lib/types.js").WebSocketResponses["action_yaml"]
-      >((done) => {
+      new Promise<WebSocketResponses["action_yaml"]>((done) => {
         resolve = done;
       }),
   };

@@ -10,7 +10,7 @@
   interface FieldOptions {
     type?: string;
     optional?: boolean;
-    choices?: [string, string][];
+    choices?: Array<[string, string]>;
     multiline?: boolean;
     min?: number;
     max?: number;
@@ -83,7 +83,8 @@
     changed(key);
 
     // Restore the displayed choice when a guarded conversion was canceled.
-    if (control instanceof HTMLSelectElement) {
+    // Fields with choices render as a select.
+    if (!nativeTime && options.choices) {
       control.value = String(value);
     }
 

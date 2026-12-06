@@ -1,11 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  en,
-  sv,
-  translator,
-  type TranslationKey,
-} from "@occupied/lib/i18n/translations.js";
+import { en, sv, translator } from "@occupied/lib/i18n/translations.js";
+import type { TranslationKey } from "@occupied/lib/i18n/translations.js";
 import {
   actionErrors,
   stepEditor,
@@ -53,7 +49,7 @@ void test("external messages and unknown names pass through unchanged", () => {
 
 void test("translation dictionaries use shorthand keys and preserve interpolation tokens", () => {
   // SAFETY: These keys come from the canonical English translation dictionary shared by every locale.
-  for (const key of Object.keys(en) as TranslationKey[]) {
+  for (const key of Object.keys(en) as Array<TranslationKey>) {
     assert.match(key, /^[a-z][a-z0-9_]*$/);
     const localized = sv[key];
 

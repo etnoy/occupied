@@ -10,6 +10,8 @@ import {
 } from "../models/random-model.js";
 import { focusEditor } from "./step-editor-controller.js";
 import { setActionEntities } from "../utils/entity-settings.js";
+import { isBoolean } from "../utils/value-guards.js";
+import { required } from "../utils/util.js";
 export function openRandom(panel, entry) {
   if (panel.busy) {
     return;
@@ -36,7 +38,7 @@ export function openRandom(panel, entry) {
   }
 }
 export function createRandomEditorContext(panel) {
-  const editor = panel.randomEditor,
+  const editor = required(panel.randomEditor),
     form = editor.form,
     t = panel.t;
   const epoch = panel.epoch;
@@ -78,7 +80,6 @@ export function createRandomEditorContext(panel) {
     new Proxy(editor, {
       get(target, key) {
         if (key === "errors") {
-          // SAFETY: Filtering and stripping the timing prefix retains only field names and their validation messages.
           return Object.fromEntries(
             Object.entries(target.errors)
               .filter(([field]) => field.startsWith(prefix))
@@ -92,7 +93,7 @@ export function createRandomEditorContext(panel) {
       },
       set(target, key, value) {
         if (options && (key === "showEndTime" || key === "showEndOffset")) {
-          options[key] = value;
+          options[key] = isBoolean(value) ? value : undefined;
           return true;
         }
         return Reflect.set(target, key, value);

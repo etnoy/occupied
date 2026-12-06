@@ -206,7 +206,9 @@
 
   h2 {
     margin: 0;
-    line-height: 1.25;
+    font-size: 1.125rem;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
   }
 
   .schedule-title {
@@ -216,32 +218,40 @@
   }
 
   .refresh-button {
-    display: grid;
-    place-items: center;
-    flex: 0 0 36px;
-    width: 36px;
-    min-height: 36px;
+    flex: 0 0 2rem;
+    width: 2rem;
+    min-height: 2rem;
     padding: 0;
-    border: 0;
-    border-radius: 50%;
+    border-radius: 999px;
     background: transparent;
-  }
-
-  .refresh-button:hover:not(:disabled) {
-    background: var(--secondary-background-color, #eee);
+    box-shadow: none;
+    color: var(--text-color-kumo-subtle);
   }
 
   .refresh-button svg {
-    width: 24px;
-    height: 24px;
+    width: 1.125rem;
+    height: 1.125rem;
     fill: currentColor;
   }
 
   .day-navigation {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
     margin-left: auto;
+    padding: 2px;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px var(--color-kumo-line);
+    --mdc-icon-button-size: 2rem;
+    --mdc-icon-size: 1.125rem;
+  }
+
+  .day-navigation .text-button {
+    min-height: 2rem;
+    padding: 0 0.5rem;
+    border-radius: 999px;
+    color: var(--text-color-kumo-default);
+    font-weight: 500;
   }
 
   .day-navigation button {

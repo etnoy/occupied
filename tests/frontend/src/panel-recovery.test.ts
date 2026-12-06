@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
 import {
   entityAvailability,
   PanelRecovery,
 } from "@occupied/lib/services/panel-recovery.js";
 import type { HomeAssistant, Program } from "@occupied/lib/types.js";
 
-const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+const settle = () => setImmediate();
 
 void test("availability tracks mapped, nested, disabled, and random targets but ignores normal state changes", () => {
   const program: Program = {
@@ -44,7 +45,7 @@ void test("availability tracks mapped, nested, disabled, and random targets but 
 
 void test("bursts coalesce and changes during a refresh get one trailing refresh", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const replies: ((success: boolean) => void)[] = [];
+  const replies: Array<(success: boolean) => void> = [];
 
   const recovery = new PanelRecovery(
     () =>

@@ -40,7 +40,7 @@ export function countSummary(count: RandomEvent["count"]): string {
 export function randomEntries(
   program: Program,
   catalog?: Pick<Catalog, "entities">,
-): RandomEntry[] {
+): Array<RandomEntry> {
   return Object.entries(program.random || {}).map(([id, event]) => ({
     ...event,
     id,

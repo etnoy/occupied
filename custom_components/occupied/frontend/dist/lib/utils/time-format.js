@@ -34,9 +34,8 @@ export function formatPreviewDate(value, today, locale, t) {
     0: "today",
     1: "tomorrow",
   };
-  const relativeLabel = lookup(relativeLabels, daysFromToday)
-    ? t(lookup(relativeLabels, daysFromToday))
-    : undefined;
+  const relativeKey = lookup(relativeLabels, daysFromToday);
+  const relativeLabel = relativeKey ? t(relativeKey) : undefined;
   const dateLabel = formatScheduleDate(value, locale);
   return relativeLabel ? `${relativeLabel} · ${dateLabel}` : dateLabel;
 }

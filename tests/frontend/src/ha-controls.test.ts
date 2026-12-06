@@ -20,7 +20,7 @@ for (const genericPicker of [true, false]) {
       (value: CustomElementConstructor) => void
     >();
 
-    const loaded: string[] = [];
+    const loaded: Array<string> = [];
 
     const register = (name: string) => {
       defined.add(name);

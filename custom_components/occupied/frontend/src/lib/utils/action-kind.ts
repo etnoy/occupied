@@ -123,7 +123,10 @@ export function changeActionKind(
   return {};
 }
 
-export function acceptedEntities(kind: string, entities: string[]): string[] {
+export function acceptedEntities(
+  kind: string,
+  entities: Array<string>,
+): Array<string> {
   if (kind === "service") {
     return [...entities];
   }

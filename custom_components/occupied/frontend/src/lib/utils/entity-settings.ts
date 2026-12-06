@@ -99,7 +99,7 @@ export function editableEntityMapping(source?: Action) {
       transition: String(settings.transition ?? ""),
       ...(settings.rgb_color !== undefined && {
         rgbColor: [
-          .../* SAFETY: The preceding validation establishes a finite numeric value before constructing the entity setting. */ (settings.rgb_color as number[]),
+          .../* SAFETY: The preceding validation establishes a finite numeric value before constructing the entity setting. */ (settings.rgb_color as Array<number>),
         ],
       }),
       ...(settings.color_temp_kelvin !== undefined && {
@@ -111,7 +111,7 @@ export function editableEntityMapping(source?: Action) {
   return { action: state === "off" ? "turn_off" : "turn_on", entitySettings };
 }
 
-export function setActionEntities(form: ActionForm, entities: string[]) {
+export function setActionEntities(form: ActionForm, entities: Array<string>) {
   form.entities = [...new Set(entities)];
 
   if (!form.entitySettings) {
@@ -169,7 +169,7 @@ export function updateEntitySetting(
 export function updateEntityColor(
   form: ActionForm,
   entity: string,
-  value?: number[],
+  value?: Array<number>,
 ) {
   const settings = {
     ...(form.entitySettings?.[entity] || emptyEntitySettings()),
@@ -204,7 +204,7 @@ function saveEntitySettings(
   form.entitySettings = { ...form.entitySettings, [entity]: settings };
 }
 
-function validRgbColor(value: unknown): value is number[] {
+function validRgbColor(value: unknown): value is Array<number> {
   return (
     Array.isArray(value) &&
     value.length === 3 &&

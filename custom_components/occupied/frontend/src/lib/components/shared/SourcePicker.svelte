@@ -22,7 +22,7 @@
     fieldPrefix = "",
   }: {
     hass: HomeAssistant;
-    choices: TimeSource[];
+    choices: Array<TimeSource>;
     value: string;
     t: Translate;
     onChange: (value: string) => void;
@@ -31,7 +31,7 @@
   } = $props();
 
   let items = $derived.by(() => {
-    const items: (string | PickerItem)[] = [];
+    const items: Array<string | PickerItem> = [];
     let group;
 
     for (const choice of choices) {

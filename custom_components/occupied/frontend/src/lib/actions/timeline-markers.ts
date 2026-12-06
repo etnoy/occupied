@@ -9,12 +9,12 @@ interface MarkerPoint {
 // their IDs preserves native row ordering, name measurement, zoom and resize.
 export function timelineMarkers(
   node: HTMLElement,
-  data: PreviewHistoryEntity[],
+  data: Array<PreviewHistoryEntity>,
 ) {
   // SAFETY: The queried native HA element owns these documented DOM members; optional extension methods are checked before use.
   const chart = node as HTMLElement & {
     _generateData?: () => void;
-    _chartData?: { id?: string }[];
+    _chartData?: Array<{ id?: string }>;
   };
 
   const generate = chart._generateData;
@@ -53,7 +53,7 @@ export function timelineMarkers(
           },
           api: {
             value(index: number): string | number;
-            coord(value: (string | number)[]): number[];
+            coord(value: Array<string | number>): Array<number>;
           },
         ) => {
           const [x, y] = api.coord([api.value(1), api.value(0)]);
@@ -114,7 +114,7 @@ export function timelineMarkers(
   refresh();
 
   return {
-    update(next: PreviewHistoryEntity[]) {
+    update(next: Array<PreviewHistoryEntity>) {
       histories = next;
       refresh();
     },
