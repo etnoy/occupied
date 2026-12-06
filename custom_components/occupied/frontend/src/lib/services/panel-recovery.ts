@@ -3,15 +3,17 @@ import { actionTargets } from "../utils/custom-action.js";
 
 export function entityAvailability(
   states: HomeAssistant["states"],
-  programs: (Program | undefined)[],
+  programs: Array<Program | undefined>,
 ): string {
   const entities = new Set<string>();
+
   for (const program of programs) {
     for (const step of Object.values(program?.steps || {})) {
       for (const entity of actionTargets(step)) {
         entities.add(entity);
       }
     }
+
     for (const event of Object.values(program?.random || {})) {
       for (const entity of [
         ...actionTargets(event.on),
@@ -26,7 +28,7 @@ export function entityAvailability(
     [...entities].sort().map((entity) => {
       const state = states?.[entity]?.state;
 
-      const availability = state == null ? "missing" : "available";
+      const availability = state === undefined ? "missing" : "available";
 
       return [
         entity,
@@ -57,6 +59,7 @@ export class PanelRecovery {
     if (this.connection === connection) {
       return;
     }
+
     this.dispose();
     this.connection = connection;
     connection.addEventListener?.("ready", this.ready);
@@ -79,14 +82,20 @@ export class PanelRecovery {
     this.availability = undefined;
   }
 
-  observe(states: HomeAssistant["states"], programs: (Program | undefined)[]) {
+  observe(
+    states: HomeAssistant["states"],
+    programs: Array<Program | undefined>,
+  ) {
     if (!states) {
       return;
     }
+
     const availability = entityAvailability(states, programs);
+
     if (this.availability !== undefined && availability !== this.availability) {
       this.schedule();
     }
+
     this.availability = availability;
   }
 
@@ -94,10 +103,13 @@ export class PanelRecovery {
     if (!this.connection) {
       return;
     }
+
     this.pending = true;
+
     if (this.offline || this.running || this.timer !== undefined) {
       return;
     }
+
     this.timer = setTimeout(() => {
       this.timer = undefined;
       void this.run();
@@ -121,6 +133,7 @@ export class PanelRecovery {
     this.pending = false;
     this.running = true;
     let success = false;
+
     try {
       success = await this.refresh();
     } catch {
@@ -128,8 +141,10 @@ export class PanelRecovery {
     } finally {
       if (generation === this.generation) {
         this.running = false;
+
         if (success) {
           this.delay = 1000;
+
           if (this.pending) {
             this.schedule();
           }

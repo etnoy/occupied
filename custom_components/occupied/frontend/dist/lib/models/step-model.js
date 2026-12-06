@@ -1,4 +1,6 @@
 // Generated from custom_components/occupied/frontend/src/lib/models/step-model.ts by pnpm run build. Do not edit.
+import { lookup } from "../utils/lookup.js";
+import { isString, isJsonObject } from "../utils/value-guards.js";
 import { remoteErrors } from "../utils/remote.js";
 import { en, translator } from "../i18n/translations.js";
 import {
@@ -35,12 +37,22 @@ const actionLabels = {
   "scene.turn_on": "activate_scene",
   ...Object.fromEntries(coverActions),
 };
+/**
+Parses a service or scene step's data field, which must be a JSON object.
+*/
+function serviceData(text) {
+  const data = JSON.parse(text);
+  if (!isJsonObject(data)) {
+    throw new TypeError("Expected service data to be a JSON object");
+  }
+  return data;
+}
 function stepDisplayName(step, catalog, t) {
   const action = editableEntityMapping(step)?.action || step.action || "";
   const label =
     step.actions || action === "set_state"
       ? "custom_yaml"
-      : actionLabels[action] || action;
+      : lookup(actionLabels, action) || action;
   return `${actionTargetSummary(step, catalog)} · ${t(label)}`;
 }
 export function stepEntries(program, catalog, t = translator()) {
@@ -112,7 +124,7 @@ export function timeSourceChoices(
       return {
         ...source,
         name: source.value.startsWith("sun:")
-          ? t(solarLabels[source.value.slice(4)] || source.name)
+          ? t(lookup(solarLabels, source.value.slice(4)) || source.name)
           : source.name,
         group: groupKey ? t(groupKey) : source.group,
       };
@@ -170,8 +182,7 @@ export function actionForm(source) {
     Object.keys(source.data || {}).every(
       (key) => key === "activity" && action === "remote.turn_on",
     ) &&
-    (source.data?.activity === undefined ||
-      typeof source.data.activity === "string")
+    (source.data?.activity === undefined || isString(source.data.activity))
   ) {
     kind = "remote";
   } else if (action?.includes(".")) {
@@ -307,10 +318,7 @@ export function actionErrors(form) {
     }
   } else if (form.kind === "scene" || form.kind === "service") {
     try {
-      const data = JSON.parse(form.data);
-      if (!data || Array.isArray(data) || typeof data !== "object") {
-        throw new TypeError("Expected service data to be a JSON object");
-      }
+      serviceData(form.data);
     } catch {
       errors.data = "service_data_error";
     }
@@ -436,10 +444,13 @@ function baseFormTiming(time) {
   }
   if (time.anchor.startsWith("entity:")) {
     const [, entity, attribute] = time.anchor.split(":", 3);
+    // SAFETY: The selected time-source attribute is limited by the editor options to start_time or end_time.
     return {
       relative_to: {
         entity,
-        ...(attribute && { attribute: attribute }),
+        ...(attribute && {
+          attribute: attribute,
+        }),
         ...offsets,
       },
     };
@@ -520,7 +531,7 @@ export function buildAction(form) {
       "switch.turn_off",
     ].includes(action) &&
       form.stagger && { stagger: copy(form.stagger) }),
-    ...(form.kind !== "entities" && { data: JSON.parse(form.data) }),
+    ...(form.kind !== "entities" && { data: serviceData(form.data) }),
   };
 }
 export function dependentNames(program, id) {

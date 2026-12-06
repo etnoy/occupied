@@ -1,4 +1,5 @@
 // Generated from custom_components/occupied/frontend/src/lib/utils/services.ts by pnpm run build. Do not edit.
+import { isObject } from "./value-guards.js";
 export function serviceOptions(catalog, entities, current = "") {
   const values = new Set([
     "homeassistant.turn_on",
@@ -42,9 +43,11 @@ export function serviceOptions(catalog, entities, current = "") {
 }
 export function serviceExample(description) {
   return Object.fromEntries(
-    Object.entries(description?.fields || {})
-      .filter(([, field]) => field.required && field.example !== undefined)
-      .map(([key, field]) => [key, structuredClone(field.example)]),
+    Object.entries(description?.fields || {}).flatMap(([key, field]) =>
+      field.required && field.example !== undefined
+        ? [[key, structuredClone(field.example)]]
+        : [],
+    ),
   );
 }
 export function emptyServiceData(data) {
@@ -52,7 +55,7 @@ export function emptyServiceData(data) {
     const value = JSON.parse(data);
     return (
       value !== null &&
-      typeof value === "object" &&
+      isObject(value) &&
       !Array.isArray(value) &&
       Object.keys(value).length === 0
     );
