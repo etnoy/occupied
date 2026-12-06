@@ -1,0 +1,92 @@
+import cloudflare from "@cloudflare/oxlint-config";
+import { defineConfig } from "oxlint";
+import antiSlop from "./tools/oxlint/anti-slop/index.ts";
+import antiSlopEffect from "./tools/oxlint/anti-slop/effect/index.ts";
+
+export default defineConfig({
+  ...cloudflare,
+  ignorePatterns: [
+    ...(cloudflare.ignorePatterns ?? []),
+    "tools/oxlint/anti-slop/**",
+    "**/dist/**",
+    "**/generated/**",
+    ".agents/**",
+    ".codex/**",
+  ],
+  jsPlugins: [
+    ...(cloudflare.jsPlugins ?? []),
+    {
+      name: "anti-slop-effect",
+      specifier: "./tools/oxlint/anti-slop/effect/index.ts",
+    },
+    { name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" },
+  ],
+  rules: {
+    ...cloudflare.rules,
+    "oxc/no-accumulating-spread": "error",
+    // The preset's nkzw `quality` plugin carries most of anti-slop; the
+    // vendored plugin keeps the rules it leaves out.
+    ...Object.fromEntries(
+      Object.keys(antiSlop.rules).map((name) => [`anti-slop/${name}`, "error"]),
+    ),
+    ...Object.fromEntries(
+      Object.keys(antiSlopEffect.rules).map((name) => [
+        `anti-slop-effect/${name}`,
+        "error",
+      ]),
+    ),
+    "anti-slop/no-runtime-typeof": ["error", { allowInTypeGuards: true }],
+    // ESLint runs Unicorn's version; this port also reports closures over
+    // Svelte component state.
+    "unicorn/consistent-function-scoping": "off",
+    // ESLint's newer Unicorn rule prefer-global-number-constants asks for the
+    // opposite: NaN rather than Number.NaN.
+    "unicorn/prefer-number-properties": "off",
+    // Matches ESLint: error callbacks name their argument `cause`.
+    "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],
+    // Assertions are allowed when a SAFETY comment justifies them, which
+    // anti-slop/require-safety-comment-for-type-assertion enforces. The
+    // remaining ones sit at HA, DOM and JSON boundaries.
+    "typescript/no-unsafe-type-assertion": "off",
+  },
+  overrides: [
+    ...(cloudflare.overrides ?? []),
+    {
+      // Helpers under tests/ are test code too, so they get the preset's test
+      // relaxations.
+      files: ["tests/**"],
+      rules: {
+        "typescript/no-explicit-any": "off",
+        "typescript/no-non-null-assertion": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/only-throw-error": "off",
+        "typescript/unbound-method": "off",
+        // Home Assistant's callWS rejects with plain { code, message }
+        // objects, and fixtures reproduce that.
+        "prefer-promise-reject-errors": "off",
+      },
+    },
+    {
+      // Build scripts print what they did.
+      files: ["scripts/**"],
+      rules: { "no-console": "off" },
+    },
+    {
+      // Svelte compiles runes and store subscriptions such as $updates away,
+      // so they are not imported.
+      files: ["**/*.svelte"],
+      globals: {
+        $bindable: "readonly",
+        $derived: "readonly",
+        $effect: "readonly",
+        $host: "readonly",
+        $inspect: "readonly",
+        $props: "readonly",
+        $state: "readonly",
+        $updates: "readonly",
+      },
+    },
+  ],
+});

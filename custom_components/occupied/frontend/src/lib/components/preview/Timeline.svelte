@@ -35,7 +35,7 @@
     onOpenSource,
   }: {
     plan?: Plan;
-    schedulePlans?: Plan[];
+    schedulePlans?: Array<Plan>;
     program: Program;
     t?: Translate;
     locale?: HomeAssistantLocale;
@@ -54,6 +54,7 @@
       name,
     })),
   });
+
   let labels = $derived(
     new Map([
       ...stepEntries(program || {}, catalog, t).map(
@@ -84,6 +85,7 @@
   });
 
   let scheduleDate = $derived(plan?.simulation_date);
+
   $effect(() => {
     void scheduleDate;
     hoveredEventTime = null;
@@ -93,6 +95,7 @@
   let events = $derived(plan?.events ?? []);
   let groups = $derived(groupPreviewEvents(events));
   let nowIndex = $derived(previewNowIndex(plan, groups, now));
+
   let currentPage = $derived(
     Math.max(0, Math.min(page, Math.ceil(groups.length / 50) - 1)),
   );
@@ -317,6 +320,14 @@
 
   .planned-time {
     position: relative;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--text-color-kumo-strong);
+  }
+
+  thead th {
+    border-bottom: 1px solid var(--color-kumo-line);
   }
 
   .event-now td {
@@ -328,8 +339,10 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    color: var(--primary-color, #03a9f4);
+    color: var(--color-kumo-brand);
+    font-size: 12px;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
@@ -374,31 +387,31 @@
     gap: 7px;
   }
 
+  /* The same lamp as the activity list: lit turns on, dark turns off. */
   .action-indicator {
     display: inline-block;
-    width: 12px;
-    height: 12px;
-    flex: 0 0 12px;
-    box-sizing: border-box;
-    border: 2px solid var(--info-color, #039be5);
-    border-radius: 50%;
+    width: 0.5rem;
+    height: 0.625rem;
+    flex: 0 0 0.5rem;
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1.5px var(--text-color-kumo-subtle);
   }
 
   .action-indicator.on {
-    background: var(--info-color, #039be5);
+    background: var(--occ-lamp);
+    box-shadow: 0 0 8px 1px var(--occ-lamp-glow);
   }
 
   tr.current {
-    background: var(--secondary-background-color, #eef4ff);
-    outline: 2px solid var(--primary-color, #03a9f4);
-    outline-offset: -2px;
+    background: var(--color-kumo-info-tint);
+    box-shadow: inset 3px 0 0 var(--color-kumo-brand);
   }
 
   tr.completed {
-    background: color-mix(
-      in srgb,
-      var(--success-color, #4caf50) 12%,
-      transparent
-    );
+    background: var(--color-kumo-success-tint);
+  }
+
+  tr.completed td {
+    color: var(--text-color-kumo-subtle);
   }
 </style>

@@ -20,7 +20,7 @@ export function entityAvailability(states, programs) {
   return JSON.stringify(
     [...entities].sort().map((entity) => {
       const state = states?.[entity]?.state;
-      const availability = state == null ? "missing" : "available";
+      const availability = state === undefined ? "missing" : "available";
       return [
         entity,
         state === "unknown" || state === "unavailable" ? state : availability,

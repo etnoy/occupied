@@ -8,7 +8,9 @@
     timingSummary,
     timingExplanation,
     timingForm,
+    scheduleDaysLabel,
   } from "../../utils/util.js";
+  import TimeMark from "../shared/TimeMark.svelte";
   import RandomEventEditor from "./RandomEventEditor.svelte";
   import WarningMessages from "../shared/WarningMessages.svelte";
 
@@ -25,13 +27,15 @@
     entry: RandomEntry;
     depth: number;
     entries: Parameters<typeof timingSummary>[1];
-    warnings: Issue[];
+    warnings: Array<Issue>;
   } = $props();
 
   let t = $derived(panel.t);
+
   let editing = $derived(
     panel.randomEditor?.existing && panel.randomEditor.id === entry.id,
   );
+
   let disabled = $derived(
     (editing ? panel.randomEditor?.form.enabled : entry.enabled) === false,
   );
@@ -58,13 +62,21 @@
     disabled={panel.busy}
     onclick={() => openRandom(panel, entry)}
   >
+    <TimeMark
+      timing={timingForm(entry.start)}
+      end={timingForm(entry.end)}
+      {t}
+      locale={panel._hass.locale}
+    />
+    <span class="step-lamp" data-lamp="mixed" aria-hidden="true"></span>
     <span class="step-row-content">
       <span class="step-row-heading"
         ><strong>{entry.name}</strong>{#if disabled}
           <span class="step-status-badge">{t("disabled")}</span>{/if}</span
       >
       <span class="hint"
-        >{entitySummary(
+        >{t("random_event")} ·
+        {entitySummary(
           panel.catalog,
           [
             ...new Set([
@@ -75,38 +87,42 @@
           t,
         )}</span
       >
-    </span>
-    {#if warnings.length}
-      <span class="step-row-warning" id={`random-warning-${entry.id}`}>
-        <ha-icon icon="mdi:alert-outline" aria-hidden="true"></ha-icon>
-        <span>
-          <WarningMessages {warnings} {t} />
+      {#if warnings.length}
+        <span class="step-row-warning" id={`random-warning-${entry.id}`}>
+          <ha-icon icon="mdi:alert-outline" aria-hidden="true"></ha-icon>
+          <span>
+            <WarningMessages {warnings} {t} />
+          </span>
         </span>
-      </span>
-    {:else if !editing}
-      <span class="step-row-time"
-        >{timingExplanation(
-          timingForm(entry.start),
-          entries,
-          t,
-          panel.catalog.time_sources,
-          {
-            subject: "starts",
-            includeHints: false,
-            locale: panel._hass.locale,
-          },
-        )}, {timingExplanation(
-          timingForm(entry.end),
-          entries,
-          t,
-          panel.catalog.time_sources,
-          {
-            subject: "ends",
-            includeHints: false,
-            locale: panel._hass.locale,
-          },
-        )}</span
-      >{/if}
+      {:else if !editing}
+        <span class="sr-only"
+          >{timingExplanation(
+            timingForm(entry.start),
+            entries,
+            t,
+            panel.catalog.time_sources,
+            {
+              subject: "starts",
+              includeHints: false,
+              locale: panel._hass.locale,
+            },
+          )}, {timingExplanation(
+            timingForm(entry.end),
+            entries,
+            t,
+            panel.catalog.time_sources,
+            {
+              subject: "ends",
+              includeHints: false,
+              locale: panel._hass.locale,
+            },
+          )}</span
+        >{/if}
+    </span>
+    <span class="step-row-aside" aria-hidden="true">
+      <span class="step-row-days">{scheduleDaysLabel(entry.days, t)}</span>
+      <ha-icon class="step-chevron" icon="mdi:chevron-right"></ha-icon>
+    </span>
   </button>
   <div id={`random-editor-${entry.id}`}>
     {#if editing}

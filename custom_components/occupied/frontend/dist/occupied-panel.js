@@ -1,4 +1,29 @@
 // Generated from custom_components/occupied/frontend/src/occupied-panel.ts by pnpm run build. Do not edit.
+// custom_components/occupied/frontend/src/lib/utils/lookup.ts
+function lookup(table, key2) {
+  return Object.hasOwn(table, key2) ? table[key2] : void 0;
+}
+
+// custom_components/occupied/frontend/src/lib/utils/value-guards.ts
+function isString(value) {
+  return typeof value === "string";
+}
+function isNumber(value) {
+  return typeof value === "number";
+}
+function isBoolean(value) {
+  return typeof value === "boolean";
+}
+function isObject(value) {
+  return value !== null && typeof value === "object";
+}
+function isJsonObject(value) {
+  return isObject(value) && !Array.isArray(value);
+}
+function isFunction(value) {
+  return typeof value === "function";
+}
+
 // custom_components/occupied/frontend/src/lib/utils/time-format.ts
 function scheduleToday(zone, now = new Date(Date.now())) {
   const parts = Object.fromEntries(
@@ -34,9 +59,8 @@ function formatPreviewDate(value, today, locale, t) {
     0: "today",
     1: "tomorrow",
   };
-  const relativeLabel = relativeLabels[daysFromToday]
-    ? t(relativeLabels[daysFromToday])
-    : void 0;
+  const relativeKey = lookup(relativeLabels, daysFromToday);
+  const relativeLabel = relativeKey ? t(relativeKey) : void 0;
   const dateLabel = formatScheduleDate(value, locale);
   return relativeLabel ? `${relativeLabel} \xB7 ${dateLabel}` : dateLabel;
 }
@@ -78,14 +102,6 @@ function formatClock(value, locale) {
     hourCycle: hourCycle(locale),
     timeZone: "UTC",
   }).format(date);
-}
-function formatTimestamp(value, zone, locale) {
-  return new Intl.DateTimeFormat(formatterLocale(locale), {
-    dateStyle: "short",
-    timeStyle: "medium",
-    hourCycle: hourCycle(locale),
-    timeZone: zone && zone !== "home_assistant" ? zone : void 0,
-  }).format(new Date(value));
 }
 function formatEventTime(value, zone, locale) {
   return new Intl.DateTimeFormat(formatterLocale(locale), {
@@ -254,6 +270,7 @@ var en = {
   random: "Random",
   random_activity: "Random activity",
   random_event: "Random event",
+  time_range_to: "to {time}",
   random_events: "Random events",
   random_event_name: "Random event name",
   random_event_actions: "Random event actions",
@@ -896,6 +913,7 @@ var sv = {
   random: "Slumpm\xE4ssigt",
   random_activity: "Slumpm\xE4ssig aktivitet",
   random_event: "Slumpm\xE4ssig h\xE4ndelse",
+  time_range_to: "till {time}",
   random_events: "Slumpm\xE4ssiga h\xE4ndelser",
   random_event_name: "H\xE4ndelsens namn",
   random_event_actions: "\xC5tg\xE4rder f\xF6r slumpm\xE4ssig h\xE4ndelse",
@@ -1281,14 +1299,14 @@ function translator(language) {
 var copy = (value) => structuredClone(value);
 var days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 function set(object, path, value) {
-  if (path.length === 0) {
-    throw new Error("Cannot set an empty path");
-  }
   let parent = object;
   for (const [i, key2] of path.slice(0, -1).entries()) {
-    parent = parent[key2] ??= typeof path[i + 1] === "number" ? [] : {};
+    parent = parent[key2] ??= isNumber(path[i + 1]) ? [] : {};
   }
   const last = path.at(-1);
+  if (last === void 0) {
+    throw new Error("Cannot set an empty path");
+  }
   if (value === void 0) {
     delete parent[last];
   } else {
@@ -1381,26 +1399,26 @@ function randomReferences(program, id) {
 }
 
 // custom_components/occupied/frontend/src/lib/utils/util.ts
-function errorMessage(error) {
-  if (error instanceof Error) {
-    return error.message;
+function errorMessage(cause) {
+  if (cause instanceof Error) {
+    return cause.message;
   }
   return String(
-    typeof error === "object" && error !== null && "message" in error
-      ? error.message
-      : error,
+    isObject(cause) && cause !== null && "message" in cause
+      ? cause.message
+      : cause,
   );
 }
 function isValueChangedEvent(event2) {
   return (
     "detail" in event2 &&
-    typeof event2.detail === "object" &&
+    isObject(event2.detail) &&
     event2.detail !== null &&
     "value" in event2.detail
   );
 }
 function required(value) {
-  if (value == null) {
+  if (value === null || value === void 0) {
     throw new Error("Required editor element or value is missing");
   }
   return value;
@@ -1429,7 +1447,7 @@ function minutes(value) {
   if (value === "0") {
     return 0;
   }
-  if (typeof value === "number") {
+  if (isNumber(value)) {
     return value / 60;
   }
   const text2 = value || "0s";
@@ -1443,7 +1461,7 @@ function minutes(value) {
   }
   const total = [...text2.matchAll(/(\d+(?:\.\d+)?)([hms])/g)].reduce(
     (n, [, amount, unit]) =>
-      n + Number(amount) * { h: 60, m: 1, s: 1 / 60 }[unit],
+      n + Number(amount) * required(lookup({ h: 60, m: 1, s: 1 / 60 }, unit)),
     0,
   );
   return text2.startsWith("-") ? -total : total;
@@ -1462,10 +1480,8 @@ function durationLabel(value, t = translator()) {
     [mins, "minute", "minutes"],
     [seconds, "second", "seconds"],
   ]
-    .filter(([amount]) => amount > 0)
-    .map(
-      ([amount, singular, plural]) =>
-        `${amount} ${t(amount === 1 ? singular : plural)}`,
+    .flatMap(([amount, singular, plural]) =>
+      amount > 0 ? `${amount} ${t(amount === 1 ? singular : plural)}` : [],
     )
     .join(" ");
 }
@@ -1523,6 +1539,27 @@ function offsetErrors(time) {
   }
   return errors;
 }
+function scheduleDaysLabel(selected, t = translator()) {
+  if (!selected || days.every((day) => selected.includes(day))) {
+    return "";
+  }
+  if (selected.length === 0) {
+    return t("on_no_days");
+  }
+  if (
+    selected.length === 5 &&
+    days.slice(0, 5).every((day) => selected.includes(day))
+  ) {
+    return t("weekdays");
+  }
+  return selected.length === 2 &&
+    days.slice(5).every((day) => selected.includes(day))
+    ? t("weekends")
+    : days
+        .filter((day) => selected.includes(day))
+        .map((day) => t(day))
+        .join(" ");
+}
 function scheduleDaySuffix(selected, t) {
   if (!selected) {
     return "";
@@ -1554,8 +1591,8 @@ function scheduleDaySuffix(selected, t) {
     sat: "saturdays",
     sun: "sundays",
   };
-  const dayNames = selected.map((day) => t(weekdayNames[day] || day));
-  const lastDay = dayNames.pop();
+  const dayNames = selected.map((day) => t(lookup(weekdayNames, day) || day));
+  const lastDay = required(dayNames.pop());
   const dayList =
     dayNames.length > 0
       ? `${dayNames.join(", ")}${dayNames.length > 1 ? "," : ""} ${t("and")} ${lastDay}`
@@ -1893,7 +1930,7 @@ function offEntityConflictIssues(program, t) {
   for (const entity of conflicts) {
     add(
       entity,
-      ["run_condition", "off_entities", indices.get(entity)],
+      ["run_condition", "off_entities", required(indices.get(entity))],
       "off_entity_setting_conflict",
     );
   }
@@ -1901,8 +1938,3490 @@ function offEntityConflictIssues(program, t) {
 }
 
 // custom_components/occupied/frontend/src/app.css
-var app_default =
-  '/* Shared element defaults */\np,\nli {\n  overflow-wrap: anywhere;\n}\n\n:host {\n  display: block;\n  min-height: 100%;\n  background: var(--primary-background-color, #f4f5f8);\n  color: var(--primary-text-color, #202c37);\n  font:\n    15px/1.5 system-ui,\n    sans-serif;\n}\n\n* {\n  box-sizing: border-box;\n}\n\nmain {\n  max-width: 1200px;\n  margin: auto;\n  padding: 24px;\n}\n\nh1 {\n  margin: 0;\n  font-size: 28px;\n}\n\nh2 {\n  font-size: 21px;\n  margin: 0 0 12px;\n}\n\nh3 {\n  font-size: 17px;\n}\n\np {\n  margin: 8px 0;\n}\n\nsmall,\n.hint {\n  color: var(--secondary-text-color, #596773);\n}\n\nheader {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 16px;\n  flex-wrap: wrap;\n}\n\nnav,\n.row,\n.toolbar {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex-wrap: wrap;\n}\n\nnav {\n  margin: 18px 0;\n}\n\nnav button[aria-current="page"] {\n  background: var(--primary-color, #167b94);\n  color: white;\n}\n\nsection {\n  background: var(--card-background-color, #fff);\n  border: 1px solid var(--divider-color, #d5dce3);\n  border-radius: 12px;\n  padding: 20px;\n  margin: 16px 0;\n  min-width: 0;\n}\n\nsection section {\n  border-radius: 8px;\n}\n\ndetails {\n  padding: 12px 0;\n}\n\nsummary {\n  cursor: pointer;\n  font-weight: 600;\n}\n\nbutton,\ninput,\nselect,\ntextarea {\n  font: inherit;\n  color: inherit;\n}\n\nbutton {\n  background: var(--card-background-color, #fff);\n  border: 1px solid var(--divider-color, #bdc9d2);\n  padding: 8px 14px;\n  border-radius: 8px;\n  cursor: pointer;\n  min-height: 42px;\n}\n\nbutton.primary {\n  background: var(--primary-color, #167b94);\n  color: white;\n}\n\nbutton:disabled {\n  opacity: 0.5;\n  cursor: default;\n}\n\nbutton:focus-visible,\ninput:focus-visible,\nselect:focus-visible,\ntextarea:focus-visible,\nsummary:focus-visible,\na:focus-visible,\n[tabindex]:focus-visible {\n  outline: 3px solid var(--primary-color, #167b94);\n  outline-offset: 2px;\n}\n\n.field {\n  display: flex;\n  flex-direction: column;\n  gap: 5px;\n  margin: 12px 0;\n  max-width: 700px;\n}\n\nlabel {\n  font-weight: 500;\n}\n\ninput:not([type="checkbox"]),\nselect,\ntextarea {\n  border: 1px solid var(--divider-color, #bdc9d2);\n  border-radius: 6px;\n  background: var(--card-background-color, #fff);\n  padding: 9px;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.field input,\n.field select,\n.field textarea {\n  width: 100%;\n}\n\ntextarea {\n  resize: vertical;\n}\n\n.field textarea {\n  font:\n    14px/1.5 ui-monospace,\n    monospace;\n}\n\ninput[type="checkbox"] {\n  width: 20px;\n  height: 20px;\n  vertical-align: middle;\n}\n\nfieldset {\n  border: 1px solid var(--divider-color, #d5dce3);\n  border-radius: 8px;\n  margin: 12px 0;\n  min-width: 0;\n}\n\n.banner {\n  padding: 12px 16px;\n  border-radius: 8px;\n  background: var(--secondary-background-color, #e3eef2);\n  margin: 12px 0;\n  overflow-wrap: anywhere;\n}\n\n.banner.unsaved {\n  border: 1px solid var(--warning-color, #e69500);\n  border-left-width: 4px;\n  background: color-mix(\n    in srgb,\n    var(--warning-color, #e69500) 18%,\n    var(--card-background-color, #fff)\n  );\n  color: var(--primary-text-color, #202c37);\n  font-weight: 600;\n}\n\n.error,\n[aria-invalid="true"] {\n  color: var(--error-color, #b3261e);\n}\n\n[aria-invalid="true"] {\n  border-color: var(--error-color, #b3261e);\n}\n\n[hidden] {\n  display: none !important;\n}\n\n.toolbar {\n  position: sticky;\n  top: 0;\n  padding: 12px 0;\n  background: var(--primary-background-color, #f4f5f8);\n  z-index: 2;\n}\n\n.table-wrap {\n  overflow: auto;\n}\n\ntable {\n  width: 100%;\n  border-collapse: collapse;\n  font-size: 13px;\n}\n\nth,\ntd {\n  padding: 9px;\n  text-align: left;\n  border-bottom: 1px solid var(--divider-color, #d5dce3);\n  max-width: 300px;\n  overflow-wrap: anywhere;\n}\n\nth {\n  white-space: nowrap;\n}\n\n@media (max-width: 600px) {\n  main {\n    padding: 14px;\n  }\n\n  section {\n    padding: 14px;\n  }\n\n  nav {\n    gap: 5px;\n  }\n\n  nav button {\n    padding: 7px 10px;\n  }\n\n  .row input {\n    width: 100%;\n  }\n}\n\n/* Panel shell overrides: keep these after the shared defaults. */\nmain {\n  max-width: 1120px;\n  padding: 32px;\n}\n\nheader {\n  margin-bottom: 24px;\n}\n\nheader h1 {\n  font-size: 24px;\n  letter-spacing: -0.7px;\n}\n\nheader p {\n  margin: 2px 0;\n  font-size: 13px;\n}\n\nnav {\n  border-bottom: 1px solid var(--divider-color, #d5dce3);\n  gap: 24px;\n  margin: 16px 0 32px;\n}\n\nnav button,\nnav button[aria-current="page"] {\n  border: 0;\n  border-radius: 0;\n  border-bottom: 3px solid transparent;\n  background: transparent;\n  padding: 10px 0;\n  color: var(--secondary-text-color, #596773);\n}\n\nnav button[aria-current="page"] {\n  border-bottom-color: var(--primary-color, #167b94);\n  color: var(--primary-color, #167b94);\n  font-weight: 650;\n}\n\nnav button.tab-warning {\n  color: var(--warning-color, #ffa600);\n}\n\nnav button.tab-warning[aria-current="page"] {\n  border-bottom-color: var(--warning-color, #ffa600);\n}\n\n.field-label-row {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: baseline;\n  gap: 4px 12px;\n}\n\n.field-label-row .text-button {\n  min-height: 24px;\n  padding: 0;\n  border: 0;\n  font-size: 13px;\n}\n\n.text-button {\n  border-color: transparent;\n  background: transparent;\n  color: var(--primary-color, #167b94);\n  padding-left: 4px;\n  padding-right: 4px;\n}\n\n.page-heading {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 24px;\n  margin: 24px 0;\n}\n\n.page-heading h2 {\n  font-size: 30px;\n  letter-spacing: -0.8px;\n  margin: 0;\n}\n\n.page-heading .hint {\n  max-width: 500px;\n}\n\n/* Step lists and empty states */\n.activity-intro {\n  border-left: 3px solid var(--primary-color, #167b94);\n  padding: 4px 0 4px 16px;\n  margin: 0 0 24px;\n}\n\n.activity-intro h2 {\n  font-size: 16px;\n  font-weight: 600;\n  margin: 0 0 4px;\n}\n\n.activity-intro p {\n  max-width: 68ch;\n  margin: 0;\n  font-size: 14px;\n  line-height: 1.6;\n}\n\n.step-empty {\n  text-align: center;\n  padding: 60px 32px;\n  border-style: dashed;\n}\n\n.step-empty h2 {\n  font-size: 25px;\n  letter-spacing: -0.5px;\n}\n\n.step-empty p {\n  max-width: 490px;\n  margin: 12px auto 24px;\n}\n\n.empty-steps {\n  font-size: 13px;\n  color: var(--secondary-text-color, #596773);\n}\n\n.activity-add-buttons {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 10px;\n}\n\n.step-empty .activity-add-buttons {\n  justify-content: center;\n}\n\n.step-list {\n  --step-tree-indent: 24px;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  margin: 0 0 20px;\n  min-width: 0;\n}\n\n.step-tree-item {\n  position: relative;\n  min-width: 0;\n}\n\n.step-tree-connectors {\n  position: absolute;\n  inset: 0;\n  pointer-events: none;\n  color: var(--divider-color, #d5dce3);\n}\n\n.step-tree-line {\n  position: absolute;\n  left: calc((var(--level) + 0.5) * var(--step-tree-indent));\n  top: -10px;\n  bottom: 0;\n  border-left: 1px solid currentColor;\n}\n\n.step-tree-line.step-tree-last {\n  bottom: 50%;\n}\n\n.step-tree-branch::after {\n  content: "";\n  position: absolute;\n  top: calc(50% + 5px);\n  left: 0;\n  width: calc(var(--step-tree-indent) / 2 - 1px);\n  border-top: 1px solid currentColor;\n}\n\n.step-tree-last::after {\n  top: 100%;\n}\n\n.step-card {\n  width: calc(100% - var(--depth) * var(--step-tree-indent));\n  margin-left: calc(var(--depth) * var(--step-tree-indent));\n  border: 1px solid var(--divider-color, #d5dce3);\n  border-radius: 12px;\n  background: var(--card-background-color, #fff);\n  overflow: hidden;\n}\n\n.step-row[aria-expanded="true"] {\n  border-bottom: 1px solid var(--divider-color, #d5dce3);\n}\n\n.step-card.step-disabled {\n  border-style: dashed;\n}\n\n.step-card.step-warning,\n.entity-conflict {\n  border-color: var(--warning-color, #ffa600);\n  background: color-mix(\n    in srgb,\n    var(--warning-color, #ffa600) 10%,\n    var(--card-background-color, #fff)\n  );\n}\n\n.entity-conflict-message {\n  color: var(--warning-color, #ffa600);\n  overflow-wrap: anywhere;\n}\n\n.step-card.step-warning .step-row:not(:disabled):hover {\n  background: color-mix(\n    in srgb,\n    var(--warning-color, #ffa600) 18%,\n    var(--card-background-color, #fff)\n  );\n}\n\n.step-row-warning {\n  display: flex;\n  align-items: flex-start;\n  gap: 8px;\n  color: var(--warning-color, #ffa600);\n  font-size: 13px;\n  overflow-wrap: anywhere;\n}\n\n.step-row-warning ha-icon {\n  --mdc-icon-size: 20px;\n  flex-shrink: 0;\n}\n\n.step-warning-message {\n  display: block;\n}\n\n.step-card.step-disabled .step-row {\n  color: var(--secondary-text-color, #596773);\n}\n\n.step-row {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);\n  align-items: center;\n  gap: 14px;\n  text-align: left;\n  width: 100%;\n  padding: 20px;\n  border: 0;\n  border-radius: 0;\n  background: transparent;\n  color: inherit;\n}\n\n.step-row:disabled {\n  opacity: 1;\n  cursor: default;\n}\n\n.step-row.editing {\n  grid-template-columns: minmax(0, 1fr);\n}\n\n.step-row:not(:disabled):hover {\n  background: var(--secondary-background-color, #e3eef2);\n}\n\n.step-card .step-editor {\n  margin: 0;\n}\n\n.step-editor-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 12px;\n  margin-top: 24px;\n}\n\n/* Editor action menus */\n.step-actions-menu {\n  position: fixed;\n  inset: auto;\n  width: 240px;\n  max-width: calc(100vw - 32px);\n  max-height: calc(100vh - 32px);\n  overflow: auto;\n  margin: 0;\n  padding: 6px;\n  border: 1px solid var(--divider-color, #d5dce3);\n  border-radius: 10px;\n  background: var(--card-background-color, #fff);\n  color: var(--primary-text-color, #202c37);\n  box-shadow: 0 6px 24px #0003;\n}\n\n.step-actions-menu button {\n  display: block;\n  width: 100%;\n  border: 0;\n  background: transparent;\n  text-align: left;\n}\n\n.step-actions-menu button:hover,\n.step-actions-menu button:focus-visible {\n  background: var(--secondary-background-color, #e3eef2);\n}\n\n.step-actions-menu [role="separator"] {\n  border-top: 1px solid var(--divider-color, #d5dce3);\n  margin: 6px 8px;\n}\n\n.step-row-content {\n  display: flex;\n  min-width: 0;\n  flex-direction: column;\n  gap: 4px;\n}\n\n.step-row-heading {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n\n.step-status-badge {\n  padding: 2px 8px;\n  border: 1px solid var(--divider-color, #d5dce3);\n  border-radius: 999px;\n  background: var(--secondary-background-color, #e3eef2);\n  color: var(--secondary-text-color, #596773);\n  font-size: 11px;\n  font-weight: 500;\n  line-height: 1.5;\n  white-space: nowrap;\n}\n\n.step-row strong {\n  font-size: 16px;\n  font-weight: 650;\n  overflow-wrap: anywhere;\n}\n\n.step-row-content .hint {\n  font-size: 13px;\n  overflow-wrap: anywhere;\n}\n\n.step-row-time {\n  text-align: right;\n  font-size: 13px;\n  overflow-wrap: anywhere;\n}\n\n/* Editor dialogs */\n.step-exit-dialog,\n.step-delete-dialog,\n.step-advanced-dialog {\n  width: 440px;\n  max-width: calc(100vw - 32px);\n  max-height: calc(100vh - 32px);\n  overflow: auto;\n  padding: 24px;\n  border: 1px solid var(--divider-color, #d5dce3);\n  border-radius: 12px;\n  background: var(--card-background-color, #fff);\n  color: var(--primary-text-color, #202c37);\n  box-shadow: 0 6px 24px #0003;\n}\n\n.step-exit-dialog::backdrop,\n.step-delete-dialog::backdrop,\n.step-advanced-dialog::backdrop {\n  background: #0006;\n}\n\n.step-weekdays {\n  padding: 12px;\n}\n\n.step-weekday-presets {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n  margin-bottom: 16px;\n}\n\n.step-weekday-presets button {\n  padding: 6px 10px;\n}\n\n.step-weekday-presets button[aria-pressed="true"] {\n  border-color: var(--primary-color, #167b94);\n  background: var(--secondary-background-color, #e3eef2);\n  color: var(--primary-color, #167b94);\n}\n\n.step-weekday-options {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 8px;\n}\n\n.step-weekday-option {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-height: 42px;\n  cursor: pointer;\n}\n\n.step-weekday-option input {\n  flex: 0 0 auto;\n  accent-color: var(--primary-color, #167b94);\n}\n\n.step-exit-dialog h2 {\n  margin-top: 0;\n}\n\n.step-delete-actions {\n  display: flex;\n  justify-content: flex-end;\n  flex-wrap: wrap;\n  gap: 12px;\n  margin-top: 24px;\n}\n\n.danger {\n  color: var(--error-color, #b3261e);\n}\n\n.icon-button {\n  display: inline-grid;\n  place-items: center;\n  width: 42px;\n  padding: 8px;\n}\n\n.icon-button svg {\n  width: 20px;\n  height: 20px;\n  fill: currentColor;\n}\n\n.step-editor {\n  max-width: none;\n  margin: 0 auto 32px;\n  padding: 32px;\n}\n\n.step-editor h3 {\n  font-size: 23px;\n  font-weight: 600;\n  letter-spacing: -0.5px;\n  margin: 28px 0 8px;\n}\n\n.entity-native-selector {\n  display: block;\n  width: 100%;\n}\n\n.builder-footer {\n  display: flex;\n  gap: 10px;\n  align-items: center;\n  flex-wrap: wrap;\n  border-top: 1px solid var(--divider-color, #d5dce3);\n  padding-top: 22px;\n  margin-top: 28px;\n}\n\n.builder-footer .step-editor-actions {\n  margin-top: 0;\n}\n\n.builder-footer > button:first-child {\n  margin-right: auto;\n}\n\n.step-editor details {\n  padding: 8px 0;\n}\n\n.step-editor .field {\n  margin: 18px 0;\n}\n\n.source-picker {\n  position: relative;\n}\n\n.source-picker ha-generic-picker {\n  display: block;\n  width: 100%;\n}\n\n.step-editor .error {\n  font-size: 13px;\n}\n\n.timing-options {\n  border: 0;\n  padding: 0;\n  margin: 18px 0;\n}\n\n.timing-option-row {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 8px;\n}\n\n.timing-option {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 10px 12px;\n  min-height: 44px;\n  border: 1px solid var(--divider-color, #bdc9d2);\n  border-radius: 8px;\n  cursor: pointer;\n}\n\n.timing-option:has(input:checked) {\n  border-color: var(--primary-color, #167b94);\n  background: var(--secondary-background-color, #e3eef2);\n  color: var(--primary-color, #167b94);\n}\n\n.timing-options input[type="radio"] {\n  width: 18px;\n  height: 18px;\n  padding: 0;\n  margin: 0;\n  flex: 0 0 auto;\n  accent-color: var(--primary-color, #167b94);\n}\n\n.step-editor .step-name-editor .field {\n  max-width: none;\n  margin: 20px 0 28px;\n}\n\n.step-editor .step-name-editor label {\n  font-weight: 600;\n}\n\n.step-editor .step-name-editor input {\n  font-family: inherit;\n  font-size: 22px;\n  font-weight: 600;\n  line-height: 1.4;\n  padding: 14px;\n}\n\n.step-editor .editor-sections {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 28px;\n}\n\n.step-editor .editor-sections > div {\n  min-width: 0;\n}\n\n.step-editor h3 {\n  margin: 16px 0 8px;\n  font-size: 20px;\n}\n\n.step-editor h4 {\n  margin: 14px 0 8px;\n  font-size: 16px;\n  font-weight: 600;\n}\n\n.step-editor .field {\n  margin: 14px 0;\n}\n\n@media (max-width: 900px) {\n  .step-editor .editor-sections {\n    grid-template-columns: 1fr;\n    gap: 20px;\n  }\n\n  .step-editor .editor-sections > div + div {\n    border-top: 1px solid var(--divider-color, #d5dce3);\n    padding-top: 12px;\n  }\n}\n\n#issues:empty {\n  display: none;\n}\n\n#issues button {\n  margin: 0 6px 8px 0;\n  text-align: left;\n}\n\n@media (max-width: 600px) {\n  main {\n    padding: 18px 14px;\n  }\n\n  header {\n    gap: 10px;\n    margin-bottom: 8px;\n  }\n\n  nav {\n    margin-bottom: 24px;\n  }\n\n  .page-heading {\n    align-items: flex-start;\n    flex-direction: column;\n    gap: 12px;\n  }\n\n  .page-heading h2 {\n    font-size: 27px;\n  }\n\n  .step-row {\n    padding: 14px;\n    gap: 10px;\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .step-row-time {\n    text-align: left;\n  }\n\n  .step-editor {\n    padding: 20px 16px;\n  }\n\n  .builder-footer {\n    gap: 6px;\n  }\n\n  .builder-footer button {\n    padding: 8px 12px;\n  }\n\n  .step-empty {\n    padding: 36px 20px;\n  }\n\n  .empty-steps {\n    line-height: 2;\n  }\n}\n';
+var app_default = `/*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
+@layer properties {
+  @supports (((-webkit-hyphens: none)) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color: rgb(from red r g b)))) {
+    *, :before, :after, ::backdrop {
+      --tw-rotate-x: initial;
+      --tw-rotate-y: initial;
+      --tw-rotate-z: initial;
+      --tw-skew-x: initial;
+      --tw-skew-y: initial;
+      --tw-border-style: solid;
+      --tw-gradient-position: initial;
+      --tw-gradient-from: #0000;
+      --tw-gradient-via: #0000;
+      --tw-gradient-to: #0000;
+      --tw-gradient-stops: initial;
+      --tw-gradient-via-stops: initial;
+      --tw-gradient-from-position: 0%;
+      --tw-gradient-via-position: 50%;
+      --tw-gradient-to-position: 100%;
+      --tw-leading: initial;
+      --tw-font-weight: initial;
+      --tw-shadow: 0 0 #0000;
+      --tw-shadow-color: initial;
+      --tw-shadow-alpha: 100%;
+      --tw-inset-shadow: 0 0 #0000;
+      --tw-inset-shadow-color: initial;
+      --tw-inset-shadow-alpha: 100%;
+      --tw-ring-color: initial;
+      --tw-ring-shadow: 0 0 #0000;
+      --tw-inset-ring-color: initial;
+      --tw-inset-ring-shadow: 0 0 #0000;
+      --tw-ring-inset: initial;
+      --tw-ring-offset-width: 0px;
+      --tw-ring-offset-color: #fff;
+      --tw-ring-offset-shadow: 0 0 #0000;
+      --tw-outline-style: solid;
+      --tw-blur: initial;
+      --tw-brightness: initial;
+      --tw-contrast: initial;
+      --tw-grayscale: initial;
+      --tw-hue-rotate: initial;
+      --tw-invert: initial;
+      --tw-opacity: initial;
+      --tw-saturate: initial;
+      --tw-sepia: initial;
+      --tw-drop-shadow: initial;
+      --tw-drop-shadow-color: initial;
+      --tw-drop-shadow-alpha: 100%;
+      --tw-drop-shadow-size: initial;
+      --fade-left-n: 0;
+      --fade-right-n: 0;
+    }
+  }
+}
+
+@layer theme {
+  :root, :host {
+    --font-sans: var(--ha-font-family-body, Roboto,
+    "Noto Sans",
+    ui-sans-serif,
+    system-ui,
+    sans-serif);
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+      "Courier New", monospace;
+    --color-red-400: oklch(70.4% .191 22.216);
+    --color-red-500: oklch(63.7% .237 25.331);
+    --color-red-600: oklch(57.7% .245 27.325);
+    --color-red-700: oklch(50.5% .213 27.518);
+    --color-orange-100: oklch(95.4% .038 75.164);
+    --color-orange-200: oklch(90.1% .076 70.697);
+    --color-orange-400: oklch(75% .183 55.934);
+    --color-orange-800: oklch(47% .157 37.304);
+    --color-orange-900: oklch(40.8% .123 38.172);
+    --color-yellow-100: oklch(97.3% .071 103.193);
+    --color-emerald-200: oklch(90.5% .093 164.15);
+    --color-emerald-400: oklch(76.5% .177 163.223);
+    --color-emerald-600: oklch(59.6% .145 163.225);
+    --color-emerald-700: oklch(50.8% .118 165.612);
+    --color-emerald-800: oklch(43.2% .095 166.913);
+    --color-teal-100: oklch(95.3% .051 180.801);
+    --color-teal-200: oklch(91% .096 180.426);
+    --color-teal-700: oklch(51.1% .096 186.391);
+    --color-teal-800: oklch(43.7% .078 188.216);
+    --color-teal-900: oklch(38.6% .063 188.416);
+    --color-blue-400: oklch(70.7% .165 254.624);
+    --color-blue-500: oklch(62.3% .214 259.815);
+    --color-blue-600: oklch(54.6% .245 262.881);
+    --color-blue-700: oklch(48.8% .243 264.376);
+    --color-blue-800: oklch(42.4% .199 265.638);
+    --color-purple-600: oklch(55.8% .288 302.321);
+    --color-purple-700: oklch(49.6% .265 301.924);
+    --color-neutral-50: oklch(98.5% 0 none);
+    --color-neutral-100: oklch(97% 0 none);
+    --color-neutral-200: oklch(92.2% 0 none);
+    --color-neutral-300: oklch(87% 0 none);
+    --color-neutral-400: oklch(70.8% 0 none);
+    --color-neutral-500: oklch(55.6% 0 none);
+    --color-neutral-600: oklch(43.9% 0 none);
+    --color-neutral-700: oklch(37.1% 0 none);
+    --color-neutral-800: oklch(26.9% 0 none);
+    --color-neutral-900: oklch(20.5% 0 none);
+    --color-neutral-950: oklch(14.5% 0 none);
+    --color-black: #000;
+    --color-white: #fff;
+    --spacing: .25rem;
+    --text-xs: 12px;
+    --text-xs--line-height: calc(1 / .75);
+    --text-sm: 13px;
+    --text-sm--line-height: calc(1.25 / .875);
+    --text-base: 14px;
+    --text-base--line-height: 1.5;
+    --text-lg: 16px;
+    --text-lg--line-height: 1.5;
+    --text-xl: 1.25rem;
+    --text-xl--line-height: calc(1.75 / 1.25);
+    --text-2xl: 1.5rem;
+    --text-2xl--line-height: calc(2 / 1.5);
+    --text-3xl: 1.875rem;
+    --text-3xl--line-height: calc(2.25 / 1.875);
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --leading-snug: 1.375;
+    --leading-normal: 1.5;
+    --radius-sm: .25rem;
+    --radius-md: .375rem;
+    --radius-lg: .5rem;
+    --radius-xl: .75rem;
+    --default-transition-duration: .15s;
+    --default-transition-timing-function: cubic-bezier(.4, 0, .2, 1);
+    --default-font-family: var(--ha-font-family-body, Roboto,
+    "Noto Sans",
+    ui-sans-serif,
+    system-ui,
+    sans-serif);
+    --default-mono-font-family: var(--font-mono);
+    --text-color-kumo-default: light-dark(var(--color-neutral-900, oklch(21% .006 285.885)), var(--color-neutral-100, oklch(97% 0 0)));
+    --text-color-kumo-strong: light-dark(var(--color-neutral-950, oklch(14.5% 0 0)), var(--color-neutral-50, oklch(98.5% 0 0)));
+    --text-color-kumo-subtle: light-dark(var(--color-neutral-500, oklch(55.6% 0 0)), var(--color-neutral-400, oklch(70.8% 0 0)));
+    --text-color-kumo-brand: #f6821f;
+    --text-color-kumo-link: light-dark(var(--color-blue-800, oklch(42.4% .199 265.638)), var(--color-blue-400, oklch(70.7% .165 254.624)));
+    --text-color-kumo-info: light-dark(var(--color-blue-800, oklch(42.4% .199 265.638)), var(--color-blue-400, oklch(70.7% .165 254.624)));
+    --text-color-kumo-success: light-dark(var(--color-emerald-800, oklch(43.2% .095 166.913)), var(--color-emerald-200, oklch(90.5% .093 164.15)));
+    --text-color-kumo-danger: light-dark(var(--color-red-700, oklch(50.5% .213 27.518)), var(--color-red-400, oklch(70.4% .191 22.216)));
+    --text-color-kumo-warning: light-dark(oklch(59.7% .144 57.5), var(--color-orange-400, oklch(75% .183 55.934)));
+    --text-color-kumo-badge-teal-subtle: light-dark(var(--color-teal-800, oklch(43.7% .078 188.216)), var(--color-teal-200, oklch(91% .096 180.426)));
+    --text-color-kumo-badge-neutral-subtle: light-dark(var(--color-neutral-800, oklch(26.9% 0 0)), var(--color-neutral-200, oklch(92.2% 0 0)));
+    --text-color-kumo-badge-inverted: light-dark(var(--color-white, #fff), var(--color-black, #000));
+    --color-kumo-canvas: light-dark(var(--color-kumo-neutral-25, oklch(98.75% 0 0)), var(--color-kumo-neutral-1000, oklch(10% 0 0)));
+    --color-kumo-elevated: light-dark(var(--color-kumo-neutral-75, oklch(98% 0 0)), var(--color-kumo-neutral-975, oklch(12% 0 0)));
+    --color-kumo-recessed: light-dark(var(--color-kumo-neutral-125, oklch(96% 0 0)), var(--color-kumo-neutral-950, oklch(15% 0 0)));
+    --color-kumo-base: light-dark(var(--color-white, #fff), var(--color-kumo-neutral-925, oklch(17% 0 0)));
+    --color-kumo-tint: light-dark(var(--color-neutral-100, oklch(97% 0 0)), var(--color-kumo-neutral-800, oklch(26.9% 0 0)));
+    --color-kumo-contrast: light-dark(var(--color-kumo-neutral-975, oklch(8.5% 0 0)), var(--color-kumo-neutral-25, oklch(98.5% 0 0)));
+    --color-kumo-overlay: light-dark(var(--color-kumo-neutral-50, oklch(97.5% 0 0)), var(--color-neutral-800, oklch(26.9% 0 0)));
+    --color-kumo-control: light-dark(var(--color-white, #fff), var(--color-neutral-900, oklch(21% .006 285.885)));
+    --color-kumo-interact: light-dark(var(--color-neutral-300, oklch(87% 0 0)), var(--color-neutral-700, oklch(37.1% 0 0)));
+    --color-kumo-fill: light-dark(var(--color-neutral-200, oklch(92.2% 0 0)), var(--color-neutral-800, oklch(26.9% 0 0)));
+    --color-kumo-brand: light-dark(oklch(57.72% .2324 260), oklch(51.948% .2324 260));
+    --color-kumo-brand-hover: light-dark(var(--color-blue-700, oklch(48.8% .243 264.376)), var(--color-blue-700, oklch(48.8% .243 264.376)));
+    --color-kumo-line: light-dark(oklch(14.5% 0 0 / .1), var(--color-kumo-neutral-750, oklch(32% 0 0)));
+    --color-kumo-hairline: light-dark(var(--color-kumo-neutral-150, oklch(93.5% 0 0)), var(--color-neutral-800, oklch(26.9% 0 0)));
+    --color-kumo-focus: light-dark(var(--color-kumo-neutral-950, oklch(15% 0 0)), var(--color-kumo-neutral-150, oklch(93.5% 0 0)));
+    --color-kumo-info-tint: light-dark(oklch(93.2% .032 255.6 / .45), oklch(38% .145 265.5 / .22));
+    --color-kumo-info: light-dark(var(--color-blue-500, oklch(68.5% .169 237.323)), var(--color-blue-500, oklch(68.5% .169 237.323)));
+    --color-kumo-warning-tint: light-dark(oklch(93.1% .107 94.6 / .2), oklch(35.3% .079 65 / .37));
+    --color-kumo-warning: light-dark(oklch(73.9% .177 58.2), oklch(64.5% .168 50));
+    --color-kumo-danger-tint: light-dark(oklch(93.6% .032 17.7 / .42), oklch(42.9% .176 28.7 / .17));
+    --color-kumo-danger: light-dark(var(--color-red-500, oklch(63.7% .237 25.331)), var(--color-red-600, oklch(57.7% .245 27.325)));
+    --color-kumo-success-tint: light-dark(oklch(96.2% .043 156.7 / .57), oklch(39.3% .096 152.3 / .2));
+    --color-kumo-success: light-dark(var(--color-emerald-600, oklch(59.6% .145 163.225)), var(--color-emerald-400, oklch(76.5% .177 163.223)));
+    --color-kumo-badge-secondary: light-dark(var(--color-kumo-neutral-125, oklch(96.5% 0 0)), var(--color-neutral-800, oklch(26.9% 0 0)));
+    --color-kumo-badge-red: light-dark(var(--color-red-600, oklch(57.7% .245 27.325)), var(--color-red-700, oklch(50.5% .213 27.518)));
+    --color-kumo-badge-orange: light-dark(var(--color-orange-650, oklch(81.5% .197 76)), var(--color-orange-650, oklch(81.5% .197 76)));
+    --color-kumo-badge-purple: light-dark(var(--color-purple-600, oklch(55.8% .288 302.321)), var(--color-purple-700, oklch(49.6% .265 301.924)));
+    --color-kumo-badge-green: light-dark(var(--color-emerald-600, oklch(59.6% .145 163.225)), var(--color-emerald-700, oklch(50.8% .118 165.612)));
+    --color-kumo-badge-teal: light-dark(var(--color-teal-650, oklch(54.9% .096 184.565)), var(--color-teal-700, oklch(51.1% .096 186.391)));
+    --color-kumo-badge-teal-subtle: light-dark(var(--color-teal-100, oklch(95.3% .051 180.801)), var(--color-teal-900, oklch(38.6% .063 188.416)));
+    --color-kumo-badge-blue: light-dark(var(--color-blue-600, oklch(54.6% .245 262.881)), var(--color-blue-700, oklch(48.8% .243 264.376)));
+    --color-kumo-badge-neutral: light-dark(var(--color-neutral-600, oklch(43.9% 0 0)), var(--color-neutral-600, oklch(43.9% 0 0)));
+    --color-kumo-badge-inverted: light-dark(var(--color-neutral-950, oklch(14.5% 0 0)), var(--color-white, #fff));
+  }
+}
+
+@layer base {
+  *, :after, :before, ::backdrop {
+    box-sizing: border-box;
+    border: 0 solid;
+    margin: 0;
+    padding: 0;
+  }
+
+  ::file-selector-button {
+    box-sizing: border-box;
+    border: 0 solid;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, :host {
+    -webkit-text-size-adjust: 100%;
+    tab-size: 4;
+    line-height: 1.5;
+    font-family: var(--default-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");
+    font-feature-settings: var(--default-font-feature-settings, normal);
+    font-variation-settings: var(--default-font-variation-settings, normal);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  hr {
+    height: 0;
+    color: inherit;
+    border-top-width: 1px;
+  }
+
+  abbr:where([title]) {
+    -webkit-text-decoration: underline dotted;
+    text-decoration: underline dotted;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  a {
+    color: inherit;
+    -webkit-text-decoration: inherit;
+    -webkit-text-decoration: inherit;
+    -webkit-text-decoration: inherit;
+    text-decoration: inherit;
+  }
+
+  b, strong {
+    font-weight: bolder;
+  }
+
+  code, kbd, samp, pre {
+    font-family: var(--default-mono-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);
+    font-feature-settings: var(--default-mono-font-feature-settings, normal);
+    font-variation-settings: var(--default-mono-font-variation-settings, normal);
+    font-size: 1em;
+  }
+
+  small {
+    font-size: 80%;
+  }
+
+  sub, sup {
+    vertical-align: baseline;
+    font-size: 75%;
+    line-height: 0;
+    position: relative;
+  }
+
+  sub {
+    bottom: -.25em;
+  }
+
+  sup {
+    top: -.5em;
+  }
+
+  table {
+    text-indent: 0;
+    border-color: inherit;
+    border-collapse: collapse;
+  }
+
+  :-moz-focusring:where(:not(iframe)) {
+    outline: auto;
+  }
+
+  progress {
+    vertical-align: baseline;
+  }
+
+  summary {
+    display: list-item;
+  }
+
+  ol, ul, menu {
+    list-style: none;
+  }
+
+  img, svg, video, canvas, audio, iframe, embed, object {
+    vertical-align: middle;
+    display: block;
+  }
+
+  img, video {
+    max-width: 100%;
+    height: auto;
+  }
+
+  button, input, select, optgroup, textarea {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    opacity: 1;
+    background-color: #0000;
+    border-radius: 0;
+  }
+
+  ::file-selector-button {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    opacity: 1;
+    background-color: #0000;
+    border-radius: 0;
+  }
+
+  :where(select:is([multiple], [size])) optgroup {
+    font-weight: bolder;
+  }
+
+  :where(select:is([multiple], [size])) optgroup option {
+    padding-inline-start: 20px;
+  }
+
+  ::file-selector-button {
+    margin-inline-end: 4px;
+  }
+
+  ::placeholder {
+    opacity: 1;
+  }
+
+  @supports (not ((-webkit-appearance: -apple-pay-button))) or (contain-intrinsic-size: 1px) {
+    ::placeholder {
+      color: currentColor;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      ::placeholder {
+        color: color-mix(in oklab, currentcolor 50%, transparent);
+      }
+    }
+  }
+
+  ::-webkit-search-decoration {
+    -webkit-appearance: none;
+  }
+
+  ::-webkit-date-and-time-value {
+    min-height: 1lh;
+    text-align: inherit;
+  }
+
+  ::-webkit-datetime-edit {
+    display: inline-flex;
+  }
+
+  ::-webkit-datetime-edit-fields-wrapper {
+    padding: 0;
+  }
+
+  ::-webkit-datetime-edit {
+    padding-block: 0;
+  }
+
+  ::-webkit-datetime-edit-year-field {
+    padding-block: 0;
+  }
+
+  ::-webkit-datetime-edit-month-field {
+    padding-block: 0;
+  }
+
+  ::-webkit-datetime-edit-day-field {
+    padding-block: 0;
+  }
+
+  ::-webkit-datetime-edit-hour-field {
+    padding-block: 0;
+  }
+
+  ::-webkit-datetime-edit-minute-field {
+    padding-block: 0;
+  }
+
+  ::-webkit-datetime-edit-second-field {
+    padding-block: 0;
+  }
+
+  ::-webkit-datetime-edit-millisecond-field {
+    padding-block: 0;
+  }
+
+  ::-webkit-datetime-edit-meridiem-field {
+    padding-block: 0;
+  }
+
+  ::-webkit-calendar-picker-indicator {
+    line-height: 1;
+  }
+
+  :-moz-ui-invalid {
+    box-shadow: none;
+  }
+
+  button, input:where([type="button"], [type="reset"], [type="submit"]) {
+    appearance: button;
+  }
+
+  ::file-selector-button {
+    appearance: button;
+  }
+
+  ::-webkit-inner-spin-button {
+    height: auto;
+  }
+
+  ::-webkit-outer-spin-button {
+    height: auto;
+  }
+
+  [hidden]:where(:not([hidden="until-found"])) {
+    display: none !important;
+  }
+
+  :root, :host, [data-theme="kumo"] {
+    --text-color-kumo-default: var(--color-neutral-900, oklch(21% .006 285.885));
+    --text-color-kumo-inverse: var(--color-neutral-100, oklch(97% 0 0));
+    --text-color-kumo-strong: var(--color-neutral-950, oklch(14.5% 0 0));
+    --text-color-kumo-subtle: var(--color-neutral-500, oklch(55.6% 0 0));
+    --text-color-kumo-inactive: var(--color-neutral-300, oklch(87% 0 0));
+    --text-color-kumo-placeholder: var(--color-neutral-400, oklch(70.8% 0 0));
+    --text-color-kumo-brand: #f6821f;
+    --text-color-kumo-link: var(--color-blue-800, oklch(42.4% .199 265.638));
+    --text-color-kumo-info: var(--color-blue-800, oklch(42.4% .199 265.638));
+    --text-color-kumo-success: var(--color-emerald-800, oklch(43.2% .095 166.913));
+    --text-color-kumo-danger: var(--color-red-700, oklch(50.5% .213 27.518));
+    --text-color-kumo-warning: oklch(59.7% .144 57.5);
+    --text-color-kumo-badge-orange-subtle: var(--color-orange-800, oklch(47% .157 37.304));
+    --text-color-kumo-badge-teal-subtle: var(--color-teal-800, oklch(43.7% .078 188.216));
+    --text-color-kumo-badge-neutral-subtle: var(--color-neutral-800, oklch(26.9% 0 0));
+    --text-color-kumo-badge-inverted: var(--color-white, #fff);
+    --color-kumo-canvas: var(--color-kumo-neutral-25, oklch(98.75% 0 0));
+    --color-kumo-elevated: var(--color-kumo-neutral-75, oklch(98% 0 0));
+    --color-kumo-recessed: var(--color-kumo-neutral-125, oklch(96% 0 0));
+    --color-kumo-base: var(--color-white, #fff);
+    --color-kumo-tint: var(--color-neutral-100, oklch(97% 0 0));
+    --color-kumo-contrast: var(--color-kumo-neutral-975, oklch(8.5% 0 0));
+    --color-kumo-overlay: var(--color-kumo-neutral-50, oklch(97.5% 0 0));
+    --color-kumo-control: var(--color-white, #fff);
+    --color-kumo-interact: var(--color-neutral-300, oklch(87% 0 0));
+    --color-kumo-fill: var(--color-neutral-200, oklch(92.2% 0 0));
+    --color-kumo-fill-hover: var(--color-kumo-neutral-125, oklch(96.5% 0 0));
+    --color-kumo-brand: oklch(51.948% .2324 260);
+    --color-kumo-brand-hover: var(--color-blue-700, oklch(48.8% .243 264.376));
+    --color-kumo-line: oklch(14.5% 0 0 / .1);
+    --color-kumo-hairline: var(--color-kumo-neutral-150, oklch(93.5% 0 0));
+    --color-kumo-focus: var(--color-kumo-neutral-950, oklch(15% 0 0));
+    --color-kumo-shadow-edge: oklch(0% 0 0 / .12);
+    --color-kumo-shadow-drop: oklch(0% 0 0 / .08);
+    --color-kumo-arrow-edge: oklch(14.5% 0 0 / .1);
+    --color-kumo-arrow-stroke: transparent;
+    --color-kumo-info-tint: oklch(93.2% .032 255.6 / .45);
+    --color-kumo-info: var(--color-blue-500, oklch(68.5% .169 237.323));
+    --color-kumo-warning-tint: oklch(93.1% .107 94.6 / .2);
+    --color-kumo-warning: oklch(73.9% .177 58.2);
+    --color-kumo-danger-tint: oklch(93.6% .032 17.7 / .42);
+    --color-kumo-danger: var(--color-red-500, oklch(63.7% .237 25.331));
+    --color-kumo-success-tint: oklch(96.2% .043 156.7 / .57);
+    --color-kumo-success: var(--color-emerald-600, oklch(59.6% .145 163.225));
+    --color-kumo-banner-info: oklch(93.2% .032 255.585 / .7);
+    --color-kumo-banner-warning: var(--color-yellow-100, oklch(97.3% .071 103.193));
+    --color-kumo-badge-secondary: var(--color-kumo-neutral-125, oklch(96.5% 0 0));
+    --color-kumo-badge-red: var(--color-red-600, oklch(57.7% .245 27.325));
+    --color-kumo-badge-orange: var(--color-orange-650, oklch(81.5% .197 76));
+    --color-kumo-badge-orange-subtle: var(--color-orange-100, oklch(95.4% .038 75.164));
+    --color-kumo-badge-purple: var(--color-purple-600, oklch(55.8% .288 302.321));
+    --color-kumo-badge-green: var(--color-emerald-700, oklch(49.6% .265 301.924));
+    --color-kumo-badge-teal: var(--color-teal-650, oklch(54.9% .096 184.565));
+    --color-kumo-badge-teal-subtle: var(--color-teal-100, oklch(95.3% .051 180.801));
+    --color-kumo-badge-blue: var(--color-blue-600, oklch(54.6% .245 262.881));
+    --color-kumo-badge-neutral: var(--color-neutral-600, oklch(43.9% 0 0));
+    --color-kumo-badge-inverted: var(--color-neutral-950, oklch(14.5% 0 0));
+  }
+
+  :root[data-mode="dark"], [data-mode="dark"]:not([data-theme]), [data-mode="dark"] [data-theme="kumo"], [data-theme="kumo"][data-mode="dark"], [data-theme="kumo"] [data-mode="dark"] {
+    --text-color-kumo-default: var(--color-neutral-100, oklch(97% 0 0));
+    --text-color-kumo-inverse: var(--color-neutral-900, oklch(20.5% 0 0));
+    --text-color-kumo-strong: var(--color-neutral-50, oklch(98.5% 0 0));
+    --text-color-kumo-subtle: var(--color-neutral-400, oklch(70.8% 0 0));
+    --text-color-kumo-inactive: var(--color-neutral-600, oklch(43.9% 0 0));
+    --text-color-kumo-placeholder: var(--color-neutral-500, oklch(55.6% 0 0));
+    --text-color-kumo-brand: #f6821f;
+    --text-color-kumo-link: var(--color-blue-400, oklch(70.7% .165 254.624));
+    --text-color-kumo-info: var(--color-blue-400, oklch(70.7% .165 254.624));
+    --text-color-kumo-success: var(--color-emerald-200, oklch(90.5% .093 164.15));
+    --text-color-kumo-danger: var(--color-red-400, oklch(70.4% .191 22.216));
+    --text-color-kumo-warning: var(--color-orange-400, oklch(75% .183 55.934));
+    --text-color-kumo-badge-orange-subtle: var(--color-orange-200, oklch(90.1% .076 70.697));
+    --text-color-kumo-badge-teal-subtle: var(--color-teal-200, oklch(91% .096 180.426));
+    --text-color-kumo-badge-neutral-subtle: var(--color-neutral-200, oklch(92.2% 0 0));
+    --text-color-kumo-badge-inverted: var(--color-black, #000);
+    --color-kumo-canvas: var(--color-kumo-neutral-1000, oklch(10% 0 0));
+    --color-kumo-elevated: var(--color-kumo-neutral-975, oklch(12% 0 0));
+    --color-kumo-recessed: var(--color-kumo-neutral-950, oklch(15% 0 0));
+    --color-kumo-base: var(--color-kumo-neutral-925, oklch(17% 0 0));
+    --color-kumo-tint: var(--color-kumo-neutral-800, oklch(26.9% 0 0));
+    --color-kumo-contrast: var(--color-kumo-neutral-25, oklch(98.5% 0 0));
+    --color-kumo-overlay: var(--color-neutral-800, oklch(26.9% 0 0));
+    --color-kumo-control: var(--color-neutral-900, oklch(21% .006 285.885));
+    --color-kumo-interact: var(--color-neutral-700, oklch(37.1% 0 0));
+    --color-kumo-fill: var(--color-neutral-800, oklch(26.9% 0 0));
+    --color-kumo-fill-hover: var(--color-neutral-800, oklch(37.1% 0 0));
+    --color-kumo-brand: oklch(57.72% .2324 260);
+    --color-kumo-brand-hover: var(--color-blue-700, oklch(48.8% .243 264.376));
+    --color-kumo-line: var(--color-kumo-neutral-750, oklch(32% 0 0));
+    --color-kumo-hairline: var(--color-neutral-800, oklch(26.9% 0 0));
+    --color-kumo-focus: var(--color-kumo-neutral-150, oklch(93.5% 0 0));
+    --color-kumo-shadow-edge: oklch(100% 0 0 / .1);
+    --color-kumo-shadow-drop: oklch(0% 0 0 / .3);
+    --color-kumo-arrow-edge: transparent;
+    --color-kumo-arrow-stroke: var(--color-kumo-neutral-750, oklch(32% 0 0));
+    --color-kumo-info-tint: oklch(38% .145 265.5 / .22);
+    --color-kumo-info: var(--color-blue-500, oklch(68.5% .169 237.323));
+    --color-kumo-warning-tint: oklch(35.3% .079 65 / .37);
+    --color-kumo-warning: oklch(64.5% .168 50);
+    --color-kumo-danger-tint: oklch(42.9% .176 28.7 / .17);
+    --color-kumo-danger: var(--color-red-600, oklch(57.7% .245 27.325));
+    --color-kumo-success-tint: oklch(39.3% .096 152.3 / .2);
+    --color-kumo-success: var(--color-emerald-400, oklch(76.5% .177 163.223));
+    --color-kumo-banner-info: oklch(37.9% .146 265.522 / .5);
+    --color-kumo-banner-warning: oklch(55.4% .135 66.442 / .5);
+    --color-kumo-badge-secondary: var(--color-neutral-800, oklch(26.9% 0 0));
+    --color-kumo-badge-red: var(--color-red-700, oklch(50.5% .213 27.518));
+    --color-kumo-badge-orange: var(--color-orange-650, oklch(81.5% .197 76));
+    --color-kumo-badge-orange-subtle: var(--color-orange-900, oklch(40.8% .123 38.172));
+    --color-kumo-badge-purple: var(--color-purple-700, oklch(50.8% .118 165.612));
+    --color-kumo-badge-green: var(--color-emerald-700, oklch(50.8% .118 165.612));
+    --color-kumo-badge-teal: var(--color-teal-700, oklch(51.1% .096 186.391));
+    --color-kumo-badge-teal-subtle: var(--color-teal-900, oklch(38.6% .063 188.416));
+    --color-kumo-badge-blue: var(--color-blue-700, oklch(48.8% .243 264.376));
+    --color-kumo-badge-neutral: var(--color-neutral-600, oklch(43.9% 0 0));
+    --color-kumo-badge-inverted: var(--color-white, #fff);
+  }
+
+  :host {
+    background: var(--primary-background-color, #fafafa);
+    min-height: 100%;
+    color: var(--primary-text-color, #212121);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px;
+    line-height: 1.5;
+    display: block;
+  }
+
+  p, li {
+    overflow-wrap: anywhere;
+  }
+
+  h1, h2, h3, h4 {
+    color: var(--text-color-kumo-strong);
+    font-weight: 600;
+  }
+
+  h2 {
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
+
+  h3 {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  h4 {
+    font-size: .875rem;
+  }
+
+  small, .hint {
+    color: var(--text-color-kumo-subtle);
+  }
+
+  label {
+    font-weight: 500;
+  }
+
+  button:not([data-kumo-part]) {
+    background: var(--color-kumo-base);
+    min-height: 2.25rem;
+    color: var(--text-color-kumo-default);
+    box-shadow: 0 0 0 1px var(--color-kumo-line), 0 1px 2px 0 #0000000d;
+    cursor: pointer;
+    border-radius: .5rem;
+    justify-content: center;
+    align-items: center;
+    gap: .375rem;
+    padding: 0 .75rem;
+    font-weight: 500;
+    transition: background-color .12s;
+    display: inline-flex;
+  }
+
+  button:not([data-kumo-part]):not(:disabled):hover {
+    background: var(--color-kumo-tint);
+  }
+
+  button.primary {
+    background: var(--color-kumo-brand);
+    color: var(--text-primary-color, #fff);
+    box-shadow: 0 0 0 1px light-dark(#0462e5, #0053cc);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    button.primary {
+      box-shadow: 0 0 0 1px color-mix(in oklch, var(--color-kumo-brand), black 10%);
+    }
+  }
+
+  button.primary:not(:disabled):hover {
+    background: var(--color-kumo-brand-hover);
+  }
+
+  button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+  }
+
+  :is(button, input, select, textarea, summary, a, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-kumo-focus);
+    outline-offset: 2px;
+  }
+
+  input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea {
+    background: var(--color-kumo-control);
+    min-width: 0;
+    max-width: 100%;
+    min-height: 2.25rem;
+    color: var(--text-color-kumo-default);
+    box-shadow: 0 0 0 1px var(--color-kumo-line);
+    border-radius: .5rem;
+    padding: .375rem .75rem;
+  }
+
+  select {
+    appearance: auto;
+    padding-right: .5rem;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  input::placeholder, textarea::placeholder {
+    color: var(--text-color-kumo-subtle);
+    opacity: .8;
+  }
+
+  input[type="checkbox"], input[type="radio"] {
+    appearance: none;
+    background: var(--color-kumo-control);
+    width: 1rem;
+    height: 1rem;
+    box-shadow: inset 0 0 0 1px var(--color-kumo-interact, var(--color-kumo-line));
+    cursor: pointer;
+    flex: none;
+    place-content: center;
+    margin: 0;
+    display: inline-grid;
+  }
+
+  input[type="checkbox"] {
+    border-radius: .25rem;
+  }
+
+  input[type="radio"] {
+    border-radius: 999px;
+  }
+
+  input[type="checkbox"]:checked {
+    background: var(--color-kumo-brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat;
+    box-shadow: none;
+  }
+
+  input[type="radio"]:checked {
+    box-shadow: inset 0 0 0 5px var(--color-kumo-brand);
+  }
+
+  input[type="checkbox"]:disabled, input[type="radio"]:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+  }
+
+  input[type="checkbox"].switch {
+    background: var(--color-kumo-fill);
+    width: 2rem;
+    height: 1.125rem;
+    box-shadow: inset 0 0 0 1px var(--color-kumo-line);
+    border-radius: 999px;
+    place-content: center start;
+    padding: 0 2px;
+    transition: background-color .15s;
+  }
+
+  input[type="checkbox"].switch:before {
+    content: "";
+    background: #fff;
+    border-radius: 999px;
+    width: .875rem;
+    height: .875rem;
+    transition: transform .15s;
+    box-shadow: 0 1px 2px #0000004d;
+  }
+
+  input[type="checkbox"].switch:checked {
+    background: var(--color-kumo-brand);
+    box-shadow: none;
+  }
+
+  input[type="checkbox"].switch:checked:before {
+    transform: translateX(.875rem);
+  }
+
+  fieldset {
+    min-width: 0;
+  }
+
+  summary {
+    cursor: pointer;
+    font-weight: 500;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  .error, [aria-invalid="true"] {
+    color: var(--text-color-kumo-danger);
+  }
+
+  input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] {
+    box-shadow: 0 0 0 1px var(--color-kumo-danger);
+  }
+}
+
+@layer components {
+  :where(.kumo-layer-card) {
+    border-radius: var(--radius-lg);
+    background-color: var(--color-kumo-base);
+    --tw-shadow: 0 1px 2px 0 var(--tw-shadow-color, #0000000d);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+    --tw-ring-color: var(--color-kumo-line);
+    overflow: hidden;
+  }
+
+  :where(.kumo-layer-card:has( > [data-kumo-layer-section])) {
+    background-color: var(--color-kumo-elevated);
+    width: 100%;
+    font-size: var(--text-base);
+    line-height: var(--tw-leading, var(--text-base--line-height));
+    --tw-shadow: 0 0 #0000;
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+    --tw-ring-color: var(--color-kumo-hairline);
+    flex-direction: column;
+    display: flex;
+  }
+}
+
+@layer utilities {
+  .visible {
+    visibility: visible;
+  }
+
+  .sr-only {
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    position: absolute;
+    overflow: hidden;
+  }
+
+  .absolute {
+    position: absolute;
+  }
+
+  .fixed {
+    position: fixed;
+  }
+
+  .relative {
+    position: relative;
+  }
+
+  .inset-0 {
+    inset: 0;
+  }
+
+  .-inset-x-1 {
+    inset-inline: calc(var(--spacing) * -1);
+  }
+
+  .-inset-y-1 {
+    inset-block: calc(var(--spacing) * -1);
+  }
+
+  .top-0 {
+    top: 0;
+  }
+
+  .right-0 {
+    right: 0;
+  }
+
+  .bottom-0 {
+    bottom: 0;
+  }
+
+  .left-0 {
+    left: 0;
+  }
+
+  .container {
+    width: 100%;
+  }
+
+  @media (min-width: 40rem) {
+    .container {
+      max-width: 40rem;
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .container {
+      max-width: 48rem;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .container {
+      max-width: 64rem;
+    }
+  }
+
+  @media (min-width: 80rem) {
+    .container {
+      max-width: 80rem;
+    }
+  }
+
+  @media (min-width: 96rem) {
+    .container {
+      max-width: 96rem;
+    }
+  }
+
+  .-my-2 {
+    margin-block: calc(var(--spacing) * -2);
+  }
+
+  .ml-1\\.5 {
+    margin-left: calc(var(--spacing) * 1.5);
+  }
+
+  .block {
+    display: block;
+  }
+
+  .contents {
+    display: contents;
+  }
+
+  .flex {
+    display: flex;
+  }
+
+  .hidden {
+    display: none;
+  }
+
+  .inline {
+    display: inline;
+  }
+
+  .inline-flex {
+    display: inline-flex;
+  }
+
+  .table {
+    display: table;
+  }
+
+  .size-1\\.75 {
+    width: calc(var(--spacing) * 1.75);
+    height: calc(var(--spacing) * 1.75);
+  }
+
+  .size-3\\.5 {
+    width: calc(var(--spacing) * 3.5);
+    height: calc(var(--spacing) * 3.5);
+  }
+
+  .size-4 {
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
+  }
+
+  .size-4\\.5 {
+    width: calc(var(--spacing) * 4.5);
+    height: calc(var(--spacing) * 4.5);
+  }
+
+  .size-5 {
+    width: calc(var(--spacing) * 5);
+    height: calc(var(--spacing) * 5);
+  }
+
+  .size-6\\.5 {
+    width: calc(var(--spacing) * 6.5);
+    height: calc(var(--spacing) * 6.5);
+  }
+
+  .size-9 {
+    width: calc(var(--spacing) * 9);
+    height: calc(var(--spacing) * 9);
+  }
+
+  .size-10 {
+    width: calc(var(--spacing) * 10);
+    height: calc(var(--spacing) * 10);
+  }
+
+  .h-2 {
+    height: calc(var(--spacing) * 2);
+  }
+
+  .h-5 {
+    height: calc(var(--spacing) * 5);
+  }
+
+  .h-6\\.5 {
+    height: calc(var(--spacing) * 6.5);
+  }
+
+  .h-9 {
+    height: calc(var(--spacing) * 9);
+  }
+
+  .h-10 {
+    height: calc(var(--spacing) * 10);
+  }
+
+  .h-\\[1\\.25em\\] {
+    height: 1.25em;
+  }
+
+  .h-\\[1\\.375em\\] {
+    height: 1.375em;
+  }
+
+  .h-lh {
+    height: 1lh;
+  }
+
+  .h-px {
+    height: 1px;
+  }
+
+  .w-\\(--skeleton-width\\) {
+    width: var(--skeleton-width);
+  }
+
+  .w-3 {
+    width: calc(var(--spacing) * 3);
+  }
+
+  .w-48 {
+    width: calc(var(--spacing) * 48);
+  }
+
+  .w-fit {
+    width: fit-content;
+  }
+
+  .w-full {
+    width: 100%;
+  }
+
+  .w-max {
+    width: max-content;
+  }
+
+  .w-px {
+    width: 1px;
+  }
+
+  .max-w-8\\/10 {
+    max-width: 80%;
+  }
+
+  .max-w-140 {
+    max-width: calc(var(--spacing) * 140);
+  }
+
+  .min-w-0 {
+    min-width: 0;
+  }
+
+  .flex-1 {
+    flex: 1;
+  }
+
+  .flex-none {
+    flex: none;
+  }
+
+  .shrink-0 {
+    flex-shrink: 0;
+  }
+
+  .transform {
+    transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, );
+  }
+
+  .transform-gpu {
+    transform: translateZ(0) var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, );
+  }
+
+  .cursor-not-allowed {
+    cursor: not-allowed;
+  }
+
+  .cursor-pointer {
+    cursor: pointer;
+  }
+
+  .flex-col {
+    flex-direction: column;
+  }
+
+  .flex-wrap {
+    flex-wrap: wrap;
+  }
+
+  .items-baseline {
+    align-items: baseline;
+  }
+
+  .items-center {
+    align-items: center;
+  }
+
+  .items-start {
+    align-items: flex-start;
+  }
+
+  .justify-between {
+    justify-content: space-between;
+  }
+
+  .justify-center {
+    justify-content: center;
+  }
+
+  .gap-0\\.5 {
+    gap: calc(var(--spacing) * .5);
+  }
+
+  .gap-1 {
+    gap: var(--spacing);
+  }
+
+  .gap-1\\.5 {
+    gap: calc(var(--spacing) * 1.5);
+  }
+
+  .gap-2 {
+    gap: calc(var(--spacing) * 2);
+  }
+
+  .gap-2\\.5 {
+    gap: calc(var(--spacing) * 2.5);
+  }
+
+  .gap-3 {
+    gap: calc(var(--spacing) * 3);
+  }
+
+  .gap-4 {
+    gap: calc(var(--spacing) * 4);
+  }
+
+  .gap-6 {
+    gap: calc(var(--spacing) * 6);
+  }
+
+  .gap-8 {
+    gap: calc(var(--spacing) * 8);
+  }
+
+  .gap-x-1\\.5 {
+    column-gap: calc(var(--spacing) * 1.5);
+  }
+
+  .justify-self-start {
+    justify-self: flex-start;
+  }
+
+  .truncate {
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .overflow-hidden {
+    overflow: hidden;
+  }
+
+  .overflow-scroll {
+    overflow: scroll;
+  }
+
+  .overflow-x-auto {
+    overflow-x: auto;
+  }
+
+  .rounded-\\[inherit\\] {
+    border-radius: inherit;
+  }
+
+  .rounded-full {
+    border-radius: 2147483647px;
+  }
+
+  .rounded-lg {
+    border-radius: var(--radius-lg);
+  }
+
+  .rounded-md {
+    border-radius: var(--radius-md);
+  }
+
+  .rounded-sm {
+    border-radius: var(--radius-sm);
+  }
+
+  .rounded-xl {
+    border-radius: var(--radius-xl);
+  }
+
+  .border {
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+  }
+
+  .border-0 {
+    border-style: var(--tw-border-style);
+    border-width: 0;
+  }
+
+  .border-dashed {
+    --tw-border-style: dashed;
+    border-style: dashed;
+  }
+
+  .border-kumo-brand {
+    border-color: var(--color-kumo-brand);
+  }
+
+  .border-kumo-fill {
+    border-color: var(--color-kumo-fill);
+  }
+
+  .border-kumo-interact {
+    border-color: var(--color-kumo-interact);
+  }
+
+  .border-white {
+    border-color: var(--color-white);
+  }
+
+  .bg-\\(--kumo-button-emphasis-bg\\) {
+    background-color: var(--kumo-button-emphasis-bg);
+  }
+
+  .bg-kumo-badge-blue {
+    background-color: var(--color-kumo-badge-blue);
+  }
+
+  .bg-kumo-badge-green {
+    background-color: var(--color-kumo-badge-green);
+  }
+
+  .bg-kumo-badge-inverted {
+    background-color: var(--color-kumo-badge-inverted);
+  }
+
+  .bg-kumo-badge-neutral {
+    background-color: var(--color-kumo-badge-neutral);
+  }
+
+  .bg-kumo-badge-orange {
+    background-color: var(--color-kumo-badge-orange);
+  }
+
+  .bg-kumo-badge-purple {
+    background-color: var(--color-kumo-badge-purple);
+  }
+
+  .bg-kumo-badge-red {
+    background-color: var(--color-kumo-badge-red);
+  }
+
+  .bg-kumo-badge-secondary {
+    background-color: var(--color-kumo-badge-secondary);
+  }
+
+  .bg-kumo-badge-teal {
+    background-color: var(--color-kumo-badge-teal);
+  }
+
+  .bg-kumo-badge-teal-subtle {
+    background-color: var(--color-kumo-badge-teal-subtle);
+  }
+
+  .bg-kumo-base {
+    background-color: var(--color-kumo-base);
+  }
+
+  .bg-kumo-contrast\\/5 {
+    background-color: color-mix(in srgb, light-dark(var(--color-kumo-neutral-975, oklch(8.5% 0 0)), var(--color-kumo-neutral-25, oklch(98.5% 0 0))) 5%, transparent);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-kumo-contrast\\/5 {
+      background-color: color-mix(in oklab, var(--color-kumo-contrast) 5%, transparent);
+    }
+  }
+
+  .bg-kumo-control {
+    background-color: var(--color-kumo-control);
+  }
+
+  .bg-kumo-danger-tint {
+    background-color: var(--color-kumo-danger-tint);
+  }
+
+  .bg-kumo-elevated {
+    background-color: var(--color-kumo-elevated);
+  }
+
+  .bg-kumo-fill {
+    background-color: var(--color-kumo-fill);
+  }
+
+  .bg-kumo-info-tint {
+    background-color: var(--color-kumo-info-tint);
+  }
+
+  .bg-kumo-overlay {
+    background-color: var(--color-kumo-overlay);
+  }
+
+  .bg-kumo-recessed {
+    background-color: var(--color-kumo-recessed);
+  }
+
+  .bg-kumo-success {
+    background-color: var(--color-kumo-success);
+  }
+
+  .bg-kumo-success-tint {
+    background-color: var(--color-kumo-success-tint);
+  }
+
+  .bg-kumo-warning-tint {
+    background-color: var(--color-kumo-warning-tint);
+  }
+
+  .bg-transparent {
+    background-color: #0000;
+  }
+
+  .bg-linear-to-b {
+    --tw-gradient-position: to bottom;
+  }
+
+  @supports (background-image: linear-gradient(in lab, red, red)) {
+    .bg-linear-to-b {
+      --tw-gradient-position: to bottom in oklab;
+    }
+  }
+
+  .bg-linear-to-b {
+    background-image: linear-gradient(var(--tw-gradient-stops));
+  }
+
+  .bg-linear-to-r {
+    --tw-gradient-position: to right;
+  }
+
+  @supports (background-image: linear-gradient(in lab, red, red)) {
+    .bg-linear-to-r {
+      --tw-gradient-position: to right in oklab;
+    }
+  }
+
+  .bg-linear-to-r {
+    background-image: linear-gradient(var(--tw-gradient-stops));
+  }
+
+  .from-\\(--kumo-button-emphasis-gradient-start\\) {
+    --tw-gradient-from: var(--kumo-button-emphasis-gradient-start);
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .from-transparent {
+    --tw-gradient-from: transparent;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .via-kumo-contrast\\/8 {
+    --tw-gradient-via: color-mix(in srgb, light-dark(var(--color-kumo-neutral-975, oklch(8.5% 0 0)), var(--color-kumo-neutral-25, oklch(98.5% 0 0))) 8%, transparent);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .via-kumo-contrast\\/8 {
+      --tw-gradient-via: color-mix(in oklab, var(--color-kumo-contrast) 8%, transparent);
+    }
+  }
+
+  .via-kumo-contrast\\/8 {
+    --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);
+    --tw-gradient-stops: var(--tw-gradient-via-stops);
+  }
+
+  .to-\\(--kumo-button-emphasis-gradient-end\\) {
+    --tw-gradient-to: var(--kumo-button-emphasis-gradient-end);
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .to-transparent {
+    --tw-gradient-to: transparent;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .fill-kumo-danger {
+    fill: var(--color-kumo-danger);
+  }
+
+  .fill-kumo-info {
+    fill: var(--color-kumo-info);
+  }
+
+  .fill-kumo-interact {
+    fill: var(--color-kumo-interact);
+  }
+
+  .fill-kumo-warning {
+    fill: var(--color-kumo-warning);
+  }
+
+  .p-0 {
+    padding: 0;
+  }
+
+  .p-4 {
+    padding: calc(var(--spacing) * 4);
+  }
+
+  .px-1\\.5 {
+    padding-inline: calc(var(--spacing) * 1.5);
+  }
+
+  .px-2 {
+    padding-inline: calc(var(--spacing) * 2);
+  }
+
+  .px-3 {
+    padding-inline: calc(var(--spacing) * 3);
+  }
+
+  .px-4 {
+    padding-inline: calc(var(--spacing) * 4);
+  }
+
+  .px-6 {
+    padding-inline: calc(var(--spacing) * 6);
+  }
+
+  .px-10 {
+    padding-inline: calc(var(--spacing) * 10);
+  }
+
+  .px-12 {
+    padding-inline: calc(var(--spacing) * 12);
+  }
+
+  .py-0\\.5 {
+    padding-block: calc(var(--spacing) * .5);
+  }
+
+  .py-2 {
+    padding-block: calc(var(--spacing) * 2);
+  }
+
+  .py-3 {
+    padding-block: calc(var(--spacing) * 3);
+  }
+
+  .py-8 {
+    padding-block: calc(var(--spacing) * 8);
+  }
+
+  .py-16 {
+    padding-block: calc(var(--spacing) * 16);
+  }
+
+  .py-20 {
+    padding-block: calc(var(--spacing) * 20);
+  }
+
+  .pt-px {
+    padding-top: 1px;
+  }
+
+  .pr-2 {
+    padding-right: calc(var(--spacing) * 2);
+  }
+
+  .pr-3 {
+    padding-right: calc(var(--spacing) * 3);
+  }
+
+  .pl-1 {
+    padding-left: var(--spacing);
+  }
+
+  .pl-1\\.5 {
+    padding-left: calc(var(--spacing) * 1.5);
+  }
+
+  .pl-2\\.5 {
+    padding-left: calc(var(--spacing) * 2.5);
+  }
+
+  .pl-3 {
+    padding-left: calc(var(--spacing) * 3);
+  }
+
+  .pl-3\\.5 {
+    padding-left: calc(var(--spacing) * 3.5);
+  }
+
+  .text-center {
+    text-align: center;
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  .text-2xl {
+    font-size: var(--text-2xl);
+    line-height: var(--tw-leading, var(--text-2xl--line-height));
+  }
+
+  .text-3xl {
+    font-size: var(--text-3xl);
+    line-height: var(--tw-leading, var(--text-3xl--line-height));
+  }
+
+  .text-base {
+    font-size: var(--text-base);
+    line-height: var(--tw-leading, var(--text-base--line-height));
+  }
+
+  .text-lg {
+    font-size: var(--text-lg);
+    line-height: var(--tw-leading, var(--text-lg--line-height));
+  }
+
+  .text-sm {
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+  }
+
+  .text-xl {
+    font-size: var(--text-xl);
+    line-height: var(--tw-leading, var(--text-xl--line-height));
+  }
+
+  .text-xs {
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+  }
+
+  .text-xs\\/4 {
+    font-size: var(--text-xs);
+    line-height: calc(var(--spacing) * 4);
+  }
+
+  .leading-5 {
+    --tw-leading: calc(var(--spacing) * 5);
+    line-height: calc(var(--spacing) * 5);
+  }
+
+  .leading-normal {
+    --tw-leading: var(--leading-normal);
+    line-height: var(--leading-normal);
+  }
+
+  .leading-snug {
+    --tw-leading: var(--leading-snug);
+    line-height: var(--leading-snug);
+  }
+
+  .font-medium {
+    --tw-font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .font-semibold {
+    --tw-font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .whitespace-nowrap {
+    white-space: nowrap;
+  }
+
+  .\\!text-kumo-danger {
+    color: var(--text-color-kumo-danger) !important;
+  }
+
+  .\\!text-kumo-default {
+    color: var(--text-color-kumo-default) !important;
+  }
+
+  .\\!text-white {
+    color: var(--color-white) !important;
+  }
+
+  .text-black {
+    color: var(--color-black);
+  }
+
+  .text-inherit {
+    color: inherit;
+  }
+
+  .text-kumo-badge-inverted {
+    color: var(--text-color-kumo-badge-inverted);
+  }
+
+  .text-kumo-badge-neutral-subtle {
+    color: var(--text-color-kumo-badge-neutral-subtle);
+  }
+
+  .text-kumo-badge-teal-subtle {
+    color: var(--text-color-kumo-badge-teal-subtle);
+  }
+
+  .text-kumo-brand {
+    color: var(--text-color-kumo-brand);
+  }
+
+  .text-kumo-danger {
+    color: var(--text-color-kumo-danger);
+  }
+
+  .text-kumo-default {
+    color: var(--text-color-kumo-default);
+  }
+
+  .text-kumo-default\\/70 {
+    color: color-mix(in srgb, light-dark(var(--color-neutral-900, oklch(21% .006 285.885)), var(--color-neutral-100, oklch(97% 0 0))) 70%, transparent);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .text-kumo-default\\/70 {
+      color: color-mix(in oklab, var(--text-color-kumo-default) 70%, transparent);
+    }
+  }
+
+  .text-kumo-info {
+    color: var(--text-color-kumo-info);
+  }
+
+  .text-kumo-link {
+    color: var(--text-color-kumo-link);
+  }
+
+  .text-kumo-subtle {
+    color: var(--text-color-kumo-subtle);
+  }
+
+  .text-kumo-success {
+    color: var(--text-color-kumo-success);
+  }
+
+  .text-kumo-warning {
+    color: var(--text-color-kumo-warning);
+  }
+
+  .text-white {
+    color: var(--color-white);
+  }
+
+  .no-underline {
+    text-decoration-line: none;
+  }
+
+  .no-underline\\! {
+    text-decoration-line: none !important;
+  }
+
+  .opacity-50 {
+    opacity: .5;
+  }
+
+  .shadow {
+    --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, #0000001a), 0 1px 2px -1px var(--tw-shadow-color, #0000001a);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\\[inset_0_1px_0_0_var\\(--kumo-button-emphasis-bg\\)\\] {
+    --tw-shadow: inset 0 1px 0 0 var(--tw-shadow-color, var(--kumo-button-emphasis-bg));
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-none {
+    --tw-shadow: 0 0 #0000;
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-xs {
+    --tw-shadow: 0 1px 2px 0 var(--tw-shadow-color, #0000000d);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .ring {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .ring-\\(--kumo-button-emphasis-ring\\) {
+    --tw-ring-color: var(--kumo-button-emphasis-ring);
+  }
+
+  .ring-kumo-danger\\/50 {
+    --tw-ring-color: color-mix(in srgb, light-dark(var(--color-red-500, oklch(63.7% .237 25.331)), var(--color-red-600, oklch(57.7% .245 27.325))) 50%, transparent);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .ring-kumo-danger\\/50 {
+      --tw-ring-color: color-mix(in oklab, var(--color-kumo-danger) 50%, transparent);
+    }
+  }
+
+  .ring-kumo-fill {
+    --tw-ring-color: var(--color-kumo-fill);
+  }
+
+  .ring-kumo-focus\\/20 {
+    --tw-ring-color: color-mix(in srgb, light-dark(var(--color-kumo-neutral-950, oklch(15% 0 0)), var(--color-kumo-neutral-150, oklch(93.5% 0 0))) 20%, transparent);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .ring-kumo-focus\\/20 {
+      --tw-ring-color: color-mix(in oklab, var(--color-kumo-focus) 20%, transparent);
+    }
+  }
+
+  .ring-kumo-hairline {
+    --tw-ring-color: var(--color-kumo-hairline);
+  }
+
+  .ring-kumo-info\\/50 {
+    --tw-ring-color: color-mix(in srgb, light-dark(var(--color-blue-500, oklch(68.5% .169 237.323)), var(--color-blue-500, oklch(68.5% .169 237.323))) 50%, transparent);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .ring-kumo-info\\/50 {
+      --tw-ring-color: color-mix(in oklab, var(--color-kumo-info) 50%, transparent);
+    }
+  }
+
+  .ring-kumo-line {
+    --tw-ring-color: var(--color-kumo-line);
+  }
+
+  .ring-kumo-warning\\/50 {
+    --tw-ring-color: light-dark(#fa890080, #db680980);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .ring-kumo-warning\\/50 {
+      --tw-ring-color: color-mix(in oklab, var(--color-kumo-warning) 50%, transparent);
+    }
+  }
+
+  .outline {
+    outline-style: var(--tw-outline-style);
+    outline-width: 1px;
+  }
+
+  .filter {
+    filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
+  }
+
+  .transition {
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+
+  .transition-colors {
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+
+  .select-none {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .select-text {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  @media (hover: hover) {
+    :is(:where(.group):hover .group-hover\\:from-\\(--kumo-button-emphasis-bg\\)) {
+      --tw-gradient-from: var(--kumo-button-emphasis-bg);
+      --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+    }
+
+    .hover\\:bg-kumo-contrast\\/10:hover {
+      background-color: color-mix(in srgb, light-dark(var(--color-kumo-neutral-975, oklch(8.5% 0 0)), var(--color-kumo-neutral-25, oklch(98.5% 0 0))) 10%, transparent);
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\\:bg-kumo-contrast\\/10:hover {
+        background-color: color-mix(in oklab, var(--color-kumo-contrast) 10%, transparent);
+      }
+    }
+
+    .hover\\:bg-kumo-danger\\/10:hover {
+      background-color: color-mix(in srgb, light-dark(var(--color-red-500, oklch(63.7% .237 25.331)), var(--color-red-600, oklch(57.7% .245 27.325))) 10%, transparent);
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\\:bg-kumo-danger\\/10:hover {
+        background-color: color-mix(in oklab, var(--color-kumo-danger) 10%, transparent);
+      }
+    }
+
+    .hover\\:bg-kumo-info\\/10:hover {
+      background-color: color-mix(in srgb, light-dark(var(--color-blue-500, oklch(68.5% .169 237.323)), var(--color-blue-500, oklch(68.5% .169 237.323))) 10%, transparent);
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\\:bg-kumo-info\\/10:hover {
+        background-color: color-mix(in oklab, var(--color-kumo-info) 10%, transparent);
+      }
+    }
+
+    .hover\\:bg-kumo-tint:hover {
+      background-color: var(--color-kumo-tint);
+    }
+
+    .hover\\:bg-kumo-warning\\/10:hover {
+      background-color: light-dark(#fa89001a, #db68091a);
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\\:bg-kumo-warning\\/10:hover {
+        background-color: color-mix(in oklab, var(--color-kumo-warning) 10%, transparent);
+      }
+    }
+
+    .hover\\:\\!text-inherit:hover {
+      color: inherit !important;
+    }
+
+    .hover\\:\\!ring-kumo-danger\\/50:hover {
+      --tw-ring-color: color-mix(in srgb, light-dark(var(--color-red-500, oklch(63.7% .237 25.331)), var(--color-red-600, oklch(57.7% .245 27.325))) 50%, transparent) !important;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\\:\\!ring-kumo-danger\\/50:hover {
+        --tw-ring-color: color-mix(in oklab, var(--color-kumo-danger) 50%, transparent) !important;
+      }
+    }
+
+    .hover\\:\\!ring-kumo-focus\\/20:hover {
+      --tw-ring-color: color-mix(in srgb, light-dark(var(--color-kumo-neutral-950, oklch(15% 0 0)), var(--color-kumo-neutral-150, oklch(93.5% 0 0))) 20%, transparent) !important;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\\:\\!ring-kumo-focus\\/20:hover {
+        --tw-ring-color: color-mix(in oklab, var(--color-kumo-focus) 20%, transparent) !important;
+      }
+    }
+
+    .hover\\:\\!ring-kumo-info\\/50:hover {
+      --tw-ring-color: color-mix(in srgb, light-dark(var(--color-blue-500, oklch(68.5% .169 237.323)), var(--color-blue-500, oklch(68.5% .169 237.323))) 50%, transparent) !important;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\\:\\!ring-kumo-info\\/50:hover {
+        --tw-ring-color: color-mix(in oklab, var(--color-kumo-info) 50%, transparent) !important;
+      }
+    }
+
+    .hover\\:\\!ring-kumo-warning\\/50:hover {
+      --tw-ring-color: light-dark(#fa890080, #db680980) !important;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\\:\\!ring-kumo-warning\\/50:hover {
+        --tw-ring-color: color-mix(in oklab, var(--color-kumo-warning) 50%, transparent) !important;
+      }
+    }
+
+    .not-disabled\\:hover\\:bg-kumo-tint:not(:disabled):hover {
+      background-color: var(--color-kumo-tint);
+    }
+
+    .not-disabled\\:hover\\:\\!text-kumo-danger:not(:disabled):hover {
+      color: var(--text-color-kumo-danger) !important;
+    }
+
+    .not-disabled\\:hover\\:text-kumo-strong:not(:disabled):hover {
+      color: var(--text-color-kumo-strong);
+    }
+
+    .not-disabled\\:hover\\:ring-kumo-danger\\/30:not(:disabled):hover {
+      --tw-ring-color: color-mix(in srgb, light-dark(var(--color-red-500, oklch(63.7% .237 25.331)), var(--color-red-600, oklch(57.7% .245 27.325))) 30%, transparent);
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .not-disabled\\:hover\\:ring-kumo-danger\\/30:not(:disabled):hover {
+        --tw-ring-color: color-mix(in oklab, var(--color-kumo-danger) 30%, transparent);
+      }
+    }
+
+    .not-disabled\\:hover\\:ring-kumo-focus\\/25:not(:disabled):hover {
+      --tw-ring-color: color-mix(in srgb, light-dark(var(--color-kumo-neutral-950, oklch(15% 0 0)), var(--color-kumo-neutral-150, oklch(93.5% 0 0))) 25%, transparent);
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .not-disabled\\:hover\\:ring-kumo-focus\\/25:not(:disabled):hover {
+        --tw-ring-color: color-mix(in oklab, var(--color-kumo-focus) 25%, transparent);
+      }
+    }
+  }
+
+  .focus\\:ring-\\(--kumo-button-emphasis-ring\\):focus {
+    --tw-ring-color: var(--kumo-button-emphasis-ring);
+  }
+
+  .focus\\:ring-kumo-focus\\/50:focus {
+    --tw-ring-color: color-mix(in srgb, light-dark(var(--color-kumo-neutral-950, oklch(15% 0 0)), var(--color-kumo-neutral-150, oklch(93.5% 0 0))) 50%, transparent);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .focus\\:ring-kumo-focus\\/50:focus {
+      --tw-ring-color: color-mix(in oklab, var(--color-kumo-focus) 50%, transparent);
+    }
+  }
+
+  .focus\\:outline-hidden:focus {
+    --tw-outline-style: none;
+    outline-style: none;
+  }
+
+  @media (forced-colors: active) {
+    .focus\\:outline-hidden:focus {
+      outline-offset: 2px;
+      outline: 2px solid #0000;
+    }
+  }
+
+  .focus-visible\\:ring-2:focus-visible {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .focus-visible\\:ring-\\(--kumo-button-emphasis-ring\\):focus-visible {
+    --tw-ring-color: var(--kumo-button-emphasis-ring);
+  }
+
+  .focus-visible\\:ring-kumo-brand:focus-visible {
+    --tw-ring-color: var(--color-kumo-brand);
+  }
+
+  .active\\:ring-\\(--kumo-button-emphasis-ring\\):active {
+    --tw-ring-color: var(--kumo-button-emphasis-ring);
+  }
+
+  .disabled\\:cursor-not-allowed:disabled {
+    cursor: not-allowed;
+  }
+
+  .disabled\\:bg-kumo-base\\/50:disabled {
+    background-color: color-mix(in srgb, light-dark(var(--color-white, #fff), var(--color-kumo-neutral-925, oklch(17% 0 0))) 50%, transparent);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .disabled\\:bg-kumo-base\\/50:disabled {
+      background-color: color-mix(in oklab, var(--color-kumo-base) 50%, transparent);
+    }
+  }
+
+  .disabled\\:\\!text-kumo-danger\\/70:disabled {
+    color: color-mix(in srgb, light-dark(var(--color-red-700, oklch(50.5% .213 27.518)), var(--color-red-400, oklch(70.4% .191 22.216))) 70%, transparent) !important;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .disabled\\:\\!text-kumo-danger\\/70:disabled {
+      color: color-mix(in oklab, var(--text-color-kumo-danger) 70%, transparent) !important;
+    }
+  }
+
+  .disabled\\:\\!text-kumo-default\\/70:disabled {
+    color: color-mix(in srgb, light-dark(var(--color-neutral-900, oklch(21% .006 285.885)), var(--color-neutral-100, oklch(97% 0 0))) 70%, transparent) !important;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .disabled\\:\\!text-kumo-default\\/70:disabled {
+      color: color-mix(in oklab, var(--text-color-kumo-default) 70%, transparent) !important;
+    }
+  }
+
+  .disabled\\:text-kumo-subtle:disabled {
+    color: var(--text-color-kumo-subtle);
+  }
+
+  .disabled\\:opacity-50:disabled {
+    opacity: .5;
+  }
+
+  .data-\\[state\\=open\\]\\:bg-kumo-base[data-state="open"] {
+    background-color: var(--color-kumo-base);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .motion-reduce\\:animate-none {
+      animation: none;
+    }
+  }
+
+  .\\[\\&_\\[data-kumo-component\\=Link\\]\\]\\:inline [data-kumo-component="Link"] {
+    display: inline;
+  }
+
+  .\\[\\&\\>svg\\]\\:size-3 > svg {
+    width: calc(var(--spacing) * 3);
+    height: calc(var(--spacing) * 3);
+  }
+
+  a:hover .\\[a\\:hover_\\&\\]\\:ring {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  a:hover .\\[a\\:hover_\\&\\]\\:ring-current {
+    --tw-ring-color: currentcolor;
+  }
+}
+
+:root {
+  --svelte-orange: oklch(63.85% .1991 34.99);
+}
+
+:where(a[href], button, input[type="button"], input[type="checkbox"], input[type="radio"], input[type="submit"], input[type="reset"], label[for], select, summary, [role="button"], [role="link"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="tab"], [role="checkbox"], [role="radio"], [role="switch"]):where([data-kumo-component], [data-kumo-part]):where(:not(:disabled)):where(:not([disabled])):where(:not([aria-disabled="true"])):where(:not([data-disabled])) {
+  cursor: pointer;
+}
+
+@property --fade-left-n {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --fade-right-n {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@keyframes scroll-fade-x-left {
+  from {
+    --fade-left-n: 0;
+  }
+
+  to {
+    --fade-left-n: 1;
+  }
+}
+
+@keyframes scroll-fade-x-right {
+  from {
+    --fade-right-n: 1;
+  }
+
+  to {
+    --fade-right-n: 0;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  [data-overflowing] {
+    -webkit-mask-image: linear-gradient(var(--scroll-fade-direction, to right), transparent, white calc(var(--fade-left-n) * var(--scroll-fade-width, 3rem)), white calc(100% - var(--fade-right-n) * var(--scroll-fade-width, 3rem)), transparent);
+    -webkit-mask-image: linear-gradient(var(--scroll-fade-direction, to right), transparent, white calc(var(--fade-left-n) * var(--scroll-fade-width, 3rem)), white calc(100% - var(--fade-right-n) * var(--scroll-fade-width, 3rem)), transparent);
+    mask-image: linear-gradient(var(--scroll-fade-direction, to right), transparent, white calc(var(--fade-left-n) * var(--scroll-fade-width, 3rem)), white calc(100% - var(--fade-right-n) * var(--scroll-fade-width, 3rem)), transparent);
+    animation-name: scroll-fade-x-left, scroll-fade-x-right;
+    animation-timing-function: linear, linear;
+    animation-timeline: scroll(self x);
+    animation-range: 0 var(--scroll-fade-range, 3rem), calc(100% - var(--scroll-fade-range, 3rem)) 100%;
+    animation-fill-mode: both;
+  }
+}
+
+.kumo-tabs-list {
+  overscroll-behavior-x: contain;
+}
+
+.kumo-tabs-list:dir(rtl) {
+  --scroll-fade-direction: to left;
+}
+
+@supports (animation-timeline: scroll()) {
+  .kumo-tabs-list {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .kumo-tabs-list::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.occ-root {
+  --occ-lamp: var(--state-light-active-color, #f2b233);
+  --occ-lamp-glow: var(--occ-lamp);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .occ-root {
+    --occ-lamp-glow: color-mix(in srgb, var(--occ-lamp) 45%, transparent);
+  }
+}
+
+.occ-root {
+  --occ-time-column: 6.75rem;
+  --occ-lamp-column: 1.5rem;
+  --color-kumo-canvas: var(--primary-background-color, #fafafa);
+  --color-kumo-base: var(--card-background-color, #fff);
+  --color-kumo-control: var(--card-background-color, #fff);
+  --color-kumo-elevated: var(--primary-text-color, #212121);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .occ-root {
+    --color-kumo-elevated: color-mix(in srgb,
+    var(--primary-text-color, #212121) 3%,
+    var(--card-background-color, #fff));
+  }
+}
+
+.occ-root {
+  --color-kumo-recessed: var(--secondary-background-color, #e5e5e5);
+  --color-kumo-tint: var(--primary-text-color, #212121);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .occ-root {
+    --color-kumo-tint: color-mix(in srgb,
+    var(--primary-text-color, #212121) 6%,
+    var(--card-background-color, #fff));
+  }
+}
+
+.occ-root {
+  --color-kumo-fill: var(--primary-text-color, #212121);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .occ-root {
+    --color-kumo-fill: color-mix(in srgb,
+    var(--primary-text-color, #212121) 9%,
+    var(--card-background-color, #fff));
+  }
+}
+
+.occ-root {
+  --color-kumo-brand: var(--primary-color, #03a9f4);
+  --color-kumo-brand-hover: var(--primary-color, #03a9f4);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .occ-root {
+    --color-kumo-brand-hover: color-mix(in oklch,
+    var(--primary-color, #03a9f4),
+    black 12%);
+  }
+}
+
+.occ-root {
+  --color-kumo-line: var(--divider-color, #0000001f);
+  --color-kumo-hairline: var(--divider-color, #0000001f);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .occ-root {
+    --color-kumo-hairline: color-mix(in srgb,
+    var(--divider-color, #0000001f) 70%,
+    transparent);
+  }
+}
+
+.occ-root {
+  --color-kumo-focus: var(--primary-color, #03a9f4);
+  --color-kumo-danger: var(--error-color, #db4437);
+  --color-kumo-danger-tint: var(--error-color, #db4437);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .occ-root {
+    --color-kumo-danger-tint: color-mix(in srgb,
+    var(--error-color, #db4437) 12%,
+    transparent);
+  }
+}
+
+.occ-root {
+  --color-kumo-warning: var(--warning-color, #ffa600);
+  --color-kumo-warning-tint: var(--warning-color, #ffa600);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .occ-root {
+    --color-kumo-warning-tint: color-mix(in srgb,
+    var(--warning-color, #ffa600) 12%,
+    transparent);
+  }
+}
+
+.occ-root {
+  --color-kumo-success: var(--success-color, #43a047);
+  --color-kumo-success-tint: var(--success-color, #43a047);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .occ-root {
+    --color-kumo-success-tint: color-mix(in srgb,
+    var(--success-color, #43a047) 14%,
+    transparent);
+  }
+}
+
+.occ-root {
+  --color-kumo-info: var(--info-color, #039be5);
+  --color-kumo-info-tint: var(--info-color, #039be5);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .occ-root {
+    --color-kumo-info-tint: color-mix(in srgb,
+    var(--info-color, #039be5) 12%,
+    transparent);
+  }
+}
+
+.occ-root {
+  --text-color-kumo-default: var(--primary-text-color, #212121);
+  --text-color-kumo-strong: var(--primary-text-color, #212121);
+  --text-color-kumo-subtle: var(--secondary-text-color, #727272);
+  --text-color-kumo-inverse: var(--text-primary-color, #fff);
+  --text-color-kumo-brand: var(--primary-color, #03a9f4);
+  --text-color-kumo-link: var(--primary-color, #03a9f4);
+  --text-color-kumo-danger: var(--error-color, #db4437);
+  --text-color-kumo-warning: var(--warning-color, #ffa600);
+  --text-color-kumo-success: var(--success-color, #43a047);
+  --text-color-kumo-info: var(--info-color, #039be5);
+  display: contents;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, :before, :after {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
+
+main {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 1.75rem 2rem 4rem;
+}
+
+.panel-header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+}
+
+.panel-title {
+  align-items: center;
+  gap: .75rem;
+  min-width: 0;
+  display: flex;
+}
+
+.panel-title h1 {
+  overflow-wrap: anywhere;
+  font-size: 1.375rem;
+  line-height: 1.3;
+}
+
+nav {
+  background: var(--color-kumo-recessed);
+  box-shadow: inset 0 0 0 1px var(--color-kumo-hairline);
+  border-radius: .625rem;
+  gap: 2px;
+  padding: 3px;
+  display: inline-flex;
+}
+
+nav button, nav button:not([data-kumo-part]) {
+  min-height: 2rem;
+  box-shadow: none;
+  color: var(--text-color-kumo-subtle);
+  background: none;
+  border-radius: .5rem;
+  padding: 0 .875rem;
+  font-weight: 500;
+}
+
+nav button:not(:disabled):hover {
+  color: var(--text-color-kumo-default);
+  background: none;
+}
+
+nav button[aria-current="page"], nav button[aria-current="page"]:not(:disabled):hover {
+  background: var(--color-kumo-base);
+  color: var(--text-color-kumo-strong);
+  box-shadow: 0 0 0 1px var(--color-kumo-line), 0 1px 2px #00000014;
+}
+
+nav button.tab-warning:after {
+  content: "";
+  background: var(--color-kumo-warning);
+  border-radius: 999px;
+  width: .375rem;
+  height: .375rem;
+}
+
+.toolbar {
+  z-index: 2;
+  background: var(--color-kumo-canvas);
+  gap: .5rem;
+  padding: .75rem 0;
+  display: flex;
+  position: sticky;
+  top: 0;
+}
+
+.banner {
+  background: var(--color-kumo-info-tint);
+  color: var(--text-color-kumo-default);
+  overflow-wrap: anywhere;
+  border-radius: .5rem;
+  margin: 0 0 1rem;
+  padding: .625rem .875rem;
+}
+
+.banner.unsaved {
+  background: var(--color-kumo-warning-tint);
+  box-shadow: inset 3px 0 0 var(--color-kumo-warning);
+  font-weight: 500;
+}
+
+#secondary-nav:empty, #issues:empty {
+  display: none;
+}
+
+#secondary-nav {
+  margin-bottom: 1rem;
+}
+
+#issues {
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: 1rem;
+  display: flex;
+}
+
+#issues > p, #issues > button {
+  min-height: 0;
+  box-shadow: none;
+  background: var(--color-kumo-danger-tint);
+  color: var(--text-color-kumo-danger);
+  text-align: left;
+  border-radius: .5rem;
+  margin: 0;
+  padding: .5rem .75rem;
+  font-weight: 400;
+}
+
+#issues > .hint, #issues > .entity-conflict-message {
+  background: var(--color-kumo-warning-tint);
+  color: var(--text-color-kumo-default);
+}
+
+.text-button, .text-button:not([data-kumo-part]) {
+  min-height: 2rem;
+  box-shadow: none;
+  color: var(--text-color-kumo-link);
+  background: none;
+  padding: 0 .375rem;
+}
+
+.text-button:not(:disabled):hover {
+  background: var(--color-kumo-tint);
+}
+
+.danger {
+  color: var(--text-color-kumo-danger);
+}
+
+.icon-button, .icon-button:not([data-kumo-part]) {
+  width: 2.25rem;
+  box-shadow: none;
+  color: var(--text-color-kumo-subtle);
+  background: none;
+  padding: 0;
+}
+
+.icon-button:not(:disabled):hover {
+  color: var(--text-color-kumo-default);
+}
+
+.icon-button svg {
+  fill: currentColor;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+section {
+  background: var(--color-kumo-base);
+  min-width: 0;
+  box-shadow: 0 0 0 1px var(--color-kumo-line), 0 1px 2px #0000000a;
+  border-radius: .75rem;
+  margin: 0 0 1.25rem;
+  padding: 1.25rem;
+}
+
+section > h2:first-child {
+  margin-bottom: .25rem;
+}
+
+.field {
+  flex-direction: column;
+  gap: .375rem;
+  max-width: 44rem;
+  margin: .875rem 0;
+  display: flex;
+}
+
+.field input, .field select, .field textarea {
+  width: 100%;
+}
+
+.field textarea {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+}
+
+.field > label, .field-label-row label {
+  color: var(--text-color-kumo-default);
+  font-size: 13px;
+}
+
+.field-label-row {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem .75rem;
+  display: flex;
+}
+
+.field-label-row .text-button {
+  min-height: 1.5rem;
+  padding: 0;
+  font-size: 13px;
+}
+
+.table-wrap {
+  overflow: auto;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+
+th, td {
+  text-align: left;
+  border-bottom: 1px solid var(--color-kumo-hairline);
+  overflow-wrap: anywhere;
+  max-width: 300px;
+  padding: .5rem .625rem;
+}
+
+th {
+  white-space: nowrap;
+  color: var(--text-color-kumo-subtle);
+  font-weight: 500;
+}
+
+.step-list {
+  --step-tree-indent: var(--occ-lamp-column);
+  background: var(--color-kumo-base);
+  min-width: 0;
+  box-shadow: 0 0 0 1px var(--color-kumo-line), 0 1px 2px #0000000a;
+  border-radius: .75rem;
+  flex-direction: column;
+  display: flex;
+  overflow: hidden;
+}
+
+.step-tree-item {
+  min-width: 0;
+  position: relative;
+}
+
+.step-tree-item + .step-tree-item {
+  border-top: 1px solid var(--color-kumo-hairline);
+}
+
+.step-tree-connectors {
+  z-index: 1;
+  pointer-events: none;
+  color: color-mix(in srgb, light-dark(var(--color-neutral-500, oklch(55.6% 0 0)), var(--color-neutral-400, oklch(70.8% 0 0))) 55%, transparent);
+  position: absolute;
+  inset: 0;
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .step-tree-connectors {
+    color: color-mix(in srgb, var(--text-color-kumo-subtle) 55%, transparent);
+  }
+}
+
+.step-tree-connectors {
+  --rail-x: calc(1rem + var(--occ-time-column) + .75rem);
+}
+
+.step-tree-line, .step-tree-stem {
+  left: calc(var(--rail-x) + (var(--level) + .5) * var(--step-tree-indent));
+  border-left: 1.5px solid;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.step-tree-line.step-tree-last {
+  bottom: calc(100% - 1.5rem);
+}
+
+.step-tree-branch:after {
+  content: "";
+  width: calc(var(--step-tree-indent) * .5 + .125rem);
+  border-top: 1.5px solid;
+  position: absolute;
+  top: 1.5rem;
+  left: 0;
+}
+
+.step-tree-stem {
+  top: 2rem;
+  bottom: 0;
+}
+
+.step-card {
+  background: none;
+  min-width: 0;
+  position: relative;
+}
+
+.step-row, .step-row:not([data-kumo-part]) {
+  grid-template-columns: var(--occ-time-column) calc(var(--occ-lamp-column) * (var(--depth) + 1)) minmax(0, 1fr) auto;
+  width: 100%;
+  min-height: 4.25rem;
+  box-shadow: none;
+  text-align: left;
+  background: none;
+  border-radius: 0;
+  align-items: start;
+  column-gap: .75rem;
+  padding: .875rem 1rem;
+  font-weight: 400;
+  transition: background-color .12s;
+  display: grid;
+}
+
+.step-row:not(:disabled):hover {
+  background: var(--color-kumo-elevated);
+}
+
+.step-row:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.step-row[aria-expanded="true"] {
+  background: var(--color-kumo-elevated);
+  box-shadow: inset 0 -1px 0 var(--color-kumo-hairline);
+}
+
+.step-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-direction: column;
+  padding-top: .0625rem;
+  display: flex;
+}
+
+.step-time-primary {
+  color: var(--text-color-kumo-strong);
+  align-items: center;
+  gap: .25rem;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  display: inline-flex;
+}
+
+.step-time-primary ha-icon {
+  --mdc-icon-size: 15px;
+  color: var(--text-color-kumo-subtle);
+}
+
+.step-time-secondary {
+  color: var(--text-color-kumo-subtle);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.step-time[data-kind="after"] .step-time-primary {
+  color: var(--text-color-kumo-default);
+  font-weight: 500;
+}
+
+.step-lamp {
+  z-index: 2;
+  width: var(--occ-lamp-column);
+  justify-self: end;
+  place-items: center;
+  height: 1.25rem;
+  display: grid;
+  position: relative;
+}
+
+.step-lamp:before {
+  content: "";
+  background: var(--color-kumo-base);
+  width: .625rem;
+  height: .75rem;
+  box-shadow: inset 0 0 0 1.5px var(--text-color-kumo-subtle);
+  border-radius: 2px;
+}
+
+.step-lamp[data-lamp="on"]:before {
+  background: var(--occ-lamp);
+  box-shadow: 0 0 0 3px var(--occ-lamp), 0 0 14px 2px var(--occ-lamp-glow);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .step-lamp[data-lamp="on"]:before {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--occ-lamp) 22%, transparent), 0 0 14px 2px var(--occ-lamp-glow);
+  }
+}
+
+.step-lamp[data-lamp="mixed"]:before {
+  background: linear-gradient(to bottom, var(--occ-lamp) 0 50%, var(--color-kumo-base) 50%);
+  box-shadow: inset 0 0 0 1.5px var(--occ-lamp);
+}
+
+.step-disabled .step-lamp:before {
+  box-shadow: inset 0 0 0 1.5px var(--color-kumo-line);
+  background: none;
+}
+
+.step-row-content {
+  flex-direction: column;
+  gap: .125rem;
+  min-width: 0;
+  display: flex;
+}
+
+.step-row-heading {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  display: flex;
+}
+
+.step-row strong {
+  color: var(--text-color-kumo-strong);
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.step-row-content .hint {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.step-row-aside {
+  align-items: center;
+  gap: .5rem;
+  padding-top: .125rem;
+  display: flex;
+}
+
+.step-row-days {
+  color: var(--text-color-kumo-subtle);
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.step-chevron {
+  --mdc-icon-size: 18px;
+  color: var(--text-color-kumo-subtle);
+  transition: transform .15s;
+}
+
+.step-row[aria-expanded="true"] .step-chevron {
+  transform: rotate(90deg);
+}
+
+.step-status-badge {
+  background: var(--color-kumo-fill);
+  color: var(--text-color-kumo-subtle);
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: .0625rem .5rem;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.step-card.step-disabled .step-row strong, .step-card.step-disabled .step-time-primary {
+  color: var(--text-color-kumo-subtle);
+}
+
+.step-card.step-warning {
+  background: var(--color-kumo-warning-tint);
+  box-shadow: inset 3px 0 0 var(--color-kumo-warning);
+}
+
+.step-card.step-warning .step-row:not(:disabled):hover {
+  background: light-dark(#fa890014, #db680914);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .step-card.step-warning .step-row:not(:disabled):hover {
+    background: color-mix(in srgb, var(--color-kumo-warning) 8%, transparent);
+  }
+}
+
+.step-row-warning {
+  color: var(--text-color-kumo-default);
+  overflow-wrap: anywhere;
+  align-items: flex-start;
+  gap: .375rem;
+  margin-top: .25rem;
+  font-size: 13px;
+  display: flex;
+}
+
+.step-row-warning ha-icon {
+  --mdc-icon-size: 16px;
+  color: var(--color-kumo-warning);
+  flex-shrink: 0;
+  margin-top: .0625rem;
+}
+
+.step-warning-message {
+  display: block;
+}
+
+.entity-conflict {
+  background: var(--color-kumo-warning-tint);
+  box-shadow: inset 3px 0 0 var(--color-kumo-warning);
+}
+
+.entity-conflict-message {
+  color: var(--text-color-kumo-warning);
+  overflow-wrap: anywhere;
+}
+
+.ledger-footer {
+  border-top: 1px solid var(--color-kumo-hairline);
+  background: var(--color-kumo-elevated);
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .75rem 1rem;
+  display: flex;
+}
+
+.step-empty {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 2.5rem 2rem;
+  display: flex;
+}
+
+.step-empty h2 {
+  font-size: 1.25rem;
+}
+
+.step-empty p {
+  max-width: 34rem;
+  margin: 0;
+}
+
+.empty-steps {
+  color: var(--text-color-kumo-subtle);
+  font-size: 13px;
+}
+
+.activity-add-buttons {
+  flex-wrap: wrap;
+  gap: .5rem;
+  display: flex;
+}
+
+.activity-intro {
+  margin: 0 0 1rem;
+}
+
+.activity-intro h2 {
+  font-size: 1rem;
+}
+
+.activity-intro p {
+  max-width: 68ch;
+  margin: .25rem 0 0;
+  font-size: 13px;
+}
+
+.page-heading {
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.5rem;
+  margin: 0 0 1.25rem;
+  display: flex;
+}
+
+.step-editor, section.step-editor {
+  z-index: 2;
+  padding: 1.25rem 1.5rem 1.25rem calc(1rem + var(--occ-time-column) + .75rem + var(--occ-lamp-column) + .75rem);
+  background: var(--color-kumo-elevated);
+  box-shadow: none;
+  border-radius: 0;
+  margin: 0;
+  position: relative;
+}
+
+#view > .step-editor, #view > section.step-editor {
+  background: var(--color-kumo-base);
+  box-shadow: 0 0 0 1px var(--color-kumo-line), 0 1px 2px #0000000a;
+  border-radius: .75rem;
+  padding: 1.5rem;
+}
+
+.step-editor h3 {
+  color: var(--text-color-kumo-subtle);
+  margin: 0 0 .75rem;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.step-editor h4 {
+  margin: 1rem 0 .5rem;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.step-editor h3:not(:first-child), .step-editor :not(.editor-sections) > div + h3 {
+  margin-top: 1.75rem;
+}
+
+.step-editor .field {
+  margin: .75rem 0;
+}
+
+.step-editor .error {
+  font-size: 13px;
+}
+
+.step-editor .step-name-editor .field {
+  max-width: none;
+  margin: 0 0 1.25rem;
+}
+
+.step-editor .step-name-editor input {
+  min-height: 2.75rem;
+  padding: .5rem .75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.step-editor .editor-sections {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem;
+  display: grid;
+}
+
+.step-editor .editor-sections > div {
+  min-width: 0;
+}
+
+.entity-native-selector {
+  width: 100%;
+  display: block;
+}
+
+.builder-footer {
+  border-top: 1px solid var(--color-kumo-hairline);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  display: flex;
+}
+
+.builder-footer > button:first-child {
+  margin-right: auto;
+}
+
+.step-editor-actions {
+  flex-wrap: wrap;
+  gap: .5rem;
+  display: flex;
+}
+
+.builder-footer .step-editor-actions {
+  margin-top: 0;
+}
+
+.source-picker {
+  position: relative;
+}
+
+.source-picker ha-generic-picker {
+  width: 100%;
+  display: block;
+}
+
+.timing-options {
+  border: 0;
+  margin: 0 0 .75rem;
+  padding: 0;
+}
+
+.timing-option-row {
+  background: var(--color-kumo-recessed);
+  max-width: 100%;
+  box-shadow: inset 0 0 0 1px var(--color-kumo-hairline);
+  border-radius: .625rem;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 3px;
+  display: inline-grid;
+}
+
+.timing-option {
+  min-height: 2rem;
+  color: var(--text-color-kumo-subtle);
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: .5rem;
+  justify-content: center;
+  align-items: center;
+  padding: 0 .875rem;
+  font-weight: 500;
+  display: flex;
+  position: relative;
+}
+
+.timing-options input[type="radio"] {
+  border-radius: inherit;
+  width: 100%;
+  height: 100%;
+  box-shadow: none;
+  opacity: 0;
+  background: none;
+  position: absolute;
+  inset: 0;
+}
+
+.timing-option:has(input:checked) {
+  background: var(--color-kumo-base);
+  color: var(--text-color-kumo-strong);
+  box-shadow: 0 0 0 1px var(--color-kumo-line), 0 1px 2px #00000014;
+}
+
+.timing-option:has(input:focus-visible) {
+  outline: 2px solid var(--color-kumo-focus);
+  outline-offset: 1px;
+}
+
+.timing-readout {
+  background: var(--color-kumo-tint);
+  color: var(--text-color-kumo-default);
+  border-radius: .5rem;
+  align-items: flex-start;
+  gap: .5rem;
+  margin: 1rem 0 0;
+  padding: .625rem .75rem;
+  font-size: 13px;
+  display: flex;
+}
+
+.timing-readout ha-icon {
+  --mdc-icon-size: 16px;
+  color: var(--text-color-kumo-subtle);
+  flex-shrink: 0;
+  margin-top: .0625rem;
+}
+
+.step-actions-menu {
+  background: var(--color-kumo-base);
+  width: 15rem;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  color: var(--text-color-kumo-default);
+  box-shadow: 0 0 0 1px var(--color-kumo-line), 0 8px 24px #0000002e;
+  border: 0;
+  border-radius: .625rem;
+  margin: 0;
+  padding: .375rem;
+  position: fixed;
+  inset: auto;
+  overflow: auto;
+}
+
+.step-actions-menu button, .step-actions-menu button:not([data-kumo-part]) {
+  width: 100%;
+  min-height: 2rem;
+  box-shadow: none;
+  text-align: left;
+  background: none;
+  border-radius: .375rem;
+  justify-content: flex-start;
+  padding: 0 .625rem;
+  font-weight: 400;
+  display: flex;
+}
+
+.step-actions-menu button:not(:disabled):hover, .step-actions-menu button:focus-visible {
+  background: var(--color-kumo-tint);
+}
+
+.step-actions-menu [role="separator"] {
+  border-top: 1px solid var(--color-kumo-hairline);
+  margin: .375rem .5rem;
+}
+
+.step-exit-dialog, .step-delete-dialog, .step-advanced-dialog {
+  background: var(--color-kumo-base);
+  width: 28rem;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  color: var(--text-color-kumo-default);
+  box-shadow: 0 0 0 1px var(--color-kumo-line), 0 16px 40px #0000003d;
+  border: 0;
+  border-radius: .75rem;
+  margin: auto;
+  padding: 1.5rem;
+  overflow: auto;
+}
+
+.step-exit-dialog::backdrop, .step-delete-dialog::backdrop, .step-advanced-dialog::backdrop {
+  background: #0006;
+}
+
+.step-exit-dialog h2, .step-delete-dialog h2, .step-advanced-dialog h2 {
+  margin: 0 0 .5rem;
+}
+
+.step-delete-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+  margin-top: 1.5rem;
+  display: flex;
+}
+
+.step-weekdays {
+  padding: .75rem 0;
+}
+
+.step-weekday-presets {
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: 1rem;
+  display: flex;
+}
+
+.step-weekday-presets button[aria-pressed="true"] {
+  background: var(--color-kumo-info-tint);
+  box-shadow: 0 0 0 1px var(--color-kumo-brand);
+  color: var(--text-color-kumo-brand);
+}
+
+.step-weekday-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  display: grid;
+}
+
+.step-weekday-option {
+  cursor: pointer;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.25rem;
+  display: flex;
+}
+
+@media (max-width: 900px) {
+  .step-editor .editor-sections {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+
+  .step-editor .editor-sections > div + div {
+    border-top: 1px solid var(--color-kumo-hairline);
+    padding-top: 1.25rem;
+  }
+
+  .step-editor, section.step-editor {
+    padding-left: 1.5rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .occ-root {
+    --occ-time-column: 5.5rem;
+    --occ-lamp-column: 1.125rem;
+  }
+
+  main {
+    padding: 1rem .75rem 3rem;
+  }
+
+  .panel-header {
+    margin-bottom: 1rem;
+  }
+
+  nav {
+    width: 100%;
+    display: flex;
+  }
+
+  nav button, nav button:not([data-kumo-part]) {
+    flex: 1;
+    padding: 0 .5rem;
+  }
+
+  section {
+    padding: 1rem;
+  }
+
+  .step-row, .step-row:not([data-kumo-part]) {
+    column-gap: .5rem;
+    padding: .75rem;
+  }
+
+  .step-tree-connectors {
+    --rail-x: calc(.75rem + var(--occ-time-column) + .5rem);
+  }
+
+  .step-time-primary {
+    font-size: 14px;
+  }
+
+  .step-row-days {
+    display: none;
+  }
+
+  .step-editor, section.step-editor, #view > .step-editor, #view > section.step-editor {
+    padding: 1rem;
+  }
+
+  .builder-footer {
+    gap: .375rem;
+  }
+
+  .step-empty {
+    padding: 1.5rem 1.25rem;
+  }
+
+  .ledger-footer {
+    padding: .75rem;
+  }
+}
+
+.settings-heading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem 1rem;
+  margin-bottom: .25rem;
+  display: flex;
+}
+
+.settings-heading h2 {
+  margin: 0;
+}
+
+.setting-row {
+  border-top: 1px solid var(--color-kumo-hairline);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+  align-items: center;
+  gap: .5rem 2rem;
+  margin: 0;
+  padding: 1rem 0;
+  font-weight: 400;
+  display: grid;
+}
+
+.settings-heading + .setting-row {
+  border-top: 0;
+}
+
+label.setting-row {
+  cursor: pointer;
+}
+
+label.setting-row > input.switch {
+  justify-self: end;
+}
+
+.setting-row-stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.setting-text {
+  flex-direction: column;
+  gap: .125rem;
+  min-width: 0;
+  display: flex;
+}
+
+.setting-label {
+  color: var(--text-color-kumo-strong);
+  margin: 0;
+  font-weight: 500;
+}
+
+.setting-hint {
+  max-width: 60ch;
+  color: var(--text-color-kumo-subtle);
+  font-size: 13px;
+}
+
+.setting-control {
+  flex-direction: column;
+  gap: .25rem;
+  min-width: 0;
+  display: flex;
+}
+
+.setting-control ha-selector {
+  display: block;
+}
+
+.setting-control:has( > .delay-input) {
+  align-items: flex-end;
+}
+
+input[type="file"] {
+  max-width: 100%;
+  color: var(--text-color-kumo-subtle);
+  font-size: 13px;
+}
+
+input[type="file"]::file-selector-button {
+  background: var(--color-kumo-base);
+  height: 2rem;
+  color: var(--text-color-kumo-default);
+  box-shadow: 0 0 0 1px var(--color-kumo-line);
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  border-radius: .5rem;
+  margin-right: .75rem;
+  padding: 0 .75rem;
+  font-weight: 500;
+}
+
+@media (max-width: 700px) {
+  .setting-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .5rem;
+  }
+
+  label.setting-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .setting-control:has( > .delay-input) {
+    align-items: flex-start;
+  }
+}
+
+@property --tw-rotate-x {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-rotate-y {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-rotate-z {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-skew-x {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-skew-y {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-border-style {
+  syntax: "*";
+  inherits: false;
+  initial-value: solid;
+}
+
+@property --tw-gradient-position {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-gradient-from {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #0000;
+}
+
+@property --tw-gradient-via {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #0000;
+}
+
+@property --tw-gradient-to {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #0000;
+}
+
+@property --tw-gradient-stops {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-gradient-via-stops {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-gradient-from-position {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+@property --tw-gradient-via-position {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+
+@property --tw-gradient-to-position {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+
+@property --tw-leading {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-font-weight {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+
+@property --tw-shadow-color {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-shadow-alpha {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+
+@property --tw-inset-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+
+@property --tw-inset-shadow-color {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-inset-shadow-alpha {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+
+@property --tw-ring-color {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-ring-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+
+@property --tw-inset-ring-color {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-inset-ring-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+
+@property --tw-ring-inset {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-ring-offset-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --tw-ring-offset-color {
+  syntax: "*";
+  inherits: false;
+  initial-value: #fff;
+}
+
+@property --tw-ring-offset-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+
+@property --tw-outline-style {
+  syntax: "*";
+  inherits: false;
+  initial-value: solid;
+}
+
+@property --tw-blur {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-brightness {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-contrast {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-grayscale {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-hue-rotate {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-invert {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-opacity {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-saturate {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-sepia {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-drop-shadow {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-drop-shadow-color {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-drop-shadow-alpha {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+
+@property --tw-drop-shadow-size {
+  syntax: "*";
+  inherits: false
+}
+`;
 
 // node_modules/.pnpm/esm-env@1.2.2/node_modules/esm-env/dev-fallback.js
 var node_env = globalThis.process?.env?.NODE_ENV;
@@ -1939,6 +5458,15 @@ function deferred() {
     reject = rej;
   });
   return { promise, resolve, reject };
+}
+function fallback(value, fallback2, lazy = false) {
+  return value === void 0
+    ? lazy
+      ? /** @type {() => V} */
+        fallback2()
+      : /** @type {V} */
+        fallback2
+    : value;
 }
 function to_array(value, n) {
   if (Array.isArray(value)) {
@@ -2387,6 +5915,17 @@ https://svelte.dev/e/props_invalid_value`);
     throw error;
   } else {
     throw new Error(`https://svelte.dev/e/props_invalid_value`);
+  }
+}
+function props_rest_readonly(property) {
+  if (dev_fallback_default) {
+    const error = new Error(`props_rest_readonly
+Rest element properties of \`$props()\` such as \`${property}\` are readonly
+https://svelte.dev/e/props_rest_readonly`);
+    error.name = "Svelte error";
+    throw error;
+  } else {
+    throw new Error(`https://svelte.dev/e/props_rest_readonly`);
   }
 }
 function rune_outside_svelte(rune) {
@@ -3320,11 +6859,11 @@ var Batch = class _Batch {
         this.#unlink();
         infinite_loop_guard();
       }
-      for (const root31 of this.#resolve()) {
+      for (const root35 of this.#resolve()) {
         try {
-          this.#traverse(root31, effects, render_effects);
+          this.#traverse(root35, effects, render_effects);
         } catch (e) {
-          reset_all(root31);
+          reset_all(root35);
           if (!this.#is_deferred()) this.discard();
           throw e;
         }
@@ -3403,9 +6942,9 @@ var Batch = class _Batch {
    * @param {Effect[]} effects
    * @param {Effect[]} render_effects
    */
-  #traverse(root31, effects, render_effects) {
-    root31.f ^= CLEAN;
-    var effect2 = root31.first;
+  #traverse(root35, effects, render_effects) {
+    root35.f ^= CLEAN;
+    var effect2 = root35.first;
     while (effect2 !== null) {
       var flags2 = effect2.f;
       var is_branch = (flags2 & (BRANCH_EFFECT | ROOT_EFFECT)) !== 0;
@@ -3669,8 +7208,8 @@ var Batch = class _Batch {
         }
         if (batch.#scheduled.length > 0 && !batch.#decrement_queued) {
           batch.apply();
-          for (var root31 of batch.#resolve()) {
-            batch.#traverse(root31, [], []);
+          for (var root35 of batch.#resolve()) {
+            batch.#traverse(root35, [], []);
           }
         }
         batch.deactivate();
@@ -5302,7 +8841,7 @@ function is_dirty(reaction) {
 function schedule_possible_effect_self_invalidation(
   signal,
   effect2,
-  root31 = true,
+  root35 = true,
 ) {
   var reactions = signal.reactions;
   if (reactions === null) return;
@@ -5323,7 +8862,7 @@ function schedule_possible_effect_self_invalidation(
         false,
       );
     } else if (effect2 === reaction) {
-      if (root31) {
+      if (root35) {
         set_signal_status(reaction, DIRTY);
       } else if ((reaction.f & CLEAN) !== 0) {
         set_signal_status(reaction, MAYBE_DIRTY);
@@ -6156,6 +9695,57 @@ function from_html(content, flags2) {
     return clone;
   };
 }
+// @__NO_SIDE_EFFECTS__
+function from_namespace(content, flags2, ns = "svg") {
+  var has_start = !content.startsWith("<!>");
+  var is_fragment = (flags2 & TEMPLATE_FRAGMENT) !== 0;
+  var wrapped = `<${ns}>${has_start ? content : "<!>" + content}</${ns}>`;
+  var node;
+  return () => {
+    if (hydrating) {
+      assign_nodes(hydrate_node, null);
+      return hydrate_node;
+    }
+    if (!node) {
+      var fragment =
+        /** @type {DocumentFragment} */
+        create_fragment_from_html(wrapped);
+      var root35 =
+        /** @type {Element} */
+        get_first_child(fragment);
+      if (is_fragment) {
+        node = document.createDocumentFragment();
+        while (get_first_child(root35)) {
+          node.appendChild(
+            /** @type {TemplateNode} */
+            get_first_child(root35),
+          );
+        }
+      } else {
+        node = /** @type {Element} */ get_first_child(root35);
+      }
+    }
+    var clone =
+      /** @type {TemplateNode} */
+      node.cloneNode(true);
+    if (is_fragment) {
+      var start =
+        /** @type {TemplateNode} */
+        get_first_child(clone);
+      var end =
+        /** @type {TemplateNode} */
+        clone.lastChild;
+      assign_nodes(start, end);
+    } else {
+      assign_nodes(clone, clone);
+    }
+    return clone;
+  };
+}
+// @__NO_SIDE_EFFECTS__
+function from_svg(content, flags2) {
+  return /* @__PURE__ */ from_namespace(content, flags2, "svg");
+}
 function text(value = "") {
   if (!hydrating) {
     var t = create_text(value + "");
@@ -6724,11 +10314,11 @@ function hydrate(component2, options) {
       /** @type {Comment} */
       anchor,
     );
-    const instance = _mount(component2, { ...options, anchor });
+    const instance2 = _mount(component2, { ...options, anchor });
     set_hydrating(false);
     return (
       /**  @type {Exports} */
-      instance
+      instance2
     );
   } catch (error) {
     if (
@@ -7636,6 +11226,43 @@ function snippet(node, get_snippet, ...args) {
   }, EFFECT_TRANSPARENT);
 }
 
+// node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/blocks/svelte-component.js
+function component(node, get_component, render_fn) {
+  var hydration_start_node;
+  if (hydrating) {
+    hydration_start_node = hydrate_node;
+    hydrate_next();
+  }
+  var branches = new BranchManager(node);
+  block(() => {
+    var component2 = get_component() ?? null;
+    if (hydrating) {
+      var data = read_hydration_instruction(
+        /** @type {TemplateNode} */
+        hydration_start_node,
+      );
+      var server_had_component = data === HYDRATION_START;
+      var client_has_component = component2 !== null;
+      if (server_had_component !== client_has_component) {
+        var anchor = skip_nodes();
+        set_hydrate_node(anchor);
+        branches.anchor = anchor;
+        set_hydrating(false);
+        branches.ensure(
+          component2,
+          component2 && ((target) => render_fn(target, component2)),
+        );
+        set_hydrating(true);
+        return;
+      }
+    }
+    branches.ensure(
+      component2,
+      component2 && ((target) => render_fn(target, component2)),
+    );
+  }, EFFECT_TRANSPARENT);
+}
+
 // node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/dom/elements/transitions.js
 var animation_effect_override = null;
 function set_animation_effect_override(v) {
@@ -7739,14 +11366,14 @@ function element(node, get_tag, is_svg, render_fn, get_namespace, location2) {
 function append_styles(anchor, css) {
   effect(() => {
     anchor = active_effect?.parent?.nodes?.start ?? anchor;
-    var root31 = anchor.getRootNode();
+    var root35 = anchor.getRootNode();
     var target =
       /** @type {ShadowRoot} */
-      root31.host
+      root35.host
         ? /** @type {ShadowRoot} */
-          root31
+          root35
         : /** @type {Document} */
-          (root31.head ?? /** @type {Document} */ root31.ownerDocument.head);
+          (root35.head ?? /** @type {Document} */ root35.ownerDocument.head);
     if (!target.querySelector("#" + css.hash)) {
       const style = create_element("style");
       style.id = css.hash;
@@ -8799,6 +12426,44 @@ function capture_store_binding(fn) {
 }
 
 // node_modules/.pnpm/svelte@5.57.2_@typescript-eslint+types@8.68.0/node_modules/svelte/src/internal/client/reactivity/props.js
+var rest_props_handler = {
+  get(target, key2) {
+    if (target.exclude.has(key2)) return;
+    return target.props[key2];
+  },
+  set(target, key2) {
+    if (dev_fallback_default) {
+      props_rest_readonly(`${target.name}.${String(key2)}`);
+    }
+    return false;
+  },
+  getOwnPropertyDescriptor(target, key2) {
+    if (target.exclude.has(key2)) return;
+    if (key2 in target.props) {
+      return {
+        enumerable: true,
+        configurable: true,
+        value: target.props[key2],
+      };
+    }
+  },
+  has(target, key2) {
+    if (target.exclude.has(key2)) return false;
+    return key2 in target.props;
+  },
+  ownKeys(target) {
+    return Reflect.ownKeys(target.props).filter(
+      (key2) => !target.exclude.has(key2),
+    );
+  },
+};
+// @__NO_SIDE_EFFECTS__
+function rest_props(props, exclude, name) {
+  return new Proxy(
+    dev_fallback_default ? { props, exclude, name } : { props, exclude },
+    rest_props_handler,
+  );
+}
 var spread_props_handler = {
   get(target, key2) {
     let i = target.props.length;
@@ -9759,10 +13424,7 @@ function isCoverAction(action2) {
 }
 function validCoverPosition(value) {
   return (
-    typeof value === "number" &&
-    Number.isSafeInteger(value) &&
-    value >= 0 &&
-    value <= 100
+    isNumber(value) && Number.isSafeInteger(value) && value >= 0 && value <= 100
   );
 }
 function coverTarget(action2, previous = {}) {
@@ -9829,12 +13491,12 @@ function editableEntityMapping(source2) {
       return (
         Object.keys(settings).some((key2) => !allowed.includes(key2)) ||
         (settings.brightness !== void 0 &&
-          (typeof settings.brightness !== "number" ||
+          (!isNumber(settings.brightness) ||
             !Number.isSafeInteger(settings.brightness) ||
             settings.brightness < 1 ||
             settings.brightness > 255)) ||
         (settings.transition !== void 0 &&
-          (typeof settings.transition !== "number" ||
+          (!isNumber(settings.transition) ||
             !Number.isFinite(settings.transition) ||
             settings.transition < 0 ||
             settings.transition > 604800)) ||
@@ -9867,7 +13529,10 @@ function editableEntityMapping(source2) {
       }),
       transition: String(settings.transition ?? ""),
       ...(settings.rgb_color !== void 0 && {
-        rgbColor: [...settings.rgb_color],
+        rgbColor: [
+          .../* SAFETY: The preceding validation establishes a finite numeric value before constructing the entity setting. */
+          settings.rgb_color,
+        ],
       }),
       ...(settings.color_temp_kelvin !== void 0 && {
         colorTemp: String(settings.color_temp_kelvin),
@@ -9951,10 +13616,7 @@ function validRgbColor(value) {
 }
 function validColorTemp(value) {
   return (
-    typeof value === "number" &&
-    Number.isSafeInteger(value) &&
-    value >= 1 &&
-    value <= 1e5
+    isNumber(value) && Number.isSafeInteger(value) && value >= 1 && value <= 1e5
   );
 }
 function entitySettingsErrors(form) {
@@ -10061,12 +13723,12 @@ function actionYaml(value, level = 0) {
       })
       .join("\n");
   }
-  if (value !== null && typeof value === "object") {
+  if (value !== null && isObject(value)) {
     return Object.entries(value)
       .map(([key2, item]) => {
         const scalar =
           item === null ||
-          typeof item !== "object" ||
+          !isObject(item) ||
           (!Array.isArray(item) && Object.keys(item).length === 0) ||
           (Array.isArray(item) && item.length === 0);
         const name =
@@ -10222,12 +13884,19 @@ var actionLabels = {
   "scene.turn_on": "activate_scene",
   ...Object.fromEntries(coverActions),
 };
+function serviceData(text2) {
+  const data = JSON.parse(text2);
+  if (!isJsonObject(data)) {
+    throw new TypeError("Expected service data to be a JSON object");
+  }
+  return data;
+}
 function stepDisplayName(step, catalog, t) {
   const action2 = editableEntityMapping(step)?.action || step.action || "";
   const label2 =
     step.actions || action2 === "set_state"
       ? "custom_yaml"
-      : actionLabels[action2] || action2;
+      : lookup(actionLabels, action2) || action2;
   return `${actionTargetSummary(step, catalog)} \xB7 ${t(label2)}`;
 }
 function stepEntries(program, catalog, t = translator()) {
@@ -10292,7 +13961,7 @@ function timeSourceChoices(
       return {
         ...source2,
         name: source2.value.startsWith("sun:")
-          ? t(solarLabels[source2.value.slice(4)] || source2.name)
+          ? t(lookup(solarLabels, source2.value.slice(4)) || source2.name)
           : source2.name,
         group: groupKey ? t(groupKey) : source2.group,
       };
@@ -10350,8 +14019,7 @@ function actionForm(source2) {
     Object.keys(source2.data || {}).every(
       (key2) => key2 === "activity" && action2 === "remote.turn_on",
     ) &&
-    (source2.data?.activity === void 0 ||
-      typeof source2.data.activity === "string")
+    (source2.data?.activity === void 0 || isString(source2.data.activity))
   ) {
     kind = "remote";
   } else if (action2?.includes(".")) {
@@ -10487,10 +14155,7 @@ function actionErrors(form) {
     }
   } else if (form.kind === "scene" || form.kind === "service") {
     try {
-      const data = JSON.parse(form.data);
-      if (!data || Array.isArray(data) || typeof data !== "object") {
-        throw new TypeError("Expected service data to be a JSON object");
-      }
+      serviceData(form.data);
     } catch {
       errors.data = "service_data_error";
     }
@@ -10619,7 +14284,9 @@ function baseFormTiming(time) {
     return {
       relative_to: {
         entity,
-        ...(attribute && { attribute }),
+        ...(attribute && {
+          attribute,
+        }),
         ...offsets,
       },
     };
@@ -10700,7 +14367,7 @@ function buildAction(form) {
       "switch.turn_off",
     ].includes(action2) &&
       form.stagger && { stagger: copy(form.stagger) }),
-    ...(form.kind !== "entities" && { data: JSON.parse(form.data) }),
+    ...(form.kind !== "entities" && { data: serviceData(form.data) }),
   };
 }
 function dependentNames(program, id) {
@@ -10723,9 +14390,7 @@ function canShareEntities(on2, off) {
   );
 }
 function countBounds(count) {
-  return typeof count === "object"
-    ? count
-    : { min: count ?? 3, max: count ?? 3 };
+  return isObject(count) ? count : { min: count ?? 3, max: count ?? 3 };
 }
 function randomEntries(program, catalog) {
   return Object.entries(program.random || {}).map(([id, event2]) => ({
@@ -10945,7 +14610,7 @@ function focusEditor(panel, key2) {
   target?.focus();
 }
 function createStepEditorContext(panel) {
-  const editor = panel.stepEditor,
+  const editor = required(panel.stepEditor),
     form = editor.form,
     time = form.timing,
     t = panel.t,
@@ -11306,10 +14971,11 @@ function stepTree(entries, sources = [], relatedEntries = []) {
 
 // custom_components/occupied/frontend/src/lib/actions/dom.ts
 function properties(node, values) {
+  const target = node;
   const apply2 = (next2) => {
-    for (const [key2, value] of Object.entries(next2)) {
-      if (node[key2] !== value) {
-        node[key2] = value;
+    for (const key2 in next2) {
+      if (target[key2] !== next2[key2]) {
+        Reflect.set(target, key2, next2[key2]);
       }
     }
   };
@@ -11422,7 +15088,9 @@ function DeleteStepDialog($$anchor, $$props) {
     ($$node, $$action_arg) => reference?.($$node, $$action_arg),
     () => (node) => {
       if (node) {
-        dialog = node;
+        dialog =
+          /* SAFETY: The queried native HA element owns these documented DOM members; optional extension methods are checked before use. */
+          node;
       }
     },
   );
@@ -12209,7 +15877,7 @@ function EditorField($$anchor, $$props) {
     }
     $$props.update(String(control.value ?? ""));
     get(changed)($$props.key);
-    if (control instanceof HTMLSelectElement) {
+    if (!get(nativeTime) && options().choices) {
       control.value = String($$props.value);
     }
     if (options().render) {
@@ -12476,8 +16144,7 @@ function SourcePicker($$anchor, $$props) {
     if (!isValueChangedEvent(event2)) {
       return;
     }
-    const next2 =
-      typeof event2.detail.value === "string" ? event2.detail.value : "";
+    const next2 = isString(event2.detail.value) ? event2.detail.value : "";
     if (next2 && $$props.choices.every((choice) => choice.value !== next2)) {
       return;
     }
@@ -12636,7 +16303,7 @@ var root8 = from_html(`<!> <!>`, 1);
 function TimingBoundaryEditor($$anchor, $$props) {
   push($$props, true);
   let boundary2 = user_derived(
-    () => new Proxy($$props.context.time[$$props.modifier], {}),
+    () => new Proxy(required($$props.context.time[$$props.modifier]), {}),
   );
   let fields = user_derived(() => ({
     editor: {
@@ -12750,17 +16417,18 @@ var root_7 = from_html(
 );
 var root_8 = from_html(`<!> <!> <!> <!> <!>`, 1);
 var root_9 = from_html(
-  `<div class="timing-options"><label class="timing-limit-toggle svelte-o15vly"><input type="checkbox"/> <span> </span></label> <!></div>`,
+  `<div class="timing-options"><label class="timing-limit-toggle svelte-o15vly"><input type="checkbox" class="switch"/> <span> </span></label> <!></div>`,
 );
 var root_10 = from_html(
-  `<p class="hint" data-timing-explanation="" aria-live="polite"> </p>`,
+  `<p class="timing-readout" data-timing-explanation="" aria-live="polite"><ha-icon></ha-icon> <span> </span></p>`,
+  2,
 );
 var root_11 = from_html(
   `<div data-editor-section="time"><!> <fieldset class="timing-options"><div class="timing-option-row"></div> <!></fieldset> <!> <!> <!></div>`,
 );
 var $$css2 = {
   hash: "svelte-o15vly",
-  code: ".timing-limit-toggle.svelte-o15vly {display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;}h4.svelte-o15vly {font-size:18px;margin:16px 0 8px;}.remove-offset.svelte-o15vly {width:28px;min-height:28px;padding:4px;}.time-controls-inline.svelte-o15vly {display:flex;align-items:flex-end;flex-wrap:wrap;gap:16px;margin:18px 0;}.time-controls-inline.svelte-o15vly .field {margin:0;}.time-controls-inline.svelte-o15vly > button:where(.svelte-o15vly) {flex:0 0 auto;margin-bottom:7px;}",
+  code: ".timing-limit-toggle.svelte-o15vly {display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;}h4.svelte-o15vly {font-size:14px;margin:0 0 0.5rem;}.remove-offset.svelte-o15vly {width:28px;min-height:28px;padding:4px;}.time-controls-inline.svelte-o15vly {display:flex;align-items:flex-end;flex-wrap:wrap;gap:16px;margin:18px 0;}.time-controls-inline.svelte-o15vly .field {margin:0;}.time-controls-inline.svelte-o15vly > button:where(.svelte-o15vly) {flex:0 0 auto;margin-bottom:7px;}",
 };
 function TimingEditor($$anchor, $$props) {
   push($$props, true);
@@ -12890,7 +16558,12 @@ function TimingEditor($$anchor, $$props) {
         [() => get(t)(label2())],
       );
       delegated("change", input, (event2) => {
-        if (!event2.currentTarget.checked) {
+        if (
+          !(
+            /* SAFETY: This handler is attached to the control whose native element type is asserted here. */
+            event2.currentTarget.checked
+          )
+        ) {
           return;
         }
         get(time).mode = value();
@@ -13437,7 +17110,12 @@ function TimingEditor($$anchor, $$props) {
   {
     var consequent_11 = ($$anchor2) => {
       var p_3 = root_10();
-      var text_10 = only_child(p_3, true);
+      var ha_icon = child(p_3);
+      set_custom_element_data(ha_icon, "icon", "mdi:clock-outline");
+      set_custom_element_data(ha_icon, "aria-hidden", "true");
+      var span_2 = sibling(ha_icon, 2);
+      var text_10 = only_child(span_2, true);
+      reset(p_3);
       template_effect(
         ($0) => set_text(text_10, $0),
         [
@@ -13527,7 +17205,7 @@ function EntityRow($$anchor, $$props) {
   let unresolved = user_derived(() => {
     void $$props.context;
     const state2 = $$props.panel._hass.states?.[$$props.entity]?.state;
-    return state2 == null || state2 === "unknown" || state2 === "unavailable";
+    return [void 0, "unknown", "unavailable"].includes(state2);
   });
   let conflict = user_derived(() => {
     void $$props.context;
@@ -13617,7 +17295,7 @@ function EntityRow($$anchor, $$props) {
         get(form),
         $$props.entity,
         key2,
-        typeof value === "string" ? value : "",
+        isString(value) ? value : "",
       );
     }
     $$props.context.changed(`${get(field)}.${key2}`);
@@ -13721,7 +17399,7 @@ function EntityRow($$anchor, $$props) {
           return;
         }
         const value = event2.detail.value;
-        if (typeof value === "string" && value) {
+        if (isString(value) && value) {
           $$props.replace(value);
         } else {
           $$props.remove();
@@ -13944,11 +17622,11 @@ function EntityRow($$anchor, $$props) {
           if (
             Array.isArray(value) &&
             value.length === 3 &&
-            value.every((channel) => typeof channel === "number")
+            value.every((channel) => isNumber(channel))
           ) {
             setValue(get(item).key, value);
           }
-        } else if (value == null || typeof value === "number") {
+        } else if (value == null || isNumber(value)) {
           setValue(get(item).key, value == null ? "" : String(value));
         }
       });
@@ -14148,7 +17826,7 @@ function EntitiesEditor($$anchor, $$props) {
               event("value-changed", ha_selector, (event2) => {
                 if (
                   !isValueChangedEvent(event2) ||
-                  typeof event2.detail.value !== "string" ||
+                  !isString(event2.detail.value) ||
                   !event2.detail.value
                 ) {
                   return;
@@ -14250,8 +17928,7 @@ function EntitiesEditor($$anchor, $$props) {
         if (Array.isArray(value)) {
           get(form).entities = value;
         } else {
-          get(form).entities =
-            typeof value === "string" && value ? [value] : [];
+          get(form).entities = isString(value) && value ? [value] : [];
         }
         get(changed)("entities");
       });
@@ -14358,9 +18035,11 @@ function serviceOptions(catalog, entities, current = "") {
 }
 function serviceExample(description) {
   return Object.fromEntries(
-    Object.entries(description?.fields || {})
-      .filter(([, field]) => field.required && field.example !== void 0)
-      .map(([key2, field]) => [key2, structuredClone(field.example)]),
+    Object.entries(description?.fields || {}).flatMap(([key2, field]) =>
+      field.required && field.example !== void 0
+        ? [[key2, structuredClone(field.example)]]
+        : [],
+    ),
   );
 }
 function emptyServiceData(data) {
@@ -14368,7 +18047,7 @@ function emptyServiceData(data) {
     const value = JSON.parse(data);
     return (
       value !== null &&
-      typeof value === "object" &&
+      isObject(value) &&
       !Array.isArray(value) &&
       Object.keys(value).length === 0
     );
@@ -14469,7 +18148,7 @@ function acceptedEntities(kind, entities) {
     scene: ["scene"],
   };
   const accepted = entities.filter((entity) =>
-    domains[kind]?.includes(entity.split(".", 1)[0]),
+    lookup(domains, kind)?.includes(entity.split(".", 1)[0]),
   );
   return kind === "scene" ? accepted.slice(0, 1) : accepted;
 }
@@ -14686,10 +18365,7 @@ function ActionEditor($$anchor, $$props) {
         [() => get(t)("custom_yaml_hint")],
       );
       event("value-changed", ha_code_editor, (event2) => {
-        if (
-          !isValueChangedEvent(event2) ||
-          typeof event2.detail.value !== "string"
-        ) {
+        if (!isValueChangedEvent(event2) || !isString(event2.detail.value)) {
           return;
         }
         get(form).customYaml = event2.detail.value;
@@ -14773,8 +18449,7 @@ function ActionEditor($$anchor, $$props) {
       event("value-changed", ha_selector, (event2) => {
         if (
           !isValueChangedEvent(event2) ||
-          (event2.detail.value != null &&
-            typeof event2.detail.value !== "string")
+          (event2.detail.value != null && !isString(event2.detail.value))
         ) {
           return;
         }
@@ -14856,8 +18531,7 @@ function ActionEditor($$anchor, $$props) {
           event("value-changed", ha_selector_1, (event2) => {
             if (
               !isValueChangedEvent(event2) ||
-              (event2.detail.value != null &&
-                typeof event2.detail.value !== "string")
+              (event2.detail.value != null && !isString(event2.detail.value))
             ) {
               return;
             }
@@ -15114,9 +18788,1825 @@ function ActionEditor($$anchor, $$props) {
 }
 delegate(["click"]);
 
+// node_modules/.pnpm/cn@0.5.2/node_modules/cn/dist/tables.js
+var P = 48;
+var U = (s, o = 0) => {
+  const out = new Int32Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i) - P - o;
+  return out;
+};
+var PS = (counts) => {
+  const out = new Int32Array(counts.length + 1);
+  for (let i = 0; i < counts.length; i++) out[i + 1] = out[i] + counts[i];
+  return out;
+};
+var DZ = (s) => {
+  const out = new Int32Array(s.length);
+  let a = 0;
+  for (let i = 0; i < s.length; i++) {
+    const z = s.charCodeAt(i) - P;
+    a += (z >>> 1) ^ -(z & 1);
+    out[i] = a;
+  }
+  return out;
+};
+var GROUP_COUNT = 384;
+var customValidatorNames = [];
+var edgeStart = PS(
+  U(
+    "E0500002005282000000002000150000020021820000011200000003022202000300004200120000200420001200021200301200010400162000010000220021010:2192001200220012000220012000200200200400010200040000000000400200108200110100000022010313000162002000020020012020080213000228200000000082000000000120002000120020020040101020300130001001010",
+  ),
+);
+var labelStart = PS(
+  U(
+    ":11111111211111119311546544411119731869:671397415686432441111111111161114151214313433415:78311132233313187211117221449443411141111151152226611131111112212518142224214215421421542142424242516171151615616347111111111197911327451111111111111111111113134714133513411111311111111111111111111112444411111342312715245411117:3",
+  ),
+);
+var labelText =
+  "@containerabcdefghinlmoprstunderlineviawzccentlignnimatespectuto-colsrowsaglorightnessckdrop-sisbcontrastfiltergrayscalehue-rotateinvertopacityslurrightnessaturateepia-coniclinearpositionradialsizeockurrderttom-belrstxyespacing-xyaretoursorlnt-umnsendspantartainentrasteividerop-shadowurationcorationlay-xyasendillexontromlter-featuresstretchapr-xyayscaleidow-colsrowsue-rotatedentlinesetvert-beringsxyeshadoweiadingftnest-clamp-imageabein-lrstxyskx--b-coniclpositionrsizet-x-y-fromto-fromto-inearfromto-fromto-adialfromto-fromtofromtofromtofromtoblockhinlinew-screenesblockhinlinewbjectpacityrutlinederigin-offsetbelrstxyesrspective-originaceholderioghtng-offsettateundedw-xyz-belrstlreseslr-endspantartaturatecepiahizekewpace-taleroll-xyz-barmpbelrstxyesbelrstxyes-thumbrackadowrink-xyxyartrokeabextora-shadowpckingnsformitionlate-xyz-offsetill-changeoom";
+var edgeTarget = (() => {
+  const N = edgeStart.length - 1;
+  const sizes = new Int32Array(N);
+  for (let i = N - 1; i >= 0; i--) {
+    let s = 1;
+    let c = i + 1;
+    for (let k = edgeStart[i]; k < edgeStart[i + 1]; k++) {
+      s += sizes[c];
+      c += sizes[c];
+    }
+    sizes[i] = s;
+  }
+  const out = new Int32Array(edgeStart[N]);
+  let e = 0;
+  for (let i = 0; i < N; i++) {
+    let c = i + 1;
+    for (let k = edgeStart[i]; k < edgeStart[i + 1]; k++) {
+      out[e++] = c;
+      c += sizes[c];
+    }
+  }
+  return out;
+})();
+var nodeGroup = U(
+  "02000000000000900<=0?000B000F00F00\u014FI0J0LNPRTVX0000]_a00000000000000000000000rst0000000z\u014F00000000000\x85\u014F000\x880000\u014F000000\x900000\x970000000000000000000000000000000000000000000000000000\xCB000000000000000000000\xDE000000000000000000\xF00000000\xF80\xF9\xFA\xFB\xFC\xFD\xFE\xFF\u0100\u0101\u0102\u0103\u0104\u0105\u0106000000000000000000000000000000000000000000\u01270\u0128\u012A00000000000000000000\u013C\u013D00000\u016C000000",
+  1,
+);
+var vlistPat = PS(U("123333359346463635126536711576"));
+var vlistOps = U(
+  "93203242332583253248325D>E?F@03263243255B:032523853:0325B:8GA032542H<C=12727B:0328432553;D>E?3257D>032585:0325B:;0328B:032",
+);
+var vlistRef = U(
+  "012113445661666666789111:5;;;;;;;;444;;;:62999<1161=62>>?61:21@ABCD4446996:64E:::;:?::64:F114GHHIHHHHIHH1HH1HH1HHHHHH::EEJ4444::EE4444441691;644444114244444:;K6666555555555555555999666664444444444444444444444226?6:66644L9M?D:111::::6DE199",
+);
+var vlistGroup = DZ(
+  "020200202020020020020020020020200200200200200200200002020202001003040106000200200200200200200200200200200200200200200200200200200200200200200200200200200200020020020020020020002020200202002002002002002002002002002020002002020020200220200200200200200200200200200200020020020000200020002000200200200020020020002000200200200020020202002020202000200200020022000200200020020002002000200220002002000200W0Z00020020002002020002002000200g0j0002002000200200020020002002000200200020020002000200002000002002002002002000200020000200002002002002002002002020020020200200200200200200200200202020020020020020020020020002002002020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020020002002002002002002000200200200200200200200200200020202020002000200020002002002002000020200200",
+);
+var nodeVlist = (() => {
+  const out = /* @__PURE__ */ new Int32Array(319).fill(-1);
+  const A = DZ(
+    "02422242:222222242224222242442222222422222244442242226224222426222422442462222422622222222626222462242622422622422424242422222222422222222242422222222222222222622442224222222222222224424442262222222222222222222226224222424242422224422422422222",
+  );
+  const V = DZ(
+    "02222222222222222222202222222222222222222222221422222222222222222222222222222222222Y\\222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222221422222222222222222222222222222222222222\u013F\u0142222222222222222222",
+  );
+  for (let i = 0; i < A.length; i++) out[A[i]] = V[i];
+  return out;
+})();
+var SETS =
+  "container |break-after- all auto avoid avoid-page column left page right|break-before- all auto avoid avoid-page column left page right|break-inside-a uto void void-column void-page|box-decoration- clone slice|box- border content| contents flow-root hidden table table-caption table-cell table-column table-column-group table-footer-group table-header-group table-row table-row-group| not-sr-only sr-only|float- end left none right start|clear- both end left none right start|isolat e ion-auto|overflow- auto clip hidden scroll visible|overflow-x- auto clip hidden scroll visible|overflow-y- auto clip hidden scroll visible|overscroll- auto contain none|overscroll-x- auto contain none|overscroll-y- auto contain none| absolute fixed relative static sticky| collapse invisible visible|justify- around baseline between center center-safe end end-safe evenly normal start stretch|justify-items- center center-safe end end-safe normal start stretch|justify-self- auto center center-safe end end-safe start stretch|items- baseline baseline-last center center-safe end end-safe start stretch|self- auto baseline baseline-last center center-safe end end-safe start stretch|place-content- around baseline between center center-safe end end-safe evenly start stretch|place-items- baseline center center-safe end end-safe start stretch|place-self- auto center center-safe end end-safe start stretch| antialiased subpixel-antialiased| italic not-italic|normal-nums |ordinal |slashed-zero | lining-nums oldstyle-nums| proportional-nums tabular-nums| diagonal-fractions stacked-fractions| no-underline overline| capitalize lowercase normal-case uppercase|truncate |whitespace- break-spaces normal nowrap pre pre-line pre-wrap|break- all keep normal words|wrap- anywhere break-word normal|hyphens- auto manual none|mix-blend- color color-burn color-dodge darken difference exclusion hard-light hue lighten luminosity multiply normal overlay plus-darker plus-lighter saturation screen soft-light|table- auto fixed|caption- bottom top|backface- hidden visible|appearance- auto none|scheme- dark light light-dark normal only-dark only-light|field-sizing- content fixed|pointer-events- auto none|resize  -none -x -y|snap- align-none center end start|snap- always normal|snap- both none x y|snap- mandatory proximity|touch- auto manipulation none|touch-pan- left right x|touch-pan- down up y|touch-pinch-zoom |select- all auto none text|forced-color-adjust- auto none| normal size| baseline bottom middle sub super text-bottom text-top top| bounce none ping pulse spin| auto square video| auto fr max min px|none | auto full px| fixed local scroll|clip- border content padding text|origin- border content padding| bottom bottom-left bottom-right center left left-bottom left-top right right-bottom right-top top top-left top-right| no-repeat repeat repeat-round repeat-space repeat-x repeat-y| auto contain cover|blend- color color-burn color-dodge darken difference exclusion hard-light hue lighten luminosity multiply normal overlay saturation screen soft-light|to- b bl br l r t tl tr| auto dvh fit full lh lvh max min px screen svh| dashed dotted double hidden none solid| collapse separate|px |auto |full | content none strict| inline-size size|layout |paint |style | around baseline between center center-safe end end-safe evenly normal start stretch| alias all-scroll auto cell col-resize context-menu copy crosshair default e-resize ew-resize grab grabbing help move n-resize ne-resize nesw-resize no-drop none not-allowed ns-resize nw-resize nwse-resize pointer progress row-resize s-resize se-resize sw-resize text vertical-text w-resize wait zoom-in zoom-out| dashed dotted double solid wavy| auto from-font|reverse |initial | in in-out initial linear out| col col-reverse row row-reverse| nowrap wrap wrap-reverse| auto initial none| black bold extrabold extralight light medium normal semibold thin| condensed expanded extra-condensed extra-expanded normal semi-condensed semi-expanded ultra-condensed ultra-expanded|flow- col col-dense dense row row-dense| none subgrid| auto dvh dvw fit full lh lvh lvw max min px screen svh svw| block flex grid table| auto dvw fit full lvw max min px screen svw| loose none normal px relaxed snug tight|through |item | inside outside| decimal disc none| auto px| clip-border clip-content clip-fill clip-padding clip-stroke clip-view no-clip| add exclude intersect subtract| alpha luminance match|origin- border content fill padding stroke view|type- alpha luminance| circle ellipse| closest-corner closest-side farthest-corner farthest-side|at- bottom bottom-left bottom-right center left left-bottom left-top right right-bottom right-top top top-left top-right| dvh fit full lh lvh max min none px screen svh| auto dvh dvw fit full lh lvh lvw max min none px screen svh svw| dvw fit full lvw max min none px screen svw| auto dvh dvw fit full lvh lvw max min none prose px svh svw| auto dvh dvw fit full lvh lvw max min none px screen svh svw| contain cover fill none scale-down| first last none| distant dramatic midrange near none normal|inset | full none|3d | auto smooth|gutter- auto both stable| auto none thin| inner none| auto dvh dvw fit full lvh lvw max min px svh svw|base | center end justify left right start| clip ellipsis| balance nowrap pretty wrap| normal tight tighter wide wider widest| cpu gpu none| 3d flat| all colors none opacity shadow transform| discrete normal| full px| auto dvh dvw fit full lvh lvw max min px screen svh svw| auto contents scroll transform"
+    .split("|")
+    .map((s) => {
+      const tails = s.split(" ");
+      const prefix = tails.shift();
+      for (let i = 0; i < tails.length; i++) tails[i] = prefix + tails[i];
+      return tails;
+    });
+var AA = DZ(
+  "0000000000000000000000000000000000000000000000000000000000000262242:6@200000006:240B428:4422400002046044222426220026642642462026224222824220022400000000\\00N222422242222222224062242222222422226264222422222222222222442804222422222222222222222222220<4<0204260002444020204224422",
+);
+var AG = DZ(
+  "\u0260222222222222222222222222222222222222222222222222222222222222\u02D54222226>6\u02B022\u02B7\u02BA\u02B7\u02BA\u02B742\u02B42\u029322>621422\u0276222\u0279\u027C\u0277\u027A\u0277\u027A22\u027142222\u02682\u026726622\u0258\u0253244\u01B8\u01B5222]d24242\u01D6\u01D3\u019A\xC4\u022B2263\u0228\u0225\u02282222222\u01E3222222222222222222\u01C2\u01BD2\u01BE\u01B52222222422222\u019C\u019122222222222222222222144\u0166\u016322\u0162\u015F222222222222222222222\u01382\u013168\u0126\u0123\u0126\u0261\u01704\u0120\xAB\xAE\u011D822\u0114\u0111\u01142\u01132222622",
+);
+var AS = DZ(
+  "02222222222222222222222222222222222222222222222222222222222222222202021422222222CF2200GJ021042222WZ222IL0ad2c10h2222U00X202[^2w0000120zy|}\x8022\x83\x86\x85:22z22222222222G000q\x86OVI00000{\x982\x99<40000\x8C\x9B@00000G\xA6\xA7000\xAA00000000000000\x8D021K\xAC\xAB00\xAE\x93000000000000000000000\x96222\x9BHGH_1\xB8222\xBD2\xBE2222\xC7\xCA000\xAD\xB02\xB1",
+);
+var litAnchor = /* @__PURE__ */ new Int32Array(987);
+var litGroup = /* @__PURE__ */ new Int32Array(987);
+var litPool = /* @__PURE__ */ new Int32Array(987);
+var poolText = "";
+var poolOffsets = /* @__PURE__ */ new Int32Array(1022);
+{
+  const tailRef = /* @__PURE__ */ new Map();
+  let nextRef = 0;
+  let e = 0;
+  for (let i = 0; i < AA.length; i++)
+    for (const tail of SETS[AS[i]]) {
+      let r2 = tailRef.get(tail);
+      if (r2 === void 0) {
+        r2 = nextRef++;
+        tailRef.set(tail, r2);
+        poolOffsets[r2 * 2] = poolText.length;
+        poolOffsets[r2 * 2 + 1] = tail.length;
+        poolText += tail;
+      }
+      litAnchor[e] = AA[i];
+      litGroup[e] = AG[i];
+      litPool[e] = r2;
+      e++;
+    }
+}
+var adjGid = DZ("0b2N:222@R>F@286\xA62@H2D266226FB22B2>BD\\6N22222Z222D222p");
+var adjStart = PS(U("1::24444432:442:44:44>222222:44:4421322511111311111114"));
+var adjTgt = DZ(
+  "2\x8A4A;33N=C@H4A;33N=C@<27;83:;8393NQ:3NQ\u02B0222\u02C9\xBA\u0174\u017D2R2=18c\u01B4\xC5\u0147\x9C=c\u011E\xDBC1\u0188\u01DD\u0208:\u012725=11D3A@4=<1;1DEr25;11B3?<6;:371BCn9@7=<8192>2E121@9@EHE@9>2T25511<398454131<=V25511<398454131<=\x84\u01A7N\u017E2\u0110\xE5242L222290000f22500\u025B000\u01D8222",
+);
+var patGid = U("\u0133");
+var patTgt = U("\x97");
+var postfixLookupGroups = U("1");
+var orderSensitiveModifiers =
+  "* ** after backdrop before details-content file first-letter first-line marker placeholder selection";
+var tables_generated_default = {
+  GROUP_COUNT,
+  customValidatorNames,
+  edgeStart,
+  labelStart,
+  labelText,
+  edgeTarget,
+  nodeGroup,
+  nodeVlist,
+  vlistPat,
+  vlistOps,
+  vlistRef,
+  vlistGroup,
+  litAnchor,
+  litGroup,
+  litPool,
+  poolOffsets,
+  poolText,
+  adjGid,
+  adjStart,
+  adjTgt,
+  patGid,
+  patTgt,
+  postfixLookupGroups,
+  orderSensitiveModifiers,
+};
+
+// node_modules/.pnpm/cn@0.5.2/node_modules/cn/dist/engine.js
+var IS_JSC = "line" in /* @__PURE__ */ new Error();
+var EXTERNAL = -1;
+var DEAD = -1;
+var fnv = (str, s, e) => {
+  let h = 2166136261;
+  for (let p = s; p < e; p++) h = Math.imul(h ^ str.charCodeAt(p), 16777619);
+  return h;
+};
+var spanHash = (str, s, e) => {
+  const len = e - s;
+  let h = Math.imul(len, 2654435761) ^ str.charCodeAt(s);
+  if (len > 3) {
+    const q = len >> 2;
+    const m = len >> 1;
+    h = Math.imul(
+      h ^
+        (str.charCodeAt(s + 1) << 8) ^
+        (str.charCodeAt(s + 2) << 16) ^
+        str.charCodeAt(s + q),
+      2246822507,
+    );
+    h = Math.imul(
+      h ^
+        (str.charCodeAt(s + m) << 8) ^
+        (str.charCodeAt(s + m + q) << 16) ^
+        str.charCodeAt(e - 3),
+      3266489909,
+    );
+    h ^= (str.charCodeAt(e - 2) << 8) ^ (str.charCodeAt(e - 1) << 16);
+    for (let p = s + 3, q2 = e - 4; p < s + 8 && p < q2; p++, q2--)
+      h = Math.imul(
+        h ^ str.charCodeAt(p) ^ (str.charCodeAt(q2) << 8),
+        16777619,
+      );
+  }
+  return (h ^ (h >>> 15)) | 0;
+};
+var createEngine = (T, validatorImpls, options = {}) => {
+  const {
+    GROUP_COUNT: GROUP_COUNT2,
+    edgeStart: edgeStart2,
+    labelStart: labelStart2,
+    labelText: labelText2,
+    edgeTarget: edgeTarget2,
+    nodeGroup: nodeGroup2,
+    nodeVlist: nodeVlist2,
+    vlistPat: vlistPat2,
+    vlistOps: vlistOps2,
+    vlistRef: vlistRef2,
+    vlistGroup: vlistGroup2,
+    litAnchor: litAnchor2,
+    litGroup: litGroup2,
+    litPool: litPool2,
+    poolOffsets: poolOffsets2,
+    poolText: poolText2,
+    adjGid: adjGid2,
+    adjStart: adjStart2,
+    adjTgt: adjTgt2,
+    patGid: patGid2,
+    patTgt: patTgt2,
+    postfixLookupGroups: postfixLookupGroups2,
+    customValidatorNames: customValidatorNames2,
+    orderSensitiveModifiers: orderSensitiveModifiers2,
+  } = T;
+  const adjRow = new Int32Array(GROUP_COUNT2).fill(-1);
+  for (let i = 0; i < adjGid2.length; i++) adjRow[adjGid2[i]] = i;
+  let maxAdj = 0;
+  for (let r2 = 0; r2 + 1 < adjStart2.length; r2++) {
+    const n = adjStart2[r2 + 1] - adjStart2[r2];
+    if (n > maxAdj) maxAdj = n;
+  }
+  let CLAIM_PER_TOKEN = 32;
+  while (CLAIM_PER_TOKEN < 2 * (1 + maxAdj + patGid2.length))
+    CLAIM_PER_TOKEN <<= 1;
+  const vgStart = new Int32Array(vlistRef2.length + 1);
+  for (let l = 0; l < vlistRef2.length; l++)
+    vgStart[l + 1] =
+      vgStart[l] + vlistPat2[vlistRef2[l] + 1] - vlistPat2[vlistRef2[l]];
+  const postfixLookupSet = new Uint8Array(GROUP_COUNT2);
+  for (let i = 0; i < postfixLookupGroups2.length; i++)
+    postfixLookupSet[postfixLookupGroups2[i]] = 1;
+  const nodeCount = edgeStart2.length - 1;
+  const nodeHasLit = new Uint8Array(nodeCount);
+  let litMaxLen = 0;
+  let litNoArb = true;
+  for (let i = 0; i < litAnchor2.length; i++) {
+    nodeHasLit[litAnchor2[i]] = 1;
+    const len = poolOffsets2[litPool2[i] * 2 + 1];
+    if (len > litMaxLen) litMaxLen = len;
+    const c0 = poolText2.charCodeAt(poolOffsets2[litPool2[i] * 2]);
+    if (c0 === 91 || c0 === 40) litNoArb = false;
+  }
+  let LIT_SIZE = 1;
+  while (LIT_SIZE < litAnchor2.length * 2) LIT_SIZE <<= 1;
+  const litTable = new Int32Array(LIT_SIZE).fill(-1);
+  for (let i = 0; i < litAnchor2.length; i++) {
+    const off = poolOffsets2[litPool2[i] * 2];
+    let idx =
+      ((fnv(poolText2, off, off + poolOffsets2[litPool2[i] * 2 + 1]) ^
+        Math.imul(litAnchor2[i], 2654435761)) |
+        0) &
+      (LIT_SIZE - 1);
+    while (litTable[idx] !== -1) idx = (idx + 1) & (LIT_SIZE - 1);
+    litTable[idx] = i;
+  }
+  const litProbe = (anchor, input, s, e) => {
+    let idx =
+      ((fnv(input, s, e) ^ Math.imul(anchor, 2654435761)) | 0) & (LIT_SIZE - 1);
+    const len = e - s;
+    for (;;) {
+      const entry = litTable[idx];
+      if (entry === -1) return -1;
+      if (
+        litAnchor2[entry] === anchor &&
+        poolOffsets2[litPool2[entry] * 2 + 1] === len
+      ) {
+        const off = poolOffsets2[litPool2[entry] * 2];
+        let ok = true;
+        for (let k = 0; k < len; k++)
+          if (poolText2.charCodeAt(off + k) !== input.charCodeAt(s + k)) {
+            ok = false;
+            break;
+          }
+        if (ok) return litGroup2[entry];
+      }
+      idx = (idx + 1) & (LIT_SIZE - 1);
+    }
+  };
+  const cacheSize = options.cacheSize ?? 8192;
+  const RAW_PREFIX = options.prefix ?? T.prefix ?? "";
+  const FULL_PREFIX = RAW_PREFIX === "" ? "" : RAW_PREFIX + ":";
+  const FPL = FULL_PREFIX.length;
+  const vCustom = (customValidatorNames2 ?? []).map((name) => {
+    const fn = validatorImpls && validatorImpls[name];
+    if (!fn) throw new Error("cn: missing validator " + name);
+    return fn;
+  });
+  const lengthUnitRegex =
+    /\d+(%|px|r?em|[sdl]?v([hwib]|min|max)|pt|pc|in|cm|mm|cap|ch|ex|r?lh|cq(w|h|i|b|min|max))|\b(calc|min|max|clamp)\(.+\)|^0$/;
+  const colorFunctionRegex =
+    /^(rgba?|hsla?|hwb|(ok)?(lab|lch)|color-mix)\(.+\)$/;
+  const shadowRegex =
+    /^(inset_)?-?((\d+)?\.?(\d+)[a-z]+|0)_-?((\d+)?\.?(\d+)[a-z]+|0)/;
+  const imageRegex =
+    /^(url|image|image-set|cross-fade|element|(repeating-)?(linear|radial|conic)-gradient)\(.+\)$/;
+  let aKind = 0;
+  let aLabelS = -1;
+  let aLabelE = -1;
+  let aValS = -1;
+  let aValE = -1;
+  const isWordCode = (c) =>
+    (c >= 97 && c <= 122) ||
+    (c >= 65 && c <= 90) ||
+    (c >= 48 && c <= 57) ||
+    c === 95;
+  const isUniWS = (c) => /\s/.test(String.fromCharCode(c));
+  const analyzeArb = (input, s, e) => {
+    aKind = 0;
+    aLabelS = -1;
+    if (e - s < 3) return;
+    const c0 = input.charCodeAt(s);
+    const cl = input.charCodeAt(e - 1);
+    if (c0 === 91 && cl === 93) aKind = 1;
+    else if (c0 === 40 && cl === 41) aKind = 2;
+    else return;
+    aValS = s + 1;
+    aValE = e - 1;
+    let p = s + 1;
+    if (isWordCode(input.charCodeAt(p))) {
+      p++;
+      while (p < e - 1) {
+        const c = input.charCodeAt(p);
+        if (!isWordCode(c) && c !== 45) break;
+        p++;
+      }
+      if (p < e - 2 && input.charCodeAt(p) === 58) {
+        aLabelS = s + 1;
+        aLabelE = p;
+        aValS = p + 1;
+      }
+    }
+  };
+  const spanEq = (input, s, e, str) => {
+    if (e - s !== str.length) return false;
+    for (let i = 0; i < str.length; i++)
+      if (input.charCodeAt(s + i) !== str.charCodeAt(i)) return false;
+    return true;
+  };
+  const fractionRegex = /^\d+(?:\.\d+)?\/\d+(?:\.\d+)?$/;
+  const tshirtRegex = /^(\d+(\.\d+)?)?(xs|sm|md|lg|xl)$/;
+  const isNumStr = (v) => !!v && !Number.isNaN(Number(v));
+  const spanIsNamedContainerQuery = (input, s, e) => {
+    if (e - s < 11 || !spanEq(input, s, s + 10, "@container")) return false;
+    if (input.charCodeAt(s + 10) === 47) return e - s >= 12;
+    const c11 = input.charCodeAt(s + 11);
+    return (
+      (c11 === 115 && e - s >= 17 && spanEq(input, s + 10, s + 16, "-size/")) ||
+      (c11 === 110 && e - s >= 19 && spanEq(input, s + 10, s + 18, "-normal/"))
+    );
+  };
+  const VKIND = [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2];
+  const VLABELS =
+    "length|number|number weight|family-name|position percentage|length size bg-size|image url|shadow|length|family-name|position percentage|length size bg-size|image url|shadow|number weight"
+      .split("|")
+      .map((s) => s.split(" "));
+  const VFALL = [2, 3, 1, 0, 0, 0, 4, 5, 0, 0, 0, 0, 0, 1, 1];
+  const runValidator = (op, input, s, e) => {
+    if (op >= 10) {
+      if (op >= 25) return vCustom[op - 25](input.slice(s, e));
+      const i = op - 10;
+      if (aKind !== VKIND[i]) return false;
+      if (aLabelS >= 0) {
+        for (const L of VLABELS[i])
+          if (spanEq(input, aLabelS, aLabelE, L)) return true;
+        return false;
+      }
+      switch (VFALL[i]) {
+        case 0:
+          return false;
+        case 1:
+          return true;
+        case 2: {
+          const v = input.slice(aValS, aValE);
+          return lengthUnitRegex.test(v) && !colorFunctionRegex.test(v);
+        }
+        case 3:
+          return isNumStr(input.slice(aValS, aValE));
+        case 4:
+          return imageRegex.test(input.slice(aValS, aValE));
+        default:
+          return shadowRegex.test(input.slice(aValS, aValE));
+      }
+    }
+    switch (op) {
+      case 0:
+        return true;
+      case 1:
+        return aKind === 0;
+      case 2:
+        return aKind === 1;
+      case 3:
+        return aKind === 2;
+      case 4:
+        return fractionRegex.test(input.slice(s, e));
+      case 5:
+        return isNumStr(input.slice(s, e));
+      case 6: {
+        const v = input.slice(s, e);
+        return !!v && Number.isInteger(Number(v));
+      }
+      case 7:
+        return (
+          e > s &&
+          input.charCodeAt(e - 1) === 37 &&
+          isNumStr(input.slice(s, e - 1))
+        );
+      case 8:
+        return tshirtRegex.test(input.slice(s, e));
+      default:
+        return spanIsNamedContainerQuery(input, s, e);
+    }
+  };
+  const orderSensitive = new Set(
+    typeof orderSensitiveModifiers2 === "string"
+      ? orderSensitiveModifiers2.split(" ")
+      : orderSensitiveModifiers2,
+  );
+  const internSpan = (map, input, s, e, imp, make) => {
+    const h = (fnv(input, s, e) ^ (imp ? 2654435769 : 0)) | 0;
+    let bucket = map.get(h);
+    if (bucket !== void 0)
+      outer: for (let b = 0; b < bucket.length; b++) {
+        const en2 = bucket[b];
+        if (en2.imp !== imp || en2.k.length !== e - s) continue;
+        for (let i = 0; i < en2.k.length; i++)
+          if (en2.k.charCodeAt(i) !== input.charCodeAt(s + i)) continue outer;
+        return en2.id;
+      }
+    else map.set(h, (bucket = []));
+    const k = input.slice(s, e);
+    const id = make(k);
+    bucket.push({
+      k,
+      imp,
+      id,
+    });
+    return id;
+  };
+  let ctxByHash = /* @__PURE__ */ new Map();
+  let ctxByCanon = /* @__PURE__ */ new Map();
+  let nextCtxId = 2;
+  const MAX_CTX = 4096;
+  const canonicalizeContext = (raw, important) => {
+    const mods = [];
+    let dB = 0,
+      dP = 0,
+      start = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const c = raw.charCodeAt(i);
+      if (dB === 0 && dP === 0 && c === 58) {
+        mods.push(raw.slice(start, i));
+        start = i + 1;
+      } else if (c === 91) dB++;
+      else if (c === 93) dB--;
+      else if (c === 40) dP++;
+      else if (c === 41) dP--;
+    }
+    mods.push(raw.slice(start));
+    let canonical = mods[0];
+    if (mods.length > 1) {
+      const result = [];
+      let segment = [];
+      for (const mod of mods)
+        if (mod.charCodeAt(0) === 91 || orderSensitive.has(mod)) {
+          if (segment.length) {
+            result.push(...segment.sort());
+            segment = [];
+          }
+          result.push(mod);
+        } else segment.push(mod);
+      if (segment.length) result.push(...segment.sort());
+      canonical = result.join(":");
+    }
+    const key2 = important ? canonical + " !" : canonical;
+    let id = ctxByCanon.get(key2);
+    if (id === void 0) ctxByCanon.set(key2, (id = nextCtxId++));
+    return id;
+  };
+  let dynByHash = /* @__PURE__ */ new Map();
+  let nextDynId = GROUP_COUNT2;
+  const MAX_DYN = GROUP_COUNT2 + 4096;
+  const newDynId = () => nextDynId++;
+  const ID_LIMIT = 2097152;
+  const TOKEN_TABLE = 8192;
+  const memoHash = new Int32Array(TOKEN_TABLE);
+  const memoStr = new Array(TOKEN_TABLE).fill(null);
+  const memoGid = new Int32Array(TOKEN_TABLE);
+  const memoCtx = new Int32Array(TOKEN_TABLE);
+  const memoFlags = new Uint8Array(TOKEN_TABLE);
+  let memoTick = 0;
+  const memoPut = (way0, input, ts, te, h, gid, ctxId, flags2) => {
+    let slot2 = way0;
+    if (memoStr[way0] !== null) {
+      if (memoStr[way0 | 1] === null) slot2 = way0 | 1;
+      else if ((memoTick++ & 3) === 0) slot2 = way0 | ((memoTick >> 2) & 1);
+      else return;
+    }
+    memoStr[slot2] = input.slice(ts, te);
+    memoHash[slot2] = h;
+    memoGid[slot2] = gid;
+    memoCtx[slot2] = ctxId;
+    memoFlags[slot2] = flags2;
+  };
+  const memoReset = () => memoStr.fill(null);
+  let cap = 256;
+  let tokI32 = [
+    new Int32Array(cap),
+    new Int32Array(cap),
+    new Int32Array(cap),
+    new Int32Array(cap),
+  ];
+  let [tokStart, tokEnd, tokGid, tokCtx] = tokI32;
+  let tokFlags = new Uint8Array(cap);
+  let keep = new Uint8Array(cap);
+  const growTokens = () => {
+    cap *= 2;
+    tokI32 = tokI32.map((a) => {
+      const n = new Int32Array(cap);
+      n.set(a);
+      return n;
+    });
+    [tokStart, tokEnd, tokGid, tokCtx] = tokI32;
+    const nf = new Uint8Array(cap);
+    nf.set(tokFlags);
+    tokFlags = nf;
+    keep = new Uint8Array(cap);
+  };
+  let ckptCap = 64;
+  let ckptNode = new Int32Array(ckptCap);
+  let ckptTail = new Int32Array(ckptCap);
+  const claim0 = new Int32Array(GROUP_COUNT2);
+  let CLAIM_TABLE = 2048;
+  let claimShift = 21;
+  let claimKeys = new Float64Array(CLAIM_TABLE);
+  let claimEpochs = new Int32Array(CLAIM_TABLE);
+  let epoch = 0;
+  const claimTest = (ctx, gid) => {
+    if (ctx === 0 && gid < GROUP_COUNT2) {
+      if (claim0[gid] === epoch) return 1;
+      claim0[gid] = epoch;
+      return 0;
+    }
+    const key2 = ctx * 2097152 + gid + 1;
+    let idx = Math.imul(key2, 2654435761) >>> claimShift;
+    for (;;) {
+      if (claimEpochs[idx] !== epoch) break;
+      if (claimKeys[idx] === key2) return 1;
+      idx = (idx + 1) & (CLAIM_TABLE - 1);
+    }
+    claimKeys[idx] = key2;
+    claimEpochs[idx] = epoch;
+    return 0;
+  };
+  const resolveAt = (input, bs, endPos, nodeAt, ckptAt) => {
+    if (
+      endPos - bs >= 2 &&
+      input.charCodeAt(bs) === 91 &&
+      input.charCodeAt(endPos - 1) === 93
+    ) {
+      let colon = -1;
+      for (let p = bs + 1; p < endPos - 1; p++)
+        if (input.charCodeAt(p) === 58) {
+          colon = p;
+          break;
+        }
+      if (colon === -1 || colon === bs + 1) return EXTERNAL;
+      return internSpan(dynByHash, input, bs + 1, colon, 0, newDynId);
+    }
+    if (nodeAt >= 0 && nodeGroup2[nodeAt] >= 0) return nodeGroup2[nodeAt];
+    for (let k = ckptAt - 1; k >= 0; k--) {
+      const tailStart = ckptTail[k];
+      if (tailStart > endPos) continue;
+      const nodeId = ckptNode[k];
+      const tlen = endPos - tailStart;
+      if (nodeHasLit[nodeId] === 1 && tlen > 0 && tlen <= litMaxLen) {
+        const c0 = input.charCodeAt(tailStart);
+        if (litNoArb === false || (c0 !== 91 && c0 !== 40)) {
+          const g = litProbe(nodeId, input, tailStart, endPos);
+          if (g >= 0) return g;
+        }
+      }
+      const vl = nodeVlist2[nodeId];
+      if (vl < 0) continue;
+      const pat = vlistRef2[vl];
+      const vs = vlistPat2[pat];
+      const ve = vlistPat2[pat + 1];
+      if (vs === ve) continue;
+      analyzeArb(input, tailStart, endPos);
+      const g0 = vgStart[vl] - vs;
+      for (let v = vs; v < ve; v++)
+        if (runValidator(vlistOps2[v], input, tailStart, endPos))
+          return vlistGroup2[g0 + v];
+    }
+    return EXTERNAL;
+  };
+  const mergeClassList = (input) => {
+    const n = input.length;
+    let tokenCount = 0;
+    let totalTokenChars = 0;
+    let sawNonSpaceWS = false;
+    if (nextCtxId > MAX_CTX || ctxByHash.size > MAX_CTX) {
+      ctxByHash = /* @__PURE__ */ new Map();
+      ctxByCanon = /* @__PURE__ */ new Map();
+      nextCtxId = 2;
+      memoReset();
+    }
+    if (nextDynId > MAX_DYN) {
+      dynByHash = /* @__PURE__ */ new Map();
+      nextDynId = GROUP_COUNT2;
+      memoReset();
+    }
+    let i = 0;
+    while (i < n) {
+      let c = input.charCodeAt(i);
+      if (c === 32 || (c >= 9 && c <= 13) || (c >= 160 && isUniWS(c))) {
+        if (c !== 32) sawNonSpaceWS = true;
+        i++;
+        continue;
+      }
+      const ts = i;
+      let th = 0;
+      while (i < n) {
+        c = input.charCodeAt(i);
+        if (c <= 32) {
+          if (c === 32) break;
+          if (c >= 9 && c <= 13) {
+            sawNonSpaceWS = true;
+            break;
+          }
+        } else if (c >= 160 && isUniWS(c)) {
+          sawNonSpaceWS = true;
+          break;
+        }
+        th = Math.imul(th ^ c, 16777619);
+        i++;
+      }
+      const te = i;
+      const len = te - ts;
+      if (tokenCount === cap) growTokens();
+      const t2 = tokenCount++;
+      tokStart[t2] = ts;
+      tokEnd[t2] = te;
+      totalTokenChars += len;
+      th ^= Math.imul(len, 2654435761);
+      const h = (th ^ (th >>> 15)) | 0;
+      const way0 = h & 8190;
+      {
+        let hitAt = -1;
+        if (
+          memoHash[way0] === h &&
+          memoStr[way0] !== null &&
+          memoStr[way0].length === len
+        )
+          hitAt = way0;
+        else if (
+          memoHash[way0 | 1] === h &&
+          memoStr[way0 | 1] !== null &&
+          memoStr[way0 | 1].length === len
+        )
+          hitAt = way0 | 1;
+        if (hitAt >= 0) {
+          const s = memoStr[hitAt];
+          let ok = true;
+          for (let k = 0; k < len; k++)
+            if (s.charCodeAt(k) !== input.charCodeAt(ts + k)) {
+              ok = false;
+              break;
+            }
+          if (ok) {
+            tokGid[t2] = memoGid[hitAt];
+            tokCtx[t2] = memoCtx[hitAt];
+            tokFlags[t2] = memoFlags[hitAt];
+            continue;
+          }
+        }
+      }
+      let pts = ts;
+      if (FPL !== 0) {
+        if (te - ts <= FPL || !input.startsWith(FULL_PREFIX, ts)) {
+          tokGid[t2] = EXTERNAL;
+          memoPut(way0, input, ts, te, h, EXTERNAL, 0, 0);
+          continue;
+        }
+        pts = ts + FPL;
+      }
+      let depthB = 0,
+        depthP = 0;
+      let lastColon = -1,
+        lastSlash = -1;
+      for (let p = pts; p < te; p++) {
+        const pc = input.charCodeAt(p);
+        if (depthB === 0 && depthP === 0) {
+          if (pc === 58) {
+            lastColon = p;
+            continue;
+          }
+          if (pc === 47) {
+            lastSlash = p;
+            continue;
+          }
+        }
+        if (pc === 91) depthB++;
+        else if (pc === 93) depthB--;
+        else if (pc === 40) depthP++;
+        else if (pc === 41) depthP--;
+      }
+      const modStart = lastColon >= pts ? lastColon + 1 : pts;
+      let bs = modStart;
+      let be = te;
+      let important = false;
+      let prefixShift = 0;
+      if (be > bs && input.charCodeAt(be - 1) === 33) {
+        important = true;
+        be--;
+      } else if (be > bs && input.charCodeAt(bs) === 33) {
+        important = true;
+        bs++;
+        prefixShift = 1;
+      }
+      let postfixEnd = -1;
+      if (lastSlash > modStart) {
+        postfixEnd = lastSlash + prefixShift;
+        if (postfixEnd >= be) postfixEnd = -1;
+      }
+      let feedStart = bs;
+      if (be - bs > 1 && input.charCodeAt(bs) === 45) feedStart = bs + 1;
+      let node = 0;
+      let lp = 0;
+      let le = 0;
+      let pending2 = -1;
+      let ckptTop = 0;
+      if (nodeVlist2[0] >= 0 || nodeHasLit[0] === 1) {
+        ckptNode[0] = 0;
+        ckptTail[0] = feedStart;
+        ckptTop = 1;
+      }
+      let slashNode = DEAD;
+      let slashCkpt = 0;
+      for (let p = feedStart; p < be; p++) {
+        if (p === postfixEnd) {
+          slashNode = lp < le ? DEAD : node;
+          slashCkpt = ckptTop;
+        }
+        if (node !== DEAD) {
+          const cc = input.charCodeAt(p);
+          let arrived = -1;
+          if (lp < le) {
+            if (labelText2.charCodeAt(lp) === cc) {
+              lp++;
+              if (lp === le) arrived = node = pending2;
+            } else node = DEAD;
+          } else {
+            const es = edgeStart2[node];
+            const ee = edgeStart2[node + 1];
+            let next2 = DEAD;
+            for (let e = es; e < ee; e++) {
+              const ls = labelStart2[e];
+              if (labelText2.charCodeAt(ls) === cc) {
+                if (labelStart2[e + 1] - ls === 1)
+                  arrived = next2 = edgeTarget2[e];
+                else {
+                  lp = ls + 1;
+                  le = labelStart2[e + 1];
+                  pending2 = edgeTarget2[e];
+                  next2 = node;
+                }
+                break;
+              }
+            }
+            node = next2;
+          }
+          if (
+            arrived >= 0 &&
+            (nodeVlist2[arrived] >= 0 || nodeHasLit[arrived] === 1) &&
+            p + 1 < be &&
+            input.charCodeAt(p + 1) === 45
+          ) {
+            if (ckptTop === ckptCap) {
+              ckptCap *= 2;
+              const nv = new Int32Array(ckptCap);
+              nv.set(ckptNode);
+              ckptNode = nv;
+              const nt = new Int32Array(ckptCap);
+              nt.set(ckptTail);
+              ckptTail = nt;
+            }
+            ckptNode[ckptTop] = arrived;
+            ckptTail[ckptTop] = p + 2;
+            ckptTop++;
+          }
+        }
+      }
+      if (postfixEnd === be) {
+        slashNode = lp < le ? DEAD : node;
+        slashCkpt = ckptTop;
+      }
+      const endNode = lp < le ? DEAD : node;
+      let gid;
+      let hasPostfix = false;
+      if (postfixEnd >= 0) {
+        hasPostfix = true;
+        gid = resolveAt(input, bs, postfixEnd, slashNode, slashCkpt);
+        if (gid !== EXTERNAL && gid < GROUP_COUNT2 && postfixLookupSet[gid]) {
+          const gidFull = resolveAt(input, bs, be, endNode, ckptTop);
+          if (gidFull !== EXTERNAL && gidFull !== gid) {
+            gid = gidFull;
+            hasPostfix = false;
+          }
+        } else if (gid === EXTERNAL) {
+          gid = resolveAt(input, bs, be, endNode, ckptTop);
+          hasPostfix = false;
+        }
+      } else gid = resolveAt(input, bs, be, endNode, ckptTop);
+      let ctxId = 0;
+      let flags2 = 0;
+      if (gid === EXTERNAL) tokGid[t2] = EXTERNAL;
+      else {
+        flags2 = hasPostfix ? 1 : 0;
+        ctxId =
+          pts >= lastColon
+            ? important
+              ? 1
+              : 0
+            : internSpan(
+                ctxByHash,
+                input,
+                pts,
+                lastColon,
+                important ? 1 : 0,
+                (k) => canonicalizeContext(k, important),
+              );
+        tokGid[t2] = gid;
+        tokFlags[t2] = flags2;
+        tokCtx[t2] = ctxId;
+      }
+      memoPut(way0, input, ts, te, h, gid, ctxId, flags2);
+    }
+    if (tokenCount === 0) return "";
+    if (tokenCount === 1)
+      return tokStart[0] === 0 && tokEnd[0] === n
+        ? input
+        : input.slice(tokStart[0], tokEnd[0]);
+    if (tokenCount * CLAIM_PER_TOKEN > CLAIM_TABLE) {
+      while (tokenCount * CLAIM_PER_TOKEN > CLAIM_TABLE) {
+        CLAIM_TABLE <<= 1;
+        claimShift--;
+      }
+      claimKeys = new Float64Array(CLAIM_TABLE);
+      claimEpochs = new Int32Array(CLAIM_TABLE);
+    }
+    if (nextCtxId >= ID_LIMIT || nextDynId >= ID_LIMIT)
+      throw new Error("cn: too many distinct classes in one merge");
+    epoch = (epoch + 1) | 0;
+    if (epoch === 0) {
+      claim0.fill(0);
+      claimEpochs.fill(0);
+      epoch = 1;
+    }
+    let didDrop = false;
+    for (let t2 = tokenCount - 1; t2 >= 0; t2--) {
+      const gid = tokGid[t2];
+      if (gid === EXTERNAL) {
+        keep[t2] = 1;
+        continue;
+      }
+      const ctxId = tokCtx[t2];
+      if (claimTest(ctxId, gid) === 1) {
+        keep[t2] = 0;
+        didDrop = true;
+        continue;
+      }
+      keep[t2] = 1;
+      if (gid < GROUP_COUNT2) {
+        const r2 = adjRow[gid];
+        if (r2 >= 0)
+          for (let k = adjStart2[r2]; k < adjStart2[r2 + 1]; k++)
+            claimTest(ctxId, adjTgt2[k]);
+        if (tokFlags[t2] & 1) {
+          for (let k = 0; k < patGid2.length; k++)
+            if (patGid2[k] === gid) claimTest(ctxId, patTgt2[k]);
+        }
+      }
+    }
+    if (!didDrop && !sawNonSpaceWS && n === totalTokenChars + tokenCount - 1)
+      return input;
+    let out = "";
+    let t = 0;
+    while (t < tokenCount) {
+      if (!keep[t]) {
+        t++;
+        continue;
+      }
+      const runStart = tokStart[t];
+      let runEnd = tokEnd[t];
+      let u = t + 1;
+      while (
+        u < tokenCount &&
+        keep[u] &&
+        tokStart[u] === runEnd + 1 &&
+        input.charCodeAt(runEnd) === 32
+      ) {
+        runEnd = tokEnd[u];
+        u++;
+      }
+      if (out.length > 0) out += " ";
+      out += input.slice(runStart, runEnd);
+      t = u;
+    }
+    return out;
+  };
+  const DOOR_SIZE = 16384;
+  const door = new Int32Array(DOOR_SIZE * 2);
+  let doorBase = 0;
+  let doorEpoch = 1;
+  let cache = /* @__PURE__ */ Object.create(null);
+  let prevCache = /* @__PURE__ */ Object.create(null);
+  let cacheMap = /* @__PURE__ */ new Map();
+  let prevCacheMap = /* @__PURE__ */ new Map();
+  let cacheCount = 0;
+  let doorMarks = 0;
+  const rotateDoor = () => {
+    doorBase ^= DOOR_SIZE;
+    doorEpoch = (doorEpoch + 1) | 0;
+    doorMarks = 0;
+  };
+  const mergeCached = (input) => {
+    let merged = cache[input];
+    if (merged !== void 0) return merged;
+    const hash2 = spanHash(input, 0, input.length);
+    const slot2 = (hash2 & 16383) + doorBase;
+    const wasSeen =
+      door[slot2] === (hash2 ^ doorEpoch) ||
+      door[slot2 ^ DOOR_SIZE] === (hash2 ^ (doorEpoch - 1));
+    if (wasSeen) {
+      merged = prevCache[input];
+      if (merged !== void 0) {
+        cache[input] = merged;
+        return merged;
+      }
+    }
+    merged = mergeClassList(input);
+    if (wasSeen) {
+      cache[input] = merged;
+      if (++cacheCount > cacheSize) {
+        cacheCount = 0;
+        prevCache = cache;
+        cache = /* @__PURE__ */ Object.create(null);
+        rotateDoor();
+      }
+    } else {
+      door[slot2] = hash2 ^ doorEpoch;
+      if (++doorMarks > DOOR_SIZE) rotateDoor();
+    }
+    return merged;
+  };
+  const mergeCachedMap = (input) => {
+    let merged = cacheMap.get(input);
+    if (merged !== void 0) return merged;
+    const hash2 = spanHash(input, 0, input.length);
+    const slot2 = (hash2 & 16383) + doorBase;
+    const wasSeen =
+      door[slot2] === (hash2 ^ doorEpoch) ||
+      door[slot2 ^ DOOR_SIZE] === (hash2 ^ (doorEpoch - 1));
+    if (wasSeen) {
+      merged = prevCacheMap.get(input);
+      if (merged !== void 0) {
+        cacheMap.set(input, merged);
+        return merged;
+      }
+    }
+    merged = mergeClassList(input);
+    if (wasSeen) {
+      cacheMap.set(input, merged);
+      if (++cacheCount > cacheSize) {
+        cacheCount = 0;
+        prevCacheMap = cacheMap;
+        cacheMap = /* @__PURE__ */ new Map();
+        rotateDoor();
+      }
+    } else {
+      door[slot2] = hash2 ^ doorEpoch;
+      if (++doorMarks > DOOR_SIZE) rotateDoor();
+    }
+    return merged;
+  };
+  const seenBefore = (input) => {
+    const hash2 = spanHash(input, 0, input.length);
+    const slot2 = (hash2 & 16383) + doorBase;
+    if (
+      door[slot2] === (hash2 ^ doorEpoch) ||
+      door[slot2 ^ DOOR_SIZE] === (hash2 ^ (doorEpoch - 1))
+    )
+      return true;
+    door[slot2] = hash2 ^ doorEpoch;
+    if (++doorMarks > DOOR_SIZE) rotateDoor();
+    return false;
+  };
+  const mergeString =
+    cacheSize === 0
+      ? mergeClassList
+      : IS_JSC
+        ? (input) => {
+            const merged = cacheMap.get(input);
+            return merged !== void 0 ? merged : mergeCachedMap(input);
+          }
+        : mergeCached;
+  const merge = function () {
+    return arguments.length === 1 && typeof arguments[0] === "string"
+      ? mergeString(arguments[0])
+      : mergeString(twJoin.apply(null, arguments));
+  };
+  return {
+    merge,
+    mergeString,
+    seenBefore: cacheSize === 0 ? () => false : seenBefore,
+    mergeUncached: mergeClassList,
+  };
+};
+var resolveValue = (v, clsxMode) => {
+  if (!v) return "";
+  if (typeof v === "string") return v;
+  let out = "";
+  if (typeof v.length === "number" && (clsxMode ? Array.isArray(v) : true)) {
+    const arr = v;
+    for (let i = 0; i < arr.length; i++) {
+      const item = arr[i];
+      if (!item) continue;
+      const r2 = typeof item === "string" ? item : resolveValue(item, clsxMode);
+      if (r2) {
+        if (out) out += " ";
+        out += r2;
+      }
+    }
+    return out;
+  }
+  if (clsxMode) {
+    if (typeof v === "number") return "" + v;
+    if (typeof v === "object") {
+      for (const k in v)
+        if (v[k]) {
+          if (out) out += " ";
+          out += k;
+        }
+    }
+  }
+  return out;
+};
+var joinArgs = (args, clsxMode) => {
+  let s = "";
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (!a) continue;
+    const r2 = typeof a === "string" ? a : resolveValue(a, clsxMode);
+    if (r2) {
+      if (s) s += " ";
+      s += r2;
+    }
+  }
+  return s;
+};
+var twJoin = function () {
+  return joinArgs(arguments, false);
+};
+var BUCKET_CAP = 256;
+var BUCKET_MISS_CAP = 16;
+var BUCKET_SKIP = 1024;
+var CHURN_SIZE = 4096;
+var wrapClsx = (mergeString, fresh) => {
+  const seenBefore = fresh === void 0 ? () => true : fresh.seenBefore;
+  const mergeUncached = fresh === void 0 ? mergeString : fresh.mergeUncached;
+  let argCache = /* @__PURE__ */ new Map();
+  let prevArgCache = /* @__PURE__ */ new Map();
+  let argCount = 0;
+  let lastHit = null;
+  let churnKey = null;
+  let churnOwn = [];
+  let churnVal = [];
+  let churnTick = 0;
+  const churnLookup = (key2, own, join) => {
+    if (churnKey === null) {
+      churnKey = new Array(CHURN_SIZE).fill("");
+      churnOwn = new Array(CHURN_SIZE).fill("");
+      churnVal = new Array(CHURN_SIZE).fill("");
+    }
+    const way0 = spanHash(key2, 0, key2.length) & 4094;
+    if (churnKey[way0] === key2 && churnOwn[way0] === own)
+      return churnVal[way0];
+    if (churnKey[way0 | 1] === key2 && churnOwn[way0 | 1] === own)
+      return churnVal[way0 | 1];
+    const merged = mergeString(join ? own + " " + key2 : key2);
+    const slot2 =
+      churnKey[way0] === ""
+        ? way0
+        : way0 | (churnKey[way0 | 1] === "" ? 1 : churnTick++ & 1);
+    churnKey[slot2] = key2;
+    churnOwn[slot2] = own;
+    churnVal[slot2] = merged;
+    return merged;
+  };
+  const match3 = (e, v0, v1, v2) => {
+    let k = 0;
+    if (v0) {
+      if (v0 !== e.a0) return false;
+      k = 1;
+    }
+    if (v1) {
+      if (v1 !== (k === 0 ? e.a0 : e.a1)) return false;
+      k++;
+    }
+    if (v2) {
+      if (v2 !== (k === 0 ? e.a0 : k === 1 ? e.a1 : e.a2)) return false;
+      k++;
+    }
+    return k === e.t;
+  };
+  const matchN = (e, vals) => {
+    const ea = e.a;
+    let k = 0;
+    for (let i = 0; i < vals.length; i++) {
+      const v = vals[i];
+      if (!v) continue;
+      if (v !== ea[k]) return false;
+      k++;
+    }
+    return k === e.t;
+  };
+  const resolveArgs = (vals, probed) => {
+    const nArgs = vals.length;
+    const pred = lastHit === null ? null : lastHit.n;
+    if (!probed) {
+      if (pred !== null && matchN(pred, vals)) {
+        lastHit = pred;
+        return pred.r;
+      }
+      if (lastHit !== null && lastHit !== pred && matchN(lastHit, vals))
+        return lastHit.r;
+    }
+    let first = "";
+    let firstIdx = -1;
+    let truthy = 0;
+    let hasResolvedValue = false;
+    for (let i = 0; i < nArgs; i++) {
+      let v = vals[i];
+      if (!v) continue;
+      if (typeof v !== "string") {
+        v = vals[i] = resolveValue(v, true);
+        if (!v) continue;
+        hasResolvedValue = true;
+      }
+      if (firstIdx < 0) {
+        first = v;
+        firstIdx = i;
+      }
+      truthy++;
+    }
+    if (truthy === 0) return "";
+    if (truthy === 1) return mergeString(first);
+    if (hasResolvedValue) {
+      if (pred !== null && matchN(pred, vals)) {
+        lastHit = pred;
+        return pred.r;
+      }
+      if (lastHit !== null && lastHit !== pred && matchN(lastHit, vals))
+        return lastHit.r;
+    }
+    let bucket = argCache.get(first);
+    if (bucket === void 0) {
+      bucket = prevArgCache.get(first);
+      if (bucket !== void 0) argCache.set(first, bucket);
+    }
+    let hit = null;
+    if (bucket !== void 0) {
+      if (bucket.skip > 0) {
+        bucket.skip--;
+        lastHit = null;
+        let joined = first;
+        for (let i = firstIdx + 1; i < nArgs; i++) {
+          const v = vals[i];
+          if (v) joined += " " + v;
+        }
+        return churnLookup(joined, "", false);
+      }
+      const entries = bucket.e;
+      outer: for (let b = 0; b < entries.length; b++) {
+        const e = entries[b];
+        if (e.t !== truthy) continue;
+        const ea = e.a;
+        let k = 1;
+        for (let i = firstIdx + 1; i < nArgs; i++) {
+          const v = vals[i];
+          if (v && v !== ea[k++]) continue outer;
+        }
+        hit = e;
+        break;
+      }
+      if (hit !== null) bucket.miss = 0;
+    }
+    if (hit === null) {
+      let joined = first;
+      const a = [first];
+      for (let i = firstIdx + 1; i < nArgs; i++) {
+        const v = vals[i];
+        if (!v) continue;
+        joined += " " + v;
+        a.push(v);
+      }
+      if (!seenBefore(joined)) return mergeUncached(joined);
+      hit = {
+        r: mergeString(joined),
+        t: a.length,
+        a0: a[0],
+        a1: a[1],
+        a2: a[2] ?? "",
+        a,
+        n: null,
+      };
+      if (bucket === void 0)
+        argCache.set(
+          first,
+          (bucket = {
+            e: [],
+            miss: 0,
+            skip: 0,
+            at: 0,
+          }),
+        );
+      else if (++bucket.miss > BUCKET_MISS_CAP) {
+        bucket.miss = BUCKET_MISS_CAP;
+        bucket.skip = BUCKET_SKIP;
+        bucket.e.length = 0;
+        bucket.at = 0;
+      }
+      const entries = bucket.e;
+      if (entries.length < BUCKET_CAP) entries.push(hit);
+      else {
+        entries[bucket.at] = hit;
+        bucket.at = (bucket.at + 1) & 255;
+      }
+      if (++argCount > 1e3) {
+        argCount = 0;
+        prevArgCache = argCache;
+        argCache = /* @__PURE__ */ new Map();
+      }
+    }
+    if (lastHit !== null && lastHit !== hit) lastHit.n = hit;
+    lastHit = hit;
+    return hit.r;
+  };
+  const mergeSingleValue = (value) =>
+    Array.isArray(value)
+      ? resolveArgs(value.slice(), false)
+      : mergeString(resolveValue(value, true));
+  return function (v0, v1, v2) {
+    const nArgs = arguments.length;
+    if ((nArgs | 1) === 3) {
+      const lh2 = lastHit;
+      if (lh2 !== null) {
+        const pred = lh2.n;
+        if (pred !== null && match3(pred, v0, v1, v2)) {
+          lastHit = pred;
+          return pred.r;
+        }
+        if (lh2 !== pred && match3(lh2, v0, v1, v2)) return lh2.r;
+      }
+      if (nArgs === 2 && typeof v1 === "string" && v1 !== "") {
+        const bucket = argCache.get(v0);
+        if (bucket !== void 0 && bucket.skip > 0) {
+          bucket.skip--;
+          lastHit = null;
+          return churnLookup(v1, v0, true);
+        }
+      }
+      return resolveArgs([v0, v1, v2], true);
+    }
+    if (nArgs === 1)
+      return typeof v0 === "string" ? mergeString(v0) : mergeSingleValue(v0);
+    const lh = lastHit;
+    if (lh !== null) {
+      const pred = lh.n;
+      if (pred !== null) {
+        const pa = pred.a;
+        let k = 0;
+        let ok = true;
+        for (let i = 0; i < nArgs; i++) {
+          const v = arguments[i];
+          if (!v) continue;
+          if (v !== pa[k]) {
+            ok = false;
+            break;
+          }
+          k++;
+        }
+        if (ok && k === pred.t) {
+          lastHit = pred;
+          return pred.r;
+        }
+      }
+      if (lh !== pred) {
+        const la = lh.a;
+        let k = 0;
+        let ok = true;
+        for (let i = 0; i < nArgs; i++) {
+          const v = arguments[i];
+          if (!v) continue;
+          if (v !== la[k]) {
+            ok = false;
+            break;
+          }
+          k++;
+        }
+        if (ok && k === lh.t) return lh.r;
+      }
+    }
+    const vals = [];
+    for (let i = 0; i < nArgs; i++) vals.push(arguments[i]);
+    return resolveArgs(vals, true);
+  };
+};
+
+// node_modules/.pnpm/cn@0.5.2/node_modules/cn/dist/index.js
+var instance = /* @__PURE__ */ createEngine(tables_generated_default);
+var cn = /* @__PURE__ */ wrapClsx(instance.mergeString, instance);
+var twMerge = instance.merge;
+
+// node_modules/.pnpm/kumo-svelte@0.19.1_svelte@5.57.2_@typescript-eslint+types@8.68.0_/node_modules/kumo-svelte/dist/components/loader/Loader.svelte
+var KUMO_LOADER_VARIANTS = {
+  size: {
+    xs: {
+      value: 12,
+      description: "Extra small loader for compact controls",
+    },
+    sm: { value: 16, description: "Small loader for inline use" },
+    base: { value: 24, description: "Default loader size" },
+    lg: {
+      value: 32,
+      description: "Large loader for prominent loading states",
+    },
+  },
+};
+var KUMO_LOADER_DEFAULT_VARIANTS = { size: "base" };
+function loaderVariants(size = KUMO_LOADER_DEFAULT_VARIANTS.size) {
+  if (typeof size === "number") return size;
+  return (
+    KUMO_LOADER_VARIANTS.size[size]?.value ??
+    KUMO_LOADER_VARIANTS.size[KUMO_LOADER_DEFAULT_VARIANTS.size].value
+  );
+}
+var rest_excludes = /* @__PURE__ */ new Set([
+  "$$slots",
+  "$$events",
+  "$$legacy",
+  "class",
+  "size",
+  "aria-label",
+]);
+var root13 = from_svg(
+  `<svg><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="2" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="2s" repeatCount="indefinite"></animateTransform><animate attributeName="stroke-dasharray" values="0 150;42 150;42 150" keyTimes="0;0.5;1" dur="1.5s" repeatCount="indefinite"></animate><animate attributeName="stroke-dashoffset" values="0;-16;-59" keyTimes="0;0.5;1" dur="1.5s" repeatCount="indefinite"></animate></circle><circle cx="12" cy="12" r="9.5" fill="none" opacity="0.1" stroke-width="2" stroke-linecap="round"></circle></svg>`,
+);
+function Loader($$anchor, $$props) {
+  let size = prop($$props, "size", 19, () => KUMO_LOADER_DEFAULT_VARIANTS.size),
+    ariaLabel = prop($$props, "aria-label", 3, "Loading"),
+    rest = rest_props($$props, rest_excludes);
+  let sizeValue = user_derived(() => loaderVariants(size()));
+  var svg = root13();
+  attribute_effect(svg, () => ({
+    width: get(sizeValue),
+    height: get(sizeValue),
+    viewBox: "0 0 24 24",
+    xmlns: "http://www.w3.org/2000/svg",
+    stroke: "currentColor",
+    class: $$props.class,
+    role: "status",
+    "aria-label": ariaLabel(),
+    ...rest,
+  }));
+  append($$anchor, svg);
+}
+
+// custom_components/occupied/frontend/src/lib/components/kumo/Tooltip.svelte
+function Tooltip($$anchor, $$props) {
+  var fragment = comment();
+  var node = first_child(fragment);
+  snippet(
+    node,
+    () => $$props.trigger ?? noop,
+    () => ({}),
+  );
+  append($$anchor, fragment);
+}
+
+// custom_components/occupied/frontend/src/lib/components/kumo/TooltipProvider.svelte
+function TooltipProvider($$anchor, $$props) {
+  var fragment = comment();
+  var node = first_child(fragment);
+  snippet(node, () => $$props.children ?? noop);
+  append($$anchor, fragment);
+}
+
+// node_modules/.pnpm/kumo-svelte@0.19.1_svelte@5.57.2_@typescript-eslint+types@8.68.0_/node_modules/kumo-svelte/dist/components/button/Button.svelte
+var rest_excludes2 = /* @__PURE__ */ new Set([
+  "$$slots",
+  "$$events",
+  "$$legacy",
+  "children",
+  "class",
+  "icon",
+  "href",
+  "external",
+  "type",
+  "disabled",
+  "shape",
+  "size",
+  "variant",
+  "loading",
+  "title",
+  "componentName",
+  "aria-label",
+  "aria-labelledby",
+]);
+var root14 = from_html(`<span class="contents"><!></span>`);
+var root_111 = from_html(
+  `<span aria-hidden="true" class="absolute inset-0 rounded-[inherit] bg-linear-to-b from-(--kumo-button-emphasis-gradient-start) to-(--kumo-button-emphasis-gradient-end) shadow-[inset_0_1px_0_0_var(--kumo-button-emphasis-bg)] group-hover:from-(--kumo-button-emphasis-bg)"></span> <span class="relative flex items-center gap-1.5"><!> <!></span>`,
+  1,
+);
+var root_210 = from_html(`<!> <!>`, 1);
+var root_39 = from_html(`<span><!></span>`);
+function Button($$anchor, $$props) {
+  push($$props, true);
+  const buttonElement = ($$anchor2, $$arg0) => {
+    let triggerProps = derived_safe_equal(() =>
+      fallback($$arg0?.(), () => ({}), true),
+    );
+    var fragment = comment();
+    var node = first_child(fragment);
+    element(
+      node,
+      () => (get(rendersAsButton) ? "button" : "a"),
+      false,
+      ($$element, $$anchor3) => {
+        attribute_effect($$element, () => ({
+          class: get(classes),
+          href: get(rendersAsButton) ? void 0 : $$props.href,
+          type: get(rendersAsButton) ? type() : void 0,
+          disabled: get(rendersAsButton) ? disabled() || loading() : void 0,
+          "aria-busy": loading() || void 0,
+          "data-kumo-component": componentName(),
+          "data-kumo-part": get(rendersAsButton) ? "button" : "link-button",
+          "aria-label": get(resolvedAriaLabel),
+          "aria-labelledby": $$props["aria-labelledby"],
+          ...rest,
+          ...get(renderedExternalProps),
+          ...get(triggerProps),
+          [STYLE]: {
+            "--kumo-button-emphasis-ring": get(emphasisRing),
+            "--kumo-button-emphasis-bg": get(emphasisBg),
+            "--kumo-button-emphasis-gradient-start": get(emphasisGradientStart),
+            "--kumo-button-emphasis-gradient-end": get(emphasisGradientEnd),
+          },
+        }));
+        var fragment_1 = comment();
+        var node_1 = first_child(fragment_1);
+        {
+          var consequent_3 = ($$anchor4) => {
+            var fragment_2 = root_111();
+            var span = sibling(first_child(fragment_2), 2);
+            var node_2 = child(span);
+            {
+              var consequent = ($$anchor5) => {
+                Loader($$anchor5, {
+                  get size() {
+                    return get(loaderSize);
+                  },
+                });
+              };
+              var consequent_1 = ($$anchor5) => {
+                var fragment_4 = comment();
+                var node_3 = first_child(fragment_4);
+                component(
+                  node_3,
+                  () => $$props.icon,
+                  ($$anchor6, IconComponent_1) => {
+                    IconComponent_1($$anchor6, {});
+                  },
+                );
+                append($$anchor5, fragment_4);
+              };
+              if_block(node_2, ($$render) => {
+                if (loading()) $$render(consequent);
+                else if ($$props.icon) $$render(consequent_1, 1);
+              });
+            }
+            var node_4 = sibling(node_2, 2);
+            {
+              var consequent_2 = ($$anchor5) => {
+                var span_1 = root14();
+                var node_5 = child(span_1);
+                snippet(node_5, () => $$props.children);
+                reset(span_1);
+                append($$anchor5, span_1);
+              };
+              if_block(node_4, ($$render) => {
+                if ($$props.children) $$render(consequent_2);
+              });
+            }
+            reset(span);
+            append($$anchor4, fragment_2);
+          };
+          var alternate = ($$anchor4) => {
+            var fragment_5 = root_210();
+            var node_6 = first_child(fragment_5);
+            {
+              var consequent_4 = ($$anchor5) => {
+                Loader($$anchor5, {
+                  get size() {
+                    return get(loaderSize);
+                  },
+                });
+              };
+              var consequent_5 = ($$anchor5) => {
+                var fragment_7 = comment();
+                var node_7 = first_child(fragment_7);
+                component(
+                  node_7,
+                  () => $$props.icon,
+                  ($$anchor6, IconComponent_2) => {
+                    IconComponent_2($$anchor6, {});
+                  },
+                );
+                append($$anchor5, fragment_7);
+              };
+              if_block(node_6, ($$render) => {
+                if (loading()) $$render(consequent_4);
+                else if ($$props.icon) $$render(consequent_5, 1);
+              });
+            }
+            var node_8 = sibling(node_6, 2);
+            {
+              var consequent_6 = ($$anchor5) => {
+                var span_2 = root14();
+                var node_9 = child(span_2);
+                snippet(node_9, () => $$props.children);
+                reset(span_2);
+                append($$anchor5, span_2);
+              };
+              if_block(node_8, ($$render) => {
+                if ($$props.children) $$render(consequent_6);
+              });
+            }
+            append($$anchor4, fragment_5);
+          };
+          if_block(node_1, ($$render) => {
+            if (get(emphasisToken)) $$render(consequent_3);
+            else $$render(alternate, -1);
+          });
+        }
+        append($$anchor3, fragment_1);
+      },
+    );
+    append($$anchor2, fragment);
+  };
+  const KUMO_BUTTON_VARIANTS = {
+    shape: {
+      base: { classes: "", description: "Default rectangular button shape" },
+      square: {
+        classes: "items-center justify-center p-0",
+        description: "Square button for icon-only actions",
+      },
+      circle: {
+        classes: "items-center justify-center p-0 rounded-full",
+        description: "Circular button for icon-only actions",
+      },
+    },
+    size: {
+      xs: {
+        classes: "h-5 gap-1 rounded-sm px-1.5 text-xs",
+        description: "Extra small button for compact UIs",
+      },
+      sm: {
+        classes: "h-6.5 gap-1 rounded-md px-2 text-xs",
+        description: "Small button for secondary actions",
+      },
+      base: {
+        classes: "h-9 gap-1.5 rounded-lg px-3 text-base leading-5",
+        description: "Default button size",
+      },
+      lg: {
+        classes: "h-10 gap-2 rounded-lg px-4 text-base leading-5",
+        description: "Large button for primary CTAs",
+      },
+    },
+    compactSize: {
+      xs: { classes: "size-3.5" },
+      sm: { classes: "size-6.5" },
+      base: { classes: "size-9" },
+      lg: { classes: "size-10" },
+    },
+    variant: {
+      primary: {
+        classes:
+          "relative overflow-hidden bg-(--kumo-button-emphasis-bg) !text-white ring ring-(--kumo-button-emphasis-ring) focus:ring-(--kumo-button-emphasis-ring) focus-visible:ring-(--kumo-button-emphasis-ring) active:ring-(--kumo-button-emphasis-ring) disabled:opacity-50",
+        description: "High-emphasis button for primary actions",
+      },
+      secondary: {
+        classes:
+          "bg-kumo-base !text-kumo-default ring not-disabled:hover:bg-kumo-tint disabled:bg-kumo-base/50 disabled:!text-kumo-default/70 ring-kumo-line data-[state=open]:bg-kumo-base",
+        description: "Default button style for most actions",
+      },
+      ghost: {
+        classes: "text-kumo-default hover:bg-kumo-tint shadow-none",
+        description: "Minimal button with no background",
+      },
+      destructive: {
+        classes:
+          "relative overflow-hidden bg-(--kumo-button-emphasis-bg) !text-white ring ring-(--kumo-button-emphasis-ring) focus:ring-(--kumo-button-emphasis-ring) focus-visible:ring-(--kumo-button-emphasis-ring) active:ring-(--kumo-button-emphasis-ring) disabled:opacity-50",
+        description: "Danger button for destructive actions like delete",
+      },
+      "secondary-destructive": {
+        classes:
+          "bg-kumo-base !text-kumo-danger ring not-disabled:hover:!text-kumo-danger not-disabled:hover:ring-kumo-danger/30 disabled:bg-kumo-base/50 disabled:!text-kumo-danger/70 ring-kumo-line data-[state=open]:bg-kumo-base",
+        description:
+          "Secondary button with destructive text for less prominent dangerous actions",
+      },
+      outline: {
+        classes:
+          "bg-transparent text-kumo-default ring ring-kumo-line transition-colors not-disabled:hover:text-kumo-strong not-disabled:hover:ring-kumo-focus/25",
+        description: "Bordered button with transparent background",
+      },
+    },
+  };
+  const KUMO_BUTTON_DEFAULT_VARIANTS = {
+    shape: "base",
+    size: "base",
+    variant: "secondary",
+  };
+  function buttonVariants({
+    variant: variant2 = KUMO_BUTTON_DEFAULT_VARIANTS.variant,
+    size: size2 = KUMO_BUTTON_DEFAULT_VARIANTS.size,
+    shape: shape2 = KUMO_BUTTON_DEFAULT_VARIANTS.shape,
+  } = {}) {
+    const isCompactShape = shape2 === "square" || shape2 === "circle";
+    return cn(
+      "group flex w-max shrink-0 items-center font-medium select-none",
+      "border-0 shadow-xs",
+      "focus:outline-hidden focus:ring-kumo-focus/50 focus-visible:ring-2 focus-visible:ring-kumo-brand",
+      "cursor-pointer",
+      "disabled:cursor-not-allowed disabled:text-kumo-subtle",
+      KUMO_BUTTON_VARIANTS.size[size2].classes,
+      KUMO_BUTTON_VARIANTS.shape[shape2].classes,
+      isCompactShape && KUMO_BUTTON_VARIANTS.compactSize[size2].classes,
+      KUMO_BUTTON_VARIANTS.variant[variant2].classes,
+    );
+  }
+  let external = prop($$props, "external", 3, false),
+    type = prop($$props, "type", 3, "button"),
+    disabled = prop($$props, "disabled", 3, false),
+    shape = prop($$props, "shape", 3, "base"),
+    size = prop($$props, "size", 3, "base"),
+    variant = prop($$props, "variant", 3, "secondary"),
+    loading = prop($$props, "loading", 3, false),
+    componentName = prop($$props, "componentName", 3, "Button"),
+    rest = rest_props($$props, rest_excludes2);
+  let classes = user_derived(() =>
+    cn(
+      buttonVariants({ variant: variant(), size: size(), shape: shape() }),
+      shape() === "base" &&
+        $$props.children &&
+        ($$props.icon || loading()) &&
+        { xs: "pl-1", sm: "pl-1.5", base: "pl-2.5", lg: "pl-3.5" }[size()],
+      disabled() && "cursor-not-allowed opacity-50",
+      $$props.href && "flex items-center no-underline!",
+      $$props.class,
+    ),
+  );
+  const loaderSize = user_derived(() => (size() === "lg" ? 16 : 14));
+  const externalProps = user_derived(() =>
+    external() ? { target: "_blank", rel: "noopener noreferrer" } : {},
+  );
+  const emphasisToken = user_derived(() =>
+    variant() === "primary"
+      ? "var(--color-kumo-brand)"
+      : variant() === "destructive"
+        ? "var(--color-kumo-danger)"
+        : void 0,
+  );
+  const emphasisRing = user_derived(() =>
+    get(emphasisToken)
+      ? `color-mix(in oklch, ${get(emphasisToken)}, black 10%)`
+      : void 0,
+  );
+  const emphasisBg = user_derived(() =>
+    get(emphasisToken)
+      ? `color-mix(in oklch, ${get(emphasisToken)}, white 30%)`
+      : void 0,
+  );
+  const emphasisGradientStart = user_derived(() =>
+    get(emphasisToken)
+      ? `color-mix(in oklch, ${get(emphasisToken)}, white 15%)`
+      : void 0,
+  );
+  const emphasisGradientEnd = user_derived(() => get(emphasisToken));
+  const titleLabel = user_derived(() =>
+    typeof $$props.title === "string"
+      ? $$props.title.trim()
+        ? $$props.title
+        : void 0
+      : $$props.title !== void 0
+        ? String($$props.title)
+        : void 0,
+  );
+  const resolvedAriaLabel = user_derived(
+    () =>
+      $$props["aria-label"] ??
+      (!$$props.children && !$$props["aria-labelledby"]
+        ? get(titleLabel)
+        : void 0),
+  );
+  const rendersAsButton = user_derived(
+    () => !$$props.href || disabled() || loading(),
+  );
+  const renderedExternalProps = user_derived(() =>
+    get(rendersAsButton) ? {} : get(externalProps),
+  );
+  var $$exports = {
+    KUMO_BUTTON_VARIANTS,
+    KUMO_BUTTON_DEFAULT_VARIANTS,
+    buttonVariants,
+  };
+  var fragment_8 = comment();
+  var node_10 = first_child(fragment_8);
+  {
+    var consequent_8 = ($$anchor2) => {
+      TooltipProvider($$anchor2, {
+        children: ($$anchor3, $$slotProps) => {
+          var fragment_10 = comment();
+          var node_11 = first_child(fragment_10);
+          {
+            var consequent_7 = ($$anchor4) => {
+              const disabledTrigger = ($$anchor5, triggerProps = noop) => {
+                var span_3 = root_39();
+                attribute_effect(span_3, () => ({
+                  ...triggerProps(),
+                  class: "inline-flex",
+                }));
+                var node_12 = child(span_3);
+                buttonElement(node_12, () => ({}));
+                reset(span_3);
+                append($$anchor5, span_3);
+              };
+              Tooltip($$anchor4, {
+                get trigger() {
+                  return disabledTrigger;
+                },
+                children: ($$anchor5, $$slotProps2) => {
+                  next();
+                  var text2 = text();
+                  template_effect(() => set_text(text2, $$props.title));
+                  append($$anchor5, text2);
+                },
+                $$slots: { default: true },
+              });
+            };
+            var alternate_1 = ($$anchor4) => {
+              Tooltip($$anchor4, {
+                get trigger() {
+                  return buttonElement;
+                },
+                children: ($$anchor5, $$slotProps2) => {
+                  next();
+                  var text_1 = text();
+                  template_effect(() => set_text(text_1, $$props.title));
+                  append($$anchor5, text_1);
+                },
+                $$slots: { default: true },
+              });
+            };
+            if_block(node_11, ($$render) => {
+              if (
+                get(rendersAsButton) &&
+                ($$props.href || disabled() || loading())
+              )
+                $$render(consequent_7);
+              else $$render(alternate_1, -1);
+            });
+          }
+          append($$anchor3, fragment_10);
+        },
+        $$slots: { default: true },
+      });
+    };
+    var alternate_2 = ($$anchor2) => {
+      buttonElement($$anchor2, () => ({}));
+    };
+    if_block(node_10, ($$render) => {
+      if ($$props.title) $$render(consequent_8);
+      else $$render(alternate_2, -1);
+    });
+  }
+  append($$anchor, fragment_8);
+  return pop($$exports);
+}
+
 // custom_components/occupied/frontend/src/lib/components/steps/StepEditor.svelte
-var root13 = from_html(
-  `<section><div class="step-name-editor"><!></div> <div class="editor-sections"><!> <!></div> <!> <div class="builder-footer"><button type="button"> </button> <!> <button type="button" class="primary" data-step-submit=""> </button></div></section>`,
+var root15 = from_html(
+  `<section><div class="step-name-editor"><!></div> <div class="editor-sections"><!> <!></div> <!> <div class="builder-footer"><!> <!> <!></div></section>`,
 );
 function StepEditor($$anchor, $$props) {
   push($$props, true);
@@ -15130,7 +20620,7 @@ function StepEditor($$anchor, $$props) {
     editing = user_derived(() => get(context).editing),
     submit = user_derived(() => get(context).submit),
     cancel = user_derived(() => get(context).cancel);
-  var section = root13();
+  var section = root15();
   let classes;
   var div = child(section);
   var node = child(div);
@@ -15192,9 +20682,24 @@ function StepEditor($$anchor, $$props) {
     });
   }
   var div_2 = sibling(node_3, 2);
-  var button = child(div_2);
-  var text2 = only_child(button, true);
-  var node_4 = sibling(button, 2);
+  var node_4 = child(div_2);
+  Button(node_4, {
+    variant: "ghost",
+    get disabled() {
+      return $$props.panel.busy;
+    },
+    get onclick() {
+      return get(cancel);
+    },
+    children: ($$anchor2, $$slotProps) => {
+      next();
+      var text2 = text();
+      template_effect(($0) => set_text(text2, $0), [() => get(t)("cancel")]);
+      append($$anchor2, text2);
+    },
+    $$slots: { default: true },
+  });
+  var node_5 = sibling(node_4, 2);
   {
     var consequent_1 = ($$anchor2) => {
       const entry = user_derived(() =>
@@ -15204,8 +20709,8 @@ function StepEditor($$anchor, $$props) {
           $$props.panel.t,
         ).find((item) => item.id === get(editor).id),
       );
-      var fragment = comment();
-      var node_5 = first_child(fragment);
+      var fragment_1 = comment();
+      var node_6 = first_child(fragment_1);
       {
         var consequent = ($$anchor3) => {
           StepActions($$anchor3, {
@@ -15220,11 +20725,11 @@ function StepEditor($$anchor, $$props) {
             },
           });
         };
-        if_block(node_5, ($$render) => {
+        if_block(node_6, ($$render) => {
           if (get(entry)) $$render(consequent);
         });
       }
-      append($$anchor2, fragment);
+      append($$anchor2, fragment_1);
     };
     var alternate = ($$anchor2) => {
       StepActions($$anchor2, {
@@ -15236,25 +20741,42 @@ function StepEditor($$anchor, $$props) {
         },
       });
     };
-    if_block(node_4, ($$render) => {
+    if_block(node_5, ($$render) => {
       if (get(editing)) $$render(consequent_1);
       else $$render(alternate, -1);
     });
   }
-  var button_1 = sibling(node_4, 2);
-  var text_1 = only_child(button_1, true);
+  var node_7 = sibling(node_5, 2);
+  {
+    let $0 = user_derived(() => $$props.panel.busy || $$props.panel.stale);
+    Button(node_7, {
+      variant: "primary",
+      "data-step-submit": true,
+      get disabled() {
+        return get($0);
+      },
+      get onclick() {
+        return get(submit);
+      },
+      children: ($$anchor2, $$slotProps) => {
+        next();
+        var text_1 = text();
+        template_effect(
+          ($02) => set_text(text_1, $02),
+          [() => get(t)("save_step")],
+        );
+        append($$anchor2, text_1);
+      },
+      $$slots: { default: true },
+    });
+  }
   reset(div_2);
   reset(section);
   template_effect(
-    ($0, $1, $2) => {
-      classes = set_class(section, 1, "step-editor", null, classes, {
+    ($0) =>
+      (classes = set_class(section, 1, "step-editor", null, classes, {
         "entity-conflict": $0,
-      });
-      button.disabled = $$props.panel.busy;
-      set_text(text2, $1);
-      button_1.disabled = $$props.panel.busy || $$props.panel.stale;
-      set_text(text_1, $2);
-    },
+      })),
     [
       () =>
         $$props.panel
@@ -15264,20 +20786,11 @@ function StepEditor($$anchor, $$props) {
               issue.model_path?.[0] === "steps" &&
               issue.model_path[1] === get(editor).id,
           ),
-      () => get(t)("cancel"),
-      () => get(t)("save_step"),
     ],
   );
-  delegated("click", button, function (...$$args) {
-    get(cancel)?.apply(this, $$args);
-  });
-  delegated("click", button_1, function (...$$args) {
-    get(submit)?.apply(this, $$args);
-  });
   append($$anchor, section);
   pop();
 }
-delegate(["click"]);
 
 // custom_components/occupied/frontend/src/lib/controllers/random-editor-controller.ts
 function openRandom(panel, entry) {
@@ -15306,7 +20819,7 @@ function openRandom(panel, entry) {
   }
 }
 function createRandomEditorContext(panel) {
-  const editor = panel.randomEditor,
+  const editor = required(panel.randomEditor),
     form = editor.form,
     t = panel.t;
   const epoch = panel.epoch;
@@ -15356,11 +20869,11 @@ function createRandomEditorContext(panel) {
         }
         return options && (key2 === "showEndTime" || key2 === "showEndOffset")
           ? options[key2]
-          : Reflect.get(target, key2);
+          : target[key2];
       },
       set(target, key2, value) {
         if (options && (key2 === "showEndTime" || key2 === "showEndOffset")) {
-          options[key2] = value;
+          options[key2] = isBoolean(value) ? value : void 0;
           return true;
         }
         return Reflect.set(target, key2, value);
@@ -15489,9 +21002,159 @@ async function deleteRandom(panel) {
   await panel.save(candidate);
 }
 
+// custom_components/occupied/frontend/src/lib/utils/time-mark.ts
+function compactOffset(value, signed) {
+  const seconds = durationSeconds(String(value ?? ""));
+  if (!Number.isFinite(seconds) || seconds === 0) {
+    return "";
+  }
+  let remaining = Math.round(Math.abs(seconds));
+  const parts = [];
+  for (const [size, unit] of [
+    [3600, "h"],
+    [60, "m"],
+    [1, "s"],
+  ]) {
+    if (!(remaining >= size)) {
+      continue;
+    }
+    parts.push(`${Math.floor(remaining / size)}${unit}`);
+    remaining %= size;
+  }
+  const sign = seconds < 0 ? "\u2212" : "+";
+  return `${signed ? sign : ""}${parts.join(" ")}`;
+}
+function capitalize(value) {
+  return value.charAt(0).toLocaleUpperCase() + value.slice(1);
+}
+function until(value, t) {
+  return t("time_range_to").replace("{time}", () => value);
+}
+function offsetRange(time, t) {
+  const start = compactOffset(time.startOffset, true);
+  const end = compactOffset(time.endOffset, true);
+  return end ? `${start || "0"} ${until(end, t)}` : start;
+}
+function timeMark(time, t, locale) {
+  if (!time) {
+    return { kind: "repeat", primary: "", secondary: "" };
+  }
+  if (time.mode === "absolute" && time.start) {
+    const end2 = time.end && time.end !== time.start ? time.end : "";
+    return {
+      kind: "clock",
+      primary: formatClock(time.start, locale),
+      secondary: end2 ? until(formatClock(end2, locale), t) : "",
+    };
+  }
+  if (time.mode === "duration") {
+    return {
+      kind: "duration",
+      primary: compactOffset(time.minDuration, false),
+      secondary:
+        time.maxDuration && time.maxDuration !== time.minDuration
+          ? until(compactOffset(time.maxDuration, false), t)
+          : "",
+    };
+  }
+  if (time.anchor.startsWith("sun:")) {
+    return {
+      kind: "sun",
+      primary: capitalize(t(time.anchor.slice(4))),
+      secondary: offsetRange(time, t),
+    };
+  }
+  const end = compactOffset(time.endOffset, true);
+  return {
+    kind: "after",
+    primary: compactOffset(time.startOffset, true) || "+0",
+    secondary: end ? until(end, t) : "",
+  };
+}
+function lampState(action2) {
+  if (!action2) {
+    return "mixed";
+  }
+  const mapping = editableEntityMapping(action2);
+  const name = mapping?.action ?? action2.action ?? "";
+  if (/(^|\.)turn_on$/.test(name)) {
+    return "on";
+  }
+  return /(^|\.)turn_off$/.test(name) ? "off" : "mixed";
+}
+
+// custom_components/occupied/frontend/src/lib/components/shared/TimeMark.svelte
+var root16 = from_html(`<ha-icon></ha-icon>`, 2);
+var root_113 = from_html(`<span class="step-time-secondary"> </span>`);
+var root_211 = from_html(
+  `<span class="step-time" aria-hidden="true"><span class="step-time-primary"><!> </span> <!></span>`,
+);
+function TimeMark($$anchor, $$props) {
+  push($$props, true);
+  let mark = user_derived(() =>
+    timeMark($$props.timing, $$props.t, $$props.locale),
+  );
+  let endMark = user_derived(() =>
+    $$props.end ? timeMark($$props.end, $$props.t, $$props.locale) : void 0,
+  );
+  const icons = {
+    sun: "mdi:weather-sunset",
+    after: "mdi:subdirectory-arrow-right",
+    duration: "mdi:timer-outline",
+    repeat: "mdi:repeat",
+  };
+  let secondary = user_derived(() =>
+    get(endMark) && get(endMark).kind !== "after"
+      ? $$props.t("time_range_to").replace("{time}", () => get(endMark).primary)
+      : get(mark).secondary,
+  );
+  var span = root_211();
+  var span_1 = child(span);
+  var node = child(span_1);
+  {
+    var consequent = ($$anchor2) => {
+      var ha_icon = root16();
+      template_effect(
+        ($0) => set_custom_element_data(ha_icon, "icon", $0),
+        [
+          () =>
+            get(mark).kind === "sun" && $$props.timing?.anchor.endsWith("rise")
+              ? "mdi:weather-sunset-up"
+              : icons[get(mark).kind],
+        ],
+      );
+      append($$anchor2, ha_icon);
+    };
+    if_block(node, ($$render) => {
+      if (get(mark).kind !== "clock") $$render(consequent);
+    });
+  }
+  var text2 = sibling(node);
+  reset(span_1);
+  var node_1 = sibling(span_1, 2);
+  {
+    var consequent_1 = ($$anchor2) => {
+      var span_2 = root_113();
+      var text_1 = only_child(span_2, true);
+      template_effect(() => set_text(text_1, get(secondary)));
+      append($$anchor2, span_2);
+    };
+    if_block(node_1, ($$render) => {
+      if (get(secondary)) $$render(consequent_1);
+    });
+  }
+  reset(span);
+  template_effect(() => {
+    set_attribute2(span, "data-kind", get(mark).kind);
+    set_text(text2, ` ${get(mark).primary ?? ""}`);
+  });
+  append($$anchor, span);
+  pop();
+}
+
 // custom_components/occupied/frontend/src/lib/components/shared/WarningMessages.svelte
-var root14 = from_html(`<span class="step-warning-message"> </span>`);
-var root_111 = from_html(`<!> <!>`, 1);
+var root17 = from_html(`<span class="step-warning-message"> </span>`);
+var root_114 = from_html(`<!> <!>`, 1);
 function WarningMessages($$anchor, $$props) {
   push($$props, true);
   let unresolved = user_derived(() =>
@@ -15504,7 +21167,7 @@ function WarningMessages($$anchor, $$props) {
         get(unresolved).indexOf(warning) < 2,
     ),
   );
-  var fragment = root_111();
+  var fragment = root_114();
   var node = first_child(fragment);
   each(
     node,
@@ -15512,7 +21175,7 @@ function WarningMessages($$anchor, $$props) {
     () => get(visible),
     (warning) => warning,
     ($$anchor2, warning) => {
-      var span = root14();
+      var span = root17();
       var text2 = only_child(span, true);
       template_effect(() => set_text(text2, warning.message));
       append($$anchor2, span);
@@ -15521,7 +21184,7 @@ function WarningMessages($$anchor, $$props) {
   var node_1 = sibling(node, 2);
   {
     var consequent = ($$anchor2) => {
-      var span_1 = root14();
+      var span_1 = root17();
       var text_1 = only_child(span_1, true);
       template_effect(
         ($0) => set_text(text_1, $0),
@@ -15543,15 +21206,16 @@ function WarningMessages($$anchor, $$props) {
 }
 
 // custom_components/occupied/frontend/src/lib/components/steps/StepCard.svelte
-var root15 = from_html(`<span class="step-status-badge"> </span>`);
-var root_113 = from_html(
+var root18 = from_html(`<span class="step-status-badge"> </span>`);
+var root_115 = from_html(
   `<span class="step-row-warning"><ha-icon></ha-icon> <span><!></span></span>`,
   2,
 );
-var root_210 = from_html(`<span class="step-row-time"> </span>`);
-var root_39 = from_html(`<div><!></div>`);
+var root_212 = from_html(`<span class="sr-only"> </span>`);
+var root_310 = from_html(`<div><!></div>`);
 var root_47 = from_html(
-  `<div><button type="button"><span class="step-row-content"><span class="step-row-heading"><strong> </strong> <!></span> <span class="hint"> </span></span> <!></button> <!></div>`,
+  `<div><button type="button"><!> <span class="step-lamp" aria-hidden="true"></span> <span class="step-row-content"><span class="step-row-heading"><strong> </strong> <!></span> <span class="hint"> </span> <!></span> <span class="step-row-aside" aria-hidden="true"><span class="step-row-days"> </span> <ha-icon></ha-icon></span></button> <!></div>`,
+  2,
 );
 function StepCard($$anchor, $$props) {
   push($$props, true);
@@ -15577,36 +21241,53 @@ function StepCard($$anchor, $$props) {
   let classes;
   var button = child(div);
   let classes_1;
-  var span = child(button);
-  var span_1 = child(span);
-  var strong = child(span_1);
+  var node = child(button);
+  {
+    let $0 = user_derived(() =>
+      $$props.entry.timing ? timingForm($$props.entry.timing) : void 0,
+    );
+    TimeMark(node, {
+      get timing() {
+        return get($0);
+      },
+      get t() {
+        return get(t);
+      },
+      get locale() {
+        return $$props.panel._hass.locale;
+      },
+    });
+  }
+  var span = sibling(node, 2);
+  var span_1 = sibling(span, 2);
+  var span_2 = child(span_1);
+  var strong = child(span_2);
   var text2 = only_child(strong, true);
-  var node = sibling(strong, 2);
+  var node_1 = sibling(strong, 2);
   {
     var consequent = ($$anchor2) => {
-      var span_2 = root15();
-      var text_1 = only_child(span_2, true);
+      var span_3 = root18();
+      var text_1 = only_child(span_3, true);
       template_effect(($0) => set_text(text_1, $0), [() => get(t)("disabled")]);
-      append($$anchor2, span_2);
+      append($$anchor2, span_3);
     };
-    if_block(node, ($$render) => {
+    if_block(node_1, ($$render) => {
       if (get(stepDisabled)) $$render(consequent);
     });
   }
-  reset(span_1);
-  var span_3 = sibling(span_1, 2);
-  var text_2 = only_child(span_3);
-  reset(span);
-  var node_1 = sibling(span, 2);
+  reset(span_2);
+  var span_4 = sibling(span_2, 2);
+  var text_2 = only_child(span_4);
+  var node_2 = sibling(span_4, 2);
   {
     var consequent_1 = ($$anchor2) => {
-      var span_4 = root_113();
-      var ha_icon = child(span_4);
+      var span_5 = root_115();
+      var ha_icon = child(span_5);
       set_custom_element_data(ha_icon, "icon", "mdi:alert-outline");
       set_custom_element_data(ha_icon, "aria-hidden", "true");
-      var span_5 = sibling(ha_icon, 2);
-      var node_2 = child(span_5);
-      WarningMessages(node_2, {
+      var span_6 = sibling(ha_icon, 2);
+      var node_3 = child(span_6);
+      WarningMessages(node_3, {
         get warnings() {
           return $$props.warnings;
         },
@@ -15614,16 +21295,16 @@ function StepCard($$anchor, $$props) {
           return get(t);
         },
       });
+      reset(span_6);
       reset(span_5);
-      reset(span_4);
       template_effect(() =>
-        set_attribute2(span_4, "id", `step-warning-${$$props.entry.id}`),
+        set_attribute2(span_5, "id", `step-warning-${$$props.entry.id}`),
       );
-      append($$anchor2, span_4);
+      append($$anchor2, span_5);
     };
     var consequent_2 = ($$anchor2) => {
-      var span_6 = root_210();
-      var text_3 = only_child(span_6, true);
+      var span_7 = root_212();
+      var text_3 = only_child(span_7, true);
       template_effect(
         ($0) => set_text(text_3, $0),
         [
@@ -15637,19 +21318,27 @@ function StepCard($$anchor, $$props) {
             ),
         ],
       );
-      append($$anchor2, span_6);
+      append($$anchor2, span_7);
     };
-    if_block(node_1, ($$render) => {
+    if_block(node_2, ($$render) => {
       if ($$props.warnings.length) $$render(consequent_1);
       else if (!get(editing)) $$render(consequent_2, 1);
     });
   }
+  reset(span_1);
+  var span_8 = sibling(span_1, 2);
+  var span_9 = child(span_8);
+  var text_4 = only_child(span_9, true);
+  var ha_icon_1 = sibling(span_9, 2);
+  set_class(ha_icon_1, 1, "step-chevron");
+  set_custom_element_data(ha_icon_1, "icon", "mdi:chevron-right");
+  reset(span_8);
   reset(button);
-  var node_3 = sibling(button, 2);
+  var node_4 = sibling(button, 2);
   {
     var consequent_4 = ($$anchor2) => {
-      var div_1 = root_39();
-      var node_4 = child(div_1);
+      var div_1 = root_310();
+      var node_5 = child(div_1);
       {
         var consequent_3 = ($$anchor3) => {
           StepEditor($$anchor3, {
@@ -15661,7 +21350,7 @@ function StepCard($$anchor, $$props) {
             },
           });
         };
-        if_block(node_4, ($$render) => {
+        if_block(node_5, ($$render) => {
           if ($$props.panel.stepEditor) $$render(consequent_3);
         });
       }
@@ -15671,13 +21360,13 @@ function StepCard($$anchor, $$props) {
       );
       append($$anchor2, div_1);
     };
-    if_block(node_3, ($$render) => {
+    if_block(node_4, ($$render) => {
       if (get(expanded)) $$render(consequent_4);
     });
   }
   reset(div);
   template_effect(
-    ($0, $1, $2) => {
+    ($0, $1, $2, $3, $4) => {
       classes = set_class(div, 1, "step-card", null, classes, {
         "step-disabled": get(stepDisabled),
         "step-warning": $$props.warnings.length > 0,
@@ -15702,15 +21391,18 @@ function StepCard($$anchor, $$props) {
           ? `step-warning-${$$props.entry.id}`
           : void 0,
       );
+      set_attribute2(span, "data-lamp", $1);
       set_text(text2, $$props.entry.name);
       set_text(
         text_2,
-        `${$1 ?? ""} \xB7
-        ${$2 ?? ""}`,
+        `${$2 ?? ""} \xB7
+        ${$3 ?? ""}`,
       );
+      set_text(text_4, $4);
     },
     [
       () => `--depth:${Math.min($$props.depth, 3)}`,
+      () => lampState($$props.entry),
       () => actionSummary($$props.entry, get(t)),
       () =>
         entitySummary(
@@ -15718,6 +21410,7 @@ function StepCard($$anchor, $$props) {
           actionTargets($$props.entry),
           get(t),
         ),
+      () => scheduleDaysLabel($$props.entry.days, get(t)),
     ],
   );
   delegated("click", button, () => openStep($$props.panel, $$props.entry));
@@ -15727,9 +21420,9 @@ function StepCard($$anchor, $$props) {
 delegate(["click"]);
 
 // custom_components/occupied/frontend/src/lib/components/random/DeleteRandomDialog.svelte
-var root16 = from_html(`<li> </li>`);
-var root_114 = from_html(`<p> </p> <ul></ul> <p class="hint"> </p>`, 1);
-var root_211 = from_html(
+var root19 = from_html(`<li> </li>`);
+var root_116 = from_html(`<p> </p> <ul></ul> <p class="hint"> </p>`, 1);
+var root_213 = from_html(
   `<dialog class="step-delete-dialog" aria-labelledby="random-delete-title"><h2 id="random-delete-title"> </h2> <p> </p> <!> <div class="step-delete-actions"><button type="button"> </button> <button type="button" class="danger"> </button></div></dialog>`,
 );
 function DeleteRandomDialog($$anchor, $$props) {
@@ -15747,7 +21440,7 @@ function DeleteRandomDialog($$anchor, $$props) {
     dialog.showModal();
     dialog.querySelector("button")?.focus();
   });
-  var dialog_1 = root_211();
+  var dialog_1 = root_213();
   var h2 = child(dialog_1);
   var text2 = only_child(h2, true);
   var p = sibling(h2, 2);
@@ -15755,7 +21448,7 @@ function DeleteRandomDialog($$anchor, $$props) {
   var node = sibling(p, 2);
   {
     var consequent = ($$anchor2) => {
-      var fragment = root_114();
+      var fragment = root_116();
       var p_1 = first_child(fragment);
       var text_2 = only_child(p_1);
       var ul = sibling(p_1, 2);
@@ -15765,7 +21458,7 @@ function DeleteRandomDialog($$anchor, $$props) {
         () => get(dependents),
         (entry) => entry.id,
         ($$anchor3, entry) => {
-          var li = root16();
+          var li = root19();
           var text_3 = only_child(li, true);
           template_effect(() => set_text(text_3, get(entry).name));
           append($$anchor3, li);
@@ -15835,8 +21528,8 @@ function DeleteRandomDialog($$anchor, $$props) {
 delegate(["click"]);
 
 // custom_components/occupied/frontend/src/lib/components/random/AdvancedRandomSettings.svelte
-var root17 = from_html(`<h3> </h3> <!>`, 1);
-var root_115 = from_html(
+var root20 = from_html(`<h3> </h3> <!>`, 1);
+var root_117 = from_html(
   `<dialog class="step-advanced-dialog" aria-labelledby="random-advanced-title"><h2 id="random-advanced-title"> </h2> <!> <!> <p class="hint"> </p> <div class="step-delete-actions"><button type="button"> </button> <button type="button" class="primary"> </button></div></dialog>`,
 );
 function AdvancedRandomSettings($$anchor, $$props) {
@@ -15872,13 +21565,13 @@ function AdvancedRandomSettings($$anchor, $$props) {
     }
     dialog.close();
   }
-  var dialog_1 = root_115();
+  var dialog_1 = root_117();
   var h2 = child(dialog_1);
   var text2 = only_child(h2, true);
   var node = sibling(h2, 2);
   {
     var consequent = ($$anchor2) => {
-      var fragment = root17();
+      var fragment = root20();
       var h3 = first_child(fragment);
       var text_1 = only_child(h3, true);
       var node_1 = sibling(h3, 2);
@@ -15910,7 +21603,7 @@ function AdvancedRandomSettings($$anchor, $$props) {
   var node_2 = sibling(node, 2);
   {
     var consequent_1 = ($$anchor2) => {
-      var fragment_1 = root17();
+      var fragment_1 = root20();
       var h3_1 = first_child(fragment_1);
       var text_2 = only_child(h3_1, true);
       var node_3 = sibling(h3_1, 2);
@@ -15979,15 +21672,15 @@ function AdvancedRandomSettings($$anchor, $$props) {
 delegate(["click"]);
 
 // custom_components/occupied/frontend/src/lib/components/random/RandomActions.svelte
-var root18 = from_html(`<p role="status"> </p>`);
-var root_116 = from_html(
+var root21 = from_html(`<p role="status"> </p>`);
+var root_118 = from_html(
   `<button type="button" role="menuitem" tabindex="-1"> </button>`,
 );
-var root_212 = from_html(
+var root_214 = from_html(
   `<div role="separator"></div> <button type="button" role="menuitem" tabindex="-1" class="danger"> </button>`,
   1,
 );
-var root_310 = from_html(
+var root_311 = from_html(
   `<div class="step-editor-actions"><!> <button type="button" class="icon-button" aria-haspopup="menu" data-random-actions=""><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"></path></svg></button> <div class="step-actions-menu" popover="auto" role="menu" tabindex="-1"><!> <button type="button" role="menuitem" tabindex="-1"> </button> <button type="button" role="menuitem" tabindex="-1"> </button> <!></div></div> <!> <!>`,
   1,
 );
@@ -16056,14 +21749,14 @@ function RandomActions($$anchor, $$props) {
       closeMenu();
     }
   }
-  var fragment = root_310();
+  var fragment = root_311();
   event("resize", $window, positionMenu);
   event("scroll", $window, positionMenu);
   var div = first_child(fragment);
   var node = child(div);
   {
     var consequent = ($$anchor2) => {
-      var p = root18();
+      var p = root21();
       var text2 = only_child(p, true);
       template_effect(() => set_text(text2, get(previewStatus)));
       append($$anchor2, p);
@@ -16086,7 +21779,7 @@ function RandomActions($$anchor, $$props) {
     () => ["on", "off"],
     (phase) => phase,
     ($$anchor2, phase) => {
-      var button_1 = root_116();
+      var button_1 = root_118();
       var text_1 = only_child(button_1, true);
       template_effect(
         ($0) => {
@@ -16127,7 +21820,7 @@ function RandomActions($$anchor, $$props) {
   var node_2 = sibling(button_3, 2);
   {
     var consequent_1 = ($$anchor2) => {
-      var fragment_1 = root_212();
+      var fragment_1 = root_214();
       var button_4 = sibling(first_child(fragment_1), 2);
       var text_4 = only_child(button_4, true);
       template_effect(
@@ -16234,14 +21927,14 @@ function RandomActions($$anchor, $$props) {
 delegate(["click", "keydown"]);
 
 // custom_components/occupied/frontend/src/lib/components/random/RandomWeekdaysDialog.svelte
-var root19 = from_html(`<button type="button"> </button>`);
-var root_117 = from_html(
+var root22 = from_html(`<button type="button"> </button>`);
+var root_119 = from_html(
   `<label class="step-weekday-option"><input type="checkbox"/><span> </span></label>`,
 );
-var root_213 = from_html(
+var root_215 = from_html(
   `<p id="random-weekdays-error" class="error" role="alert"> </p>`,
 );
-var root_311 = from_html(
+var root_312 = from_html(
   `<dialog class="step-advanced-dialog" aria-labelledby="random-weekdays-title" aria-describedby="random-weekdays-description"><h2 id="random-weekdays-title"> </h2> <p id="random-weekdays-description" class="hint"> </p> <fieldset class="step-weekdays"><legend> </legend> <div class="step-weekday-presets"></div> <div class="step-weekday-options"></div></fieldset> <!> <div class="step-delete-actions"><button type="button"> </button> <button type="button" class="primary"> </button></div></dialog>`,
 );
 function RandomWeekdaysDialog($$anchor, $$props) {
@@ -16280,7 +21973,7 @@ function RandomWeekdaysDialog($$anchor, $$props) {
     get(changed)("days");
     dialog.close();
   }
-  var dialog_1 = root_311();
+  var dialog_1 = root_312();
   var h2 = child(dialog_1);
   var text2 = only_child(h2, true);
   var p = sibling(h2, 2);
@@ -16298,7 +21991,7 @@ function RandomWeekdaysDialog($$anchor, $$props) {
       var $$array = user_derived(() => to_array(get($$item), 2));
       let label2 = () => get($$array)[0];
       let selection = () => get($$array)[1];
-      var button = root19();
+      var button = root22();
       var text_3 = only_child(button, true);
       template_effect(
         ($0, $1) => {
@@ -16326,7 +22019,7 @@ function RandomWeekdaysDialog($$anchor, $$props) {
     () => days,
     (day) => day,
     ($$anchor2, day, index2) => {
-      var label_1 = root_117();
+      var label_1 = root_119();
       var input = child(label_1);
       remove_input_defaults(input);
       var span = sibling(input);
@@ -16360,7 +22053,7 @@ function RandomWeekdaysDialog($$anchor, $$props) {
   var node = sibling(fieldset, 2);
   {
     var consequent = ($$anchor2) => {
-      var p_1 = root_213();
+      var p_1 = root_215();
       var text_5 = only_child(p_1, true);
       template_effect(() => set_text(text_5, get(dayError)));
       append($$anchor2, p_1);
@@ -16583,7 +22276,7 @@ function randomExplanation(
     if (names.length === 0) {
       return "";
     }
-    const last = names.pop();
+    const last = required(names.pop());
     const entities =
       names.length > 0 ? `${names.join(", ")} ${t("and")} ${last}` : last;
     if (selected.kind === "scene") {
@@ -16600,7 +22293,7 @@ function randomExplanation(
         "cover.stop_cover_tilt": "action_stop_tilt_summary",
         "cover.set_cover_tilt_position": "action_tilt_position_summary",
       };
-      const description = descriptions[selected.service];
+      const description = lookup(descriptions, selected.service);
       if (!description) {
         return "";
       }
@@ -16661,21 +22354,21 @@ function randomExplanation(
 }
 
 // custom_components/occupied/frontend/src/lib/components/random/RandomEventEditor.svelte
-var root20 = from_html(
+var root23 = from_html(
   `<button type="button" class="randomize-count svelte-1n39iyr"> </button>`,
 );
-var root_118 = from_html(
+var root_120 = from_html(
   `<label class="maximum-count-label svelte-1n39iyr" for="step-maxCount"> </label> <div class="maximum-count-control count-control svelte-1n39iyr"><!> <button type="button" class="icon-button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12Z"></path></svg></button></div>`,
   1,
 );
-var root_214 = from_html(
+var root_216 = from_html(
   `<label class="same-entities svelte-1n39iyr"><input type="checkbox"/> </label>`,
 );
-var root_312 = from_html(
-  `<p class="hint" data-random-actions-explanation="" aria-live="polite"> </p>`,
+var root_313 = from_html(
+  `<p class="timing-readout" data-random-actions-explanation="" aria-live="polite"> </p>`,
 );
 var root_48 = from_html(
-  `<section><div class="step-name-editor"><!></div> <div class="active-period-header svelte-1n39iyr"><h3 class="svelte-1n39iyr"> </h3> <button type="button" aria-haspopup="dialog" data-builder-field="days" data-random-weekdays=""> </button></div> <!> <p class="hint"> </p> <div class="editor-sections"><!> <!></div> <p class="hint" data-random-period-explanation="" aria-live="polite"> </p> <h3> </h3> <div><label class="minimum-count-label svelte-1n39iyr" for="step-minCount"> </label> <div class="minimum-count-control count-control svelte-1n39iyr"><!></div> <!></div> <div class="random-frequency svelte-1n39iyr"><!> <!></div> <p class="hint" data-random-explanation="" aria-live="polite"> </p> <div class="editor-sections"><!> <div><!> <!></div></div> <!> <div class="builder-footer"><button type="button"> </button> <!> <button type="button" class="primary" data-random-submit=""> </button></div></section> <!>`,
+  `<section><div class="step-name-editor"><!></div> <div class="active-period-header svelte-1n39iyr"><h3 class="svelte-1n39iyr"> </h3> <button type="button" aria-haspopup="dialog" data-builder-field="days" data-random-weekdays=""> </button></div> <!> <p class="hint"> </p> <div class="editor-sections"><!> <!></div> <p class="timing-readout" data-random-period-explanation="" aria-live="polite"> </p> <h3> </h3> <div><label class="minimum-count-label svelte-1n39iyr" for="step-minCount"> </label> <div class="minimum-count-control count-control svelte-1n39iyr"><!></div> <!></div> <div class="random-frequency svelte-1n39iyr"><!> <!></div> <p class="timing-readout" data-random-explanation="" aria-live="polite"> </p> <div class="editor-sections"><!> <div><!> <!></div></div> <!> <div class="builder-footer"><!> <!> <!></div></section> <!>`,
   1,
 );
 var $$css5 = {
@@ -16873,7 +22566,7 @@ function RandomEventEditor($$anchor, $$props) {
   var node_5 = sibling(div_4, 2);
   {
     var consequent = ($$anchor2) => {
-      var button_1 = root20();
+      var button_1 = root23();
       var text_6 = only_child(button_1, true);
       template_effect(
         ($0) => {
@@ -16890,7 +22583,7 @@ function RandomEventEditor($$anchor, $$props) {
       append($$anchor2, button_1);
     };
     var alternate = ($$anchor2) => {
-      var fragment_1 = root_118();
+      var fragment_1 = root_120();
       var label_1 = first_child(fragment_1);
       var text_7 = only_child(label_1, true);
       var div_5 = sibling(label_1, 2);
@@ -17027,7 +22720,7 @@ function RandomEventEditor($$anchor, $$props) {
   var node_11 = sibling(node_10, 2);
   {
     var consequent_1 = ($$anchor2) => {
-      var label_2 = root_214();
+      var label_2 = root_216();
       var input = child(label_2);
       remove_input_defaults(input);
       var text_9 = sibling(input, 1, true);
@@ -17055,7 +22748,7 @@ function RandomEventEditor($$anchor, $$props) {
   var node_12 = sibling(div_7, 2);
   {
     var consequent_2 = ($$anchor2) => {
-      var p_3 = root_312();
+      var p_3 = root_313();
       var text_10 = only_child(p_3, true);
       template_effect(() => set_text(text_10, get(actionExplanation)));
       append($$anchor2, p_3);
@@ -17065,10 +22758,25 @@ function RandomEventEditor($$anchor, $$props) {
     });
   }
   var div_9 = sibling(node_12, 2);
-  var button_3 = child(div_9);
-  var text_11 = only_child(button_3, true);
-  var node_13 = sibling(button_3, 2);
-  RandomActions(node_13, {
+  var node_13 = child(div_9);
+  Button(node_13, {
+    variant: "ghost",
+    get disabled() {
+      return $$props.panel.busy;
+    },
+    get onclick() {
+      return get(cancel);
+    },
+    children: ($$anchor2, $$slotProps) => {
+      next();
+      var text_11 = text();
+      template_effect(($0) => set_text(text_11, $0), [() => get(t)("cancel")]);
+      append($$anchor2, text_11);
+    },
+    $$slots: { default: true },
+  });
+  var node_14 = sibling(node_13, 2);
+  RandomActions(node_14, {
     get panel() {
       return $$props.panel;
     },
@@ -17076,11 +22784,37 @@ function RandomEventEditor($$anchor, $$props) {
       return get(context);
     },
   });
-  var button_4 = sibling(node_13, 2);
-  var text_12 = only_child(button_4, true);
+  var node_15 = sibling(node_14, 2);
+  {
+    let $0 = user_derived(
+      () =>
+        $$props.panel.busy ||
+        $$props.panel.stale ||
+        !!get(editor).errors.minCount ||
+        !!get(editor).errors.maxCount,
+    );
+    Button(node_15, {
+      variant: "primary",
+      "data-random-submit": true,
+      get disabled() {
+        return get($0);
+      },
+      onclick: save2,
+      children: ($$anchor2, $$slotProps) => {
+        next();
+        var text_12 = text();
+        template_effect(
+          ($02) => set_text(text_12, $02),
+          [() => get(t)("save_random_event")],
+        );
+        append($$anchor2, text_12);
+      },
+      $$slots: { default: true },
+    });
+  }
   reset(div_9);
   reset(section);
-  var node_14 = sibling(section, 2);
+  var node_16 = sibling(section, 2);
   {
     var consequent_3 = ($$anchor2) => {
       RandomWeekdaysDialog($$anchor2, {
@@ -17093,12 +22827,12 @@ function RandomEventEditor($$anchor, $$props) {
         onClose: closeWeekdays,
       });
     };
-    if_block(node_14, ($$render) => {
+    if_block(node_16, ($$render) => {
       if (get(weekdaysOpen)) $$render(consequent_3);
     });
   }
   template_effect(
-    ($0, $1, $2, $3, $4, $5, $6, $7, $8, $9) => {
+    ($0, $1, $2, $3, $4, $5, $6, $7) => {
       classes = set_class(
         section,
         1,
@@ -17132,14 +22866,6 @@ function RandomEventEditor($$anchor, $$props) {
       );
       set_text(text_5, $6);
       set_text(text_8, $7);
-      button_3.disabled = $$props.panel.busy;
-      set_text(text_11, $8);
-      button_4.disabled =
-        $$props.panel.busy ||
-        $$props.panel.stale ||
-        !!get(editor).errors.minCount ||
-        !!get(editor).errors.maxCount;
-      set_text(text_12, $9);
     },
     [
       () =>
@@ -17178,29 +22904,24 @@ function RandomEventEditor($$anchor, $$props) {
           $$props.panel._hass.locale,
           "frequency",
         ),
-      () => get(t)("cancel"),
-      () => get(t)("save_random_event"),
     ],
   );
   delegated("click", button, () => set2(weekdaysOpen, true));
-  delegated("click", button_3, function (...$$args) {
-    get(cancel)?.apply(this, $$args);
-  });
-  delegated("click", button_4, save2);
   append($$anchor, fragment);
   pop();
 }
 delegate(["click", "change"]);
 
 // custom_components/occupied/frontend/src/lib/components/random/RandomCard.svelte
-var root21 = from_html(`<span class="step-status-badge"> </span>`);
-var root_119 = from_html(
+var root24 = from_html(`<span class="step-status-badge"> </span>`);
+var root_121 = from_html(
   `<span class="step-row-warning"><ha-icon></ha-icon> <span><!></span></span>`,
   2,
 );
-var root_215 = from_html(`<span class="step-row-time"> </span>`);
-var root_313 = from_html(
-  `<div><button type="button"><span class="step-row-content"><span class="step-row-heading"><strong> </strong><!></span> <span class="hint"> </span></span> <!></button> <div><!></div></div>`,
+var root_217 = from_html(`<span class="sr-only"> </span>`);
+var root_314 = from_html(
+  `<div><button type="button"><!> <span class="step-lamp" data-lamp="mixed" aria-hidden="true"></span> <span class="step-row-content"><span class="step-row-heading"><strong> </strong><!></span> <span class="hint"> </span> <!></span> <span class="step-row-aside" aria-hidden="true"><span class="step-row-days"> </span> <ha-icon></ha-icon></span></button> <div><!></div></div>`,
+  2,
 );
 function RandomCard($$anchor, $$props) {
   push($$props, true);
@@ -17216,40 +22937,58 @@ function RandomCard($$anchor, $$props) {
         ? $$props.panel.randomEditor?.form.enabled
         : $$props.entry.enabled) === false,
   );
-  var div = root_313();
+  var div = root_314();
   let classes;
   var button = child(div);
   let classes_1;
-  var span = child(button);
+  var node = child(button);
+  {
+    let $0 = user_derived(() => timingForm($$props.entry.start));
+    let $1 = user_derived(() => timingForm($$props.entry.end));
+    TimeMark(node, {
+      get timing() {
+        return get($0);
+      },
+      get end() {
+        return get($1);
+      },
+      get t() {
+        return get(t);
+      },
+      get locale() {
+        return $$props.panel._hass.locale;
+      },
+    });
+  }
+  var span = sibling(node, 4);
   var span_1 = child(span);
   var strong = child(span_1);
   var text2 = only_child(strong, true);
-  var node = sibling(strong);
+  var node_1 = sibling(strong);
   {
     var consequent = ($$anchor2) => {
-      var span_2 = root21();
+      var span_2 = root24();
       var text_1 = only_child(span_2, true);
       template_effect(($0) => set_text(text_1, $0), [() => get(t)("disabled")]);
       append($$anchor2, span_2);
     };
-    if_block(node, ($$render) => {
+    if_block(node_1, ($$render) => {
       if (get(disabled)) $$render(consequent);
     });
   }
   reset(span_1);
   var span_3 = sibling(span_1, 2);
-  var text_2 = only_child(span_3, true);
-  reset(span);
-  var node_1 = sibling(span, 2);
+  var text_2 = only_child(span_3);
+  var node_2 = sibling(span_3, 2);
   {
     var consequent_1 = ($$anchor2) => {
-      var span_4 = root_119();
+      var span_4 = root_121();
       var ha_icon = child(span_4);
       set_custom_element_data(ha_icon, "icon", "mdi:alert-outline");
       set_custom_element_data(ha_icon, "aria-hidden", "true");
       var span_5 = sibling(ha_icon, 2);
-      var node_2 = child(span_5);
-      WarningMessages(node_2, {
+      var node_3 = child(span_5);
+      WarningMessages(node_3, {
         get warnings() {
           return $$props.warnings;
         },
@@ -17265,7 +23004,7 @@ function RandomCard($$anchor, $$props) {
       append($$anchor2, span_4);
     };
     var consequent_2 = ($$anchor2) => {
-      var span_6 = root_215();
+      var span_6 = root_217();
       var text_3 = only_child(span_6);
       template_effect(
         ($0, $1) => set_text(text_3, `${$0 ?? ""}, ${$1 ?? ""}`),
@@ -17298,14 +23037,22 @@ function RandomCard($$anchor, $$props) {
       );
       append($$anchor2, span_6);
     };
-    if_block(node_1, ($$render) => {
+    if_block(node_2, ($$render) => {
       if ($$props.warnings.length) $$render(consequent_1);
       else if (!get(editing)) $$render(consequent_2, 1);
     });
   }
+  reset(span);
+  var span_7 = sibling(span, 2);
+  var span_8 = child(span_7);
+  var text_4 = only_child(span_8, true);
+  var ha_icon_1 = sibling(span_8, 2);
+  set_class(ha_icon_1, 1, "step-chevron");
+  set_custom_element_data(ha_icon_1, "icon", "mdi:chevron-right");
+  reset(span_7);
   reset(button);
   var div_1 = sibling(button, 2);
-  var node_3 = child(div_1);
+  var node_4 = child(div_1);
   {
     var consequent_3 = ($$anchor2) => {
       RandomEventEditor($$anchor2, {
@@ -17317,14 +23064,14 @@ function RandomCard($$anchor, $$props) {
         },
       });
     };
-    if_block(node_3, ($$render) => {
+    if_block(node_4, ($$render) => {
       if (get(editing)) $$render(consequent_3);
     });
   }
   reset(div_1);
   reset(div);
   template_effect(
-    ($0, $1, $2) => {
+    ($0, $1, $2, $3, $4) => {
       classes = set_class(div, 1, "step-card", null, classes, {
         "step-disabled": get(disabled),
         "step-warning": $$props.warnings.length > 0,
@@ -17351,7 +23098,12 @@ function RandomCard($$anchor, $$props) {
       );
       button.disabled = $$props.panel.busy;
       set_text(text2, $$props.entry.name);
-      set_text(text_2, $2);
+      set_text(
+        text_2,
+        `${$2 ?? ""} \xB7
+        ${$3 ?? ""}`,
+      );
+      set_text(text_4, $4);
       set_attribute2(div_1, "id", `random-editor-${$$props.entry.id}`);
     },
     [
@@ -17360,6 +23112,7 @@ function RandomCard($$anchor, $$props) {
         get(disabled)
           ? `${$$props.entry.name} \xB7 ${get(t)("disabled")}`
           : $$props.entry.name,
+      () => get(t)("random_event"),
       () =>
         entitySummary(
           $$props.panel.catalog,
@@ -17371,6 +23124,7 @@ function RandomCard($$anchor, $$props) {
           ],
           get(t),
         ),
+      () => scheduleDaysLabel($$props.entry.days, get(t)),
     ],
   );
   delegated("click", button, () => openRandom($$props.panel, $$props.entry));
@@ -17380,43 +23134,60 @@ function RandomCard($$anchor, $$props) {
 delegate(["click"]);
 
 // custom_components/occupied/frontend/src/lib/components/steps/StepsView.svelte
-var root22 = from_html(
-  `<div class="activity-add-buttons"><button type="button" class="primary" data-create-step=""> </button> <button type="button" data-create-random=""> </button></div>`,
-);
-var root_120 = from_html(
+var root25 = from_html(`<div class="activity-add-buttons"><!> <!></div>`);
+var root_122 = from_html(
   `<section class="step-empty"><h2> </h2> <p class="hint"> </p> <!></section>`,
 );
-var root_216 = from_html(`<span></span>`);
-var root_314 = from_html(
-  `<div class="step-tree-item"><span class="step-tree-connectors" aria-hidden="true"></span> <!></div>`,
-);
+var root_218 = from_html(`<span></span>`);
+var root_315 = from_html(`<span class="step-tree-stem"></span>`);
 var root_49 = from_html(
-  `<div class="step-layout"><div class="step-list"></div></div> <!>`,
-  1,
+  `<div class="step-tree-item"><span class="step-tree-connectors" aria-hidden="true"><!> <!></span> <!></div>`,
+);
+var root_56 = from_html(
+  `<div class="step-list"><!> <div class="ledger-footer"><!></div></div>`,
 );
 function StepsView($$anchor, $$props) {
   push($$props, true);
   const addButtons = ($$anchor2, empty = noop) => {
-    var div = root22();
-    var button = child(div);
-    var text2 = only_child(button, true);
-    var button_1 = sibling(button, 2);
-    var text_1 = only_child(button_1, true);
-    reset(div);
-    template_effect(
-      ($0, $1) => {
-        button.disabled = $$props.panel.busy;
-        set_text(text2, $0);
-        button_1.disabled = $$props.panel.busy;
-        set_text(text_1, $1);
+    var div = root25();
+    var node = child(div);
+    Button(node, {
+      variant: "primary",
+      "data-create-step": true,
+      get disabled() {
+        return $$props.panel.busy;
       },
-      [
-        () => get(t)(empty() ? "create_your_first_step" : "create_step"),
-        () => get(t)("create_random_event"),
-      ],
-    );
-    delegated("click", button, () => startStep($$props.panel));
-    delegated("click", button_1, () => openRandom($$props.panel));
+      onclick: () => startStep($$props.panel),
+      children: ($$anchor3, $$slotProps) => {
+        next();
+        var text2 = text();
+        template_effect(
+          ($0) => set_text(text2, $0),
+          [() => get(t)(empty() ? "create_your_first_step" : "create_step")],
+        );
+        append($$anchor3, text2);
+      },
+      $$slots: { default: true },
+    });
+    var node_1 = sibling(node, 2);
+    Button(node_1, {
+      "data-create-random": true,
+      get disabled() {
+        return $$props.panel.busy;
+      },
+      onclick: () => openRandom($$props.panel),
+      children: ($$anchor3, $$slotProps) => {
+        next();
+        var text_1 = text();
+        template_effect(
+          ($0) => set_text(text_1, $0),
+          [() => get(t)("create_random_event")],
+        );
+        append($$anchor3, text_1);
+      },
+      $$slots: { default: true },
+    });
+    reset(div);
     append($$anchor2, div);
   };
   let data = user_derived(() => {
@@ -17452,17 +23223,17 @@ function StepsView($$anchor, $$props) {
     entries = user_derived(() => get(data).entries),
     tree = user_derived(() => get(data).tree),
     issues = user_derived(() => get(data).issues);
-  var fragment = comment();
-  var node = first_child(fragment);
+  var fragment_2 = comment();
+  var node_2 = first_child(fragment_2);
   {
     var consequent = ($$anchor2) => {
-      var section = root_120();
+      var section = root_122();
       var h2 = child(section);
       var text_2 = only_child(h2, true);
       var p = sibling(h2, 2);
       var text_3 = only_child(p, true);
-      var node_1 = sibling(p, 2);
-      addButtons(node_1, () => true);
+      var node_3 = sibling(p, 2);
+      addButtons(node_3, () => true);
       reset(section);
       template_effect(
         ($0, $1) => {
@@ -17474,31 +23245,35 @@ function StepsView($$anchor, $$props) {
       append($$anchor2, section);
     };
     var alternate_1 = ($$anchor2) => {
-      var fragment_1 = root_49();
-      var div_1 = first_child(fragment_1);
-      var div_2 = child(div_1);
+      var div_1 = root_56();
+      var node_4 = child(div_1);
       each(
-        div_2,
-        21,
+        node_4,
+        19,
         () => get(tree),
         ({ entry, depth, branches }) => entry.id,
-        ($$anchor3, $$item) => {
+        ($$anchor3, $$item, index2) => {
           let entry = () => get($$item).entry;
           let depth = () => get($$item).depth;
           let branches = () => get($$item).branches;
-          var div_3 = root_314();
-          var span = child(div_3);
+          const stem = user_derived(
+            () =>
+              (get(tree)[get(index2) + 1]?.depth ?? 0) > depth() && depth() < 3,
+          );
+          var div_2 = root_49();
+          var span = child(div_2);
+          var node_5 = child(span);
           each(
-            span,
-            21,
+            node_5,
+            17,
             () => branches().slice(0, 3),
             index,
             ($$anchor4, continues, level) => {
-              var fragment_2 = comment();
-              var node_2 = first_child(fragment_2);
+              var fragment_3 = comment();
+              var node_6 = first_child(fragment_3);
               {
                 var consequent_1 = ($$anchor5) => {
-                  var span_1 = root_216();
+                  var span_1 = root_218();
                   let classes;
                   set_style(span_1, `--level:${level}`);
                   template_effect(
@@ -17517,18 +23292,29 @@ function StepsView($$anchor, $$props) {
                   );
                   append($$anchor5, span_1);
                 };
-                if_block(node_2, ($$render) => {
+                if_block(node_6, ($$render) => {
                   if (get(continues) || level === depth() - 1)
                     $$render(consequent_1);
                 });
               }
-              append($$anchor4, fragment_2);
+              append($$anchor4, fragment_3);
             },
           );
-          reset(span);
-          var node_3 = sibling(span, 2);
+          var node_7 = sibling(node_5, 2);
           {
             var consequent_2 = ($$anchor4) => {
+              var span_2 = root_315();
+              template_effect(() => set_style(span_2, `--level:${depth()}`));
+              append($$anchor4, span_2);
+            };
+            if_block(node_7, ($$render) => {
+              if (get(stem)) $$render(consequent_2);
+            });
+          }
+          reset(span);
+          var node_8 = sibling(span, 2);
+          {
+            var consequent_3 = ($$anchor4) => {
               {
                 let $0 = user_derived(() =>
                   get(issues)
@@ -17588,60 +23374,172 @@ function StepsView($$anchor, $$props) {
                 });
               }
             };
-            if_block(node_3, ($$render) => {
-              if (entry().kind === "random") $$render(consequent_2);
+            if_block(node_8, ($$render) => {
+              if (entry().kind === "random") $$render(consequent_3);
               else $$render(alternate, -1);
             });
           }
-          reset(div_3);
-          append($$anchor3, div_3);
+          reset(div_2);
+          append($$anchor3, div_2);
         },
       );
-      reset(div_2);
+      var div_3 = sibling(node_4, 2);
+      var node_9 = child(div_3);
+      addButtons(node_9, () => false);
+      reset(div_3);
       reset(div_1);
-      var node_4 = sibling(div_1, 2);
-      addButtons(node_4, () => false);
       template_effect(
-        ($0) => set_attribute2(div_2, "aria-label", $0),
+        ($0) => set_attribute2(div_1, "aria-label", $0),
         [() => get(t)("activity")],
       );
-      append($$anchor2, fragment_1);
+      append($$anchor2, div_1);
     };
-    if_block(node, ($$render) => {
+    if_block(node_2, ($$render) => {
       if (get(entries).length === 0) $$render(consequent);
       else $$render(alternate_1, -1);
     });
   }
-  append($$anchor, fragment);
+  append($$anchor, fragment_2);
   pop();
 }
-delegate(["click"]);
+
+// node_modules/.pnpm/kumo-svelte@0.19.1_svelte@5.57.2_@typescript-eslint+types@8.68.0_/node_modules/kumo-svelte/dist/components/badge/Badge.svelte
+var KUMO_BADGE_BASE_STYLES =
+  "inline-flex w-fit flex-none shrink-0 items-center justify-self-start gap-1 rounded-full px-2 py-0.5 text-xs/4 font-medium whitespace-nowrap [a:hover_&]:ring [a:hover_&]:ring-current";
+var KUMO_BADGE_VARIANTS = {
+  primary: "bg-kumo-badge-inverted text-kumo-badge-inverted",
+  secondary: "bg-kumo-badge-secondary text-kumo-badge-neutral-subtle",
+  error: "bg-kumo-danger-tint text-kumo-danger",
+  warning: "bg-kumo-warning-tint text-kumo-warning",
+  success: "bg-kumo-success-tint text-kumo-success",
+  destructive: "bg-kumo-badge-red text-white",
+  info: "bg-kumo-info-tint text-kumo-info",
+  beta: "border border-dashed border-kumo-brand bg-transparent text-kumo-link",
+  outline: "border border-kumo-fill bg-kumo-base text-kumo-default",
+  red: "bg-kumo-badge-red text-white",
+  green: "bg-kumo-badge-green text-white",
+  neutral: "bg-kumo-badge-neutral text-white",
+  orange: "bg-kumo-badge-orange text-black",
+  purple: "bg-kumo-badge-purple text-white",
+  teal: "bg-kumo-badge-teal text-white",
+  "teal-subtle": "bg-kumo-badge-teal-subtle text-kumo-badge-teal-subtle",
+  blue: "bg-kumo-badge-blue text-white",
+};
+var KUMO_BADGE_APPEARANCES = {
+  filled: "",
+  dot: "gap-1.5 bg-transparent text-kumo-default ring ring-kumo-hairline",
+};
+var KUMO_BADGE_DOT_COLORS = {
+  success: "bg-kumo-success",
+  warning: "bg-kumo-badge-orange",
+  error: "bg-kumo-badge-red",
+  neutral: "bg-kumo-badge-neutral",
+};
+var rest_excludes3 = /* @__PURE__ */ new Set([
+  "$$slots",
+  "$$events",
+  "$$legacy",
+  "children",
+  "class",
+  "variant",
+  "appearance",
+  "icon",
+]);
+var root26 = from_html(
+  `<span data-kumo-component="Badge" aria-hidden="true"></span>`,
+);
+var root_123 = from_html(
+  `<span data-kumo-component="Badge" class="flex h-lh w-3 shrink-0 items-center justify-center [&amp;>svg]:size-3"><!></span>`,
+);
+var root_219 = from_html(`<span><!> <!> <!></span>`);
+function Badge($$anchor, $$props) {
+  push($$props, true);
+  let variant = prop($$props, "variant", 3, "primary"),
+    appearance = prop($$props, "appearance", 3, "filled"),
+    rest = rest_props($$props, rest_excludes3);
+  const dotColor = user_derived(() =>
+    appearance() === "dot" ? KUMO_BADGE_DOT_COLORS[variant()] : void 0,
+  );
+  var span = root_219();
+  attribute_effect(
+    span,
+    ($0) => ({ "data-kumo-component": "Badge", class: $0, ...rest }),
+    [
+      () =>
+        cn(
+          KUMO_BADGE_BASE_STYLES,
+          appearance() === "dot" ? void 0 : KUMO_BADGE_VARIANTS[variant()],
+          KUMO_BADGE_APPEARANCES[appearance()],
+          $$props.icon && appearance() === "filled" && "pl-1.5",
+          $$props.class,
+        ),
+    ],
+  );
+  var node = child(span);
+  {
+    var consequent = ($$anchor2) => {
+      var span_1 = root26();
+      template_effect(
+        ($0) => set_class(span_1, 1, $0),
+        [() => clsx2(cn("size-1.75 shrink-0 rounded-full", get(dotColor)))],
+      );
+      append($$anchor2, span_1);
+    };
+    if_block(node, ($$render) => {
+      if (get(dotColor)) $$render(consequent);
+    });
+  }
+  var node_1 = sibling(node, 2);
+  {
+    var consequent_1 = ($$anchor2) => {
+      var span_2 = root_123();
+      var node_2 = child(span_2);
+      component(
+        node_2,
+        () => $$props.icon,
+        ($$anchor3, Icon_1) => {
+          Icon_1($$anchor3, {});
+        },
+      );
+      reset(span_2);
+      append($$anchor2, span_2);
+    };
+    if_block(node_1, ($$render) => {
+      if ($$props.icon && appearance() === "filled") $$render(consequent_1);
+    });
+  }
+  var node_3 = sibling(node_1, 2);
+  snippet(node_3, () => $$props.children ?? noop);
+  reset(span);
+  append($$anchor, span);
+  pop();
+}
 
 // custom_components/occupied/frontend/src/lib/components/settings/RunConditionSettings.svelte
-var root23 = from_html(
-  `<div><ha-selector></ha-selector> <button type="button"> </button></div>`,
+var root27 = from_html(
+  `<div><ha-selector></ha-selector> <button type="button" class="icon-button svelte-111t7iy"><ha-icon></ha-icon></button></div>`,
   2,
 );
-var root_121 = from_html(
+var root_124 = from_html(
   `<p class="managed-warning svelte-111t7iy" id="off-entities-conflict" role="alert"> </p>`,
 );
-var root_217 = from_html(
-  `<label for="run-condition-delay" class="svelte-111t7iy"> </label> <input id="run-condition-delay" type="text"/> <!> <p id="run-condition-offEntities-label"> </p> <div id="run-condition-offEntities" role="group" aria-labelledby="run-condition-offEntities-label"><!> <ha-selector></ha-selector></div> <!> <!>`,
+var root_220 = from_html(
+  `<div class="setting-row"><label class="setting-label" for="run-condition-delay"> </label> <div class="setting-control"><input class="delay-input svelte-111t7iy" id="run-condition-delay" type="text"/> <!></div></div> <div class="setting-row setting-row-stacked"><p class="setting-label" id="run-condition-offEntities-label"> </p> <div id="run-condition-offEntities" role="group" aria-labelledby="run-condition-offEntities-label"><!> <ha-selector></ha-selector></div> <!> <!></div>`,
   3,
 );
-var root_315 = from_html(
-  `<fieldset class="svelte-111t7iy"><legend> </legend> <label for="run-condition-entity" class="svelte-111t7iy"> </label> <ha-selector></ha-selector> <!> <label for="run-condition-states" class="svelte-111t7iy"> </label> <ha-selector></ha-selector> <!> <label class="svelte-111t7iy"><input type="checkbox"/> </label> <!></fieldset>`,
+var root_316 = from_html(
+  `<fieldset class="svelte-111t7iy"><legend class="sr-only"> </legend> <div class="setting-row"><label class="setting-label" for="run-condition-entity"> </label> <div class="setting-control"><ha-selector></ha-selector> <!></div></div> <div class="setting-row"><label class="setting-label" for="run-condition-states"> </label> <div class="setting-control"><ha-selector></ha-selector> <!></div></div> <label class="setting-row"><span class="setting-label"> </span> <input type="checkbox" class="switch"/></label> <!></fieldset>`,
   2,
 );
 var root_410 = from_html(`<p class="hint"> </p>`);
-var root_56 = from_html(`<p> </p>`);
-var root_66 = from_html(`<p role="status"> </p> <!>`, 1);
+var root_57 = from_html(`<p class="svelte-111t7iy"> </p>`);
+var root_66 = from_html(`<p class="sr-only" role="status"> </p>`);
 var root_73 = from_html(
-  `<section><h2> </h2> <label class="svelte-111t7iy"><input type="checkbox"/> </label> <!> <!> <div class="actions svelte-111t7iy"><button type="button" class="primary"> </button> <button type="button"> </button></div> <!></section>`,
+  `<section><div class="settings-heading"><h2> </h2> <!></div> <label class="setting-row"><span class="setting-text"><span class="setting-label"> </span> <span class="setting-hint"> </span></span> <input type="checkbox" class="switch"/></label> <!> <!> <div class="actions svelte-111t7iy"><!> <!> <!></div> <!></section>`,
 );
 var $$css6 = {
   hash: "svelte-111t7iy",
-  code: "fieldset.svelte-111t7iy {margin:12px 0;}label.svelte-111t7iy {display:block;margin:12px 0 6px;}.actions.svelte-111t7iy {display:flex;gap:8px;margin-top:12px;}.managed-warning.svelte-111t7iy {color:var(--warning-color, #e69500);}.off-entity-row.svelte-111t7iy {display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:8px;border:1px solid var(--divider-color, #d5dce3);border-radius:8px;}.off-entity-row.svelte-111t7iy ha-selector:where(.svelte-111t7iy) {flex:1;min-width:0;}.off-entity-row.entity-conflict.svelte-111t7iy {border-color:var(--warning-color, #ffa600);}",
+  code: "fieldset.svelte-111t7iy {margin:0;padding:0;border:0;}.delay-input.svelte-111t7iy {width:8rem;}.actions.svelte-111t7iy {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:0.5rem;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--color-kumo-hairline);}.actions.svelte-111t7iy p:where(.svelte-111t7iy) {margin:0 auto 0 0;font-size:13px;color:var(--text-color-kumo-subtle);}.managed-warning.svelte-111t7iy {color:var(--text-color-kumo-warning);}.off-entity-row.svelte-111t7iy {display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem;}.off-entity-row.svelte-111t7iy ha-selector:where(.svelte-111t7iy) {flex:1;min-width:0;}.off-entity-row.svelte-111t7iy .icon-button:where(.svelte-111t7iy) {--mdc-icon-size: 18px;}.off-entity-row.entity-conflict.svelte-111t7iy {padding:0.25rem;border-radius:0.5rem;}",
 };
 function RunConditionSettings($$anchor, $$props) {
   push($$props, true);
@@ -17704,25 +23602,61 @@ function RunConditionSettings($$anchor, $$props) {
   var fragment = comment();
   var node = first_child(fragment);
   {
-    var consequent_6 = ($$anchor2) => {
+    var consequent_7 = ($$anchor2) => {
       var section = root_73();
       let classes;
-      var h2 = child(section);
+      var div = child(section);
+      var h2 = child(div);
       var text2 = only_child(h2, true);
-      var label2 = sibling(h2, 2);
-      var input = child(label2);
-      remove_input_defaults(input);
-      var text_1 = sibling(input);
-      reset(label2);
-      var node_1 = sibling(label2, 2);
+      var node_1 = sibling(h2, 2);
       {
-        var consequent_2 = ($$anchor3) => {
-          var fieldset = root_315();
+        var consequent = ($$anchor3) => {
+          {
+            let $0 = user_derived(() =>
+              get(snapshot2).run_condition.matches ? "success" : "neutral",
+            );
+            Badge($$anchor3, {
+              appearance: "dot",
+              get variant() {
+                return get($0);
+              },
+              children: ($$anchor4, $$slotProps) => {
+                next();
+                var text_1 = text();
+                template_effect(() => set_text(text_1, get(snapshot2).reason));
+                append($$anchor4, text_1);
+              },
+              $$slots: { default: true },
+            });
+          }
+        };
+        if_block(node_1, ($$render) => {
+          if (get(snapshot2).run_condition && get(snapshot2).reason)
+            $$render(consequent);
+        });
+      }
+      reset(div);
+      var label2 = sibling(div, 2);
+      var span = child(label2);
+      var span_1 = child(span);
+      var text_2 = only_child(span_1, true);
+      var span_2 = sibling(span_1, 2);
+      var text_3 = only_child(span_2, true);
+      reset(span);
+      var input = sibling(span, 2);
+      remove_input_defaults(input);
+      reset(label2);
+      var node_2 = sibling(label2, 2);
+      {
+        var consequent_3 = ($$anchor3) => {
+          var fieldset = root_316();
           var legend = child(fieldset);
-          var text_2 = only_child(legend, true);
-          var label_1 = sibling(legend, 2);
-          var text_3 = only_child(label_1, true);
-          var ha_selector = sibling(label_1, 2);
+          var text_4 = only_child(legend, true);
+          var div_1 = sibling(legend, 2);
+          var label_1 = child(div_1);
+          var text_5 = only_child(label_1, true);
+          var div_2 = sibling(label_1, 2);
+          var ha_selector = child(div_2);
           set_custom_element_data(ha_selector, "id", "run-condition-entity");
           template_effect(
             ($0) => set_custom_element_data(ha_selector, "aria-label", $0),
@@ -17738,8 +23672,8 @@ function RunConditionSettings($$anchor, $$props) {
               disabled: $$props.panel.busy || $$props.panel.yamlDirty,
             }),
           );
-          var node_2 = sibling(ha_selector, 2);
-          FieldError(node_2, {
+          var node_3 = sibling(ha_selector, 2);
+          FieldError(node_3, {
             get t() {
               return get(t);
             },
@@ -17749,9 +23683,13 @@ function RunConditionSettings($$anchor, $$props) {
             key: "entityId",
             fieldPrefix: "run-condition-",
           });
-          var label_2 = sibling(node_2, 2);
-          var text_4 = only_child(label_2, true);
-          var ha_selector_1 = sibling(label_2, 2);
+          reset(div_2);
+          reset(div_1);
+          var div_3 = sibling(div_1, 2);
+          var label_2 = child(div_3);
+          var text_6 = only_child(label_2, true);
+          var div_4 = sibling(label_2, 2);
+          var ha_selector_1 = child(div_4);
           set_custom_element_data(ha_selector_1, "id", "run-condition-states");
           template_effect(
             ($0) => set_custom_element_data(ha_selector_1, "aria-label", $0),
@@ -17777,8 +23715,8 @@ function RunConditionSettings($$anchor, $$props) {
               disabled: $$props.panel.busy || $$props.panel.yamlDirty,
             }),
           );
-          var node_3 = sibling(ha_selector_1, 2);
-          FieldError(node_3, {
+          var node_4 = sibling(ha_selector_1, 2);
+          FieldError(node_4, {
             get t() {
               return get(t);
             },
@@ -17788,21 +23726,26 @@ function RunConditionSettings($$anchor, $$props) {
             key: "states",
             fieldPrefix: "run-condition-",
           });
-          var label_3 = sibling(node_3, 2);
-          var input_1 = child(label_3);
+          reset(div_4);
+          reset(div_3);
+          var label_3 = sibling(div_3, 2);
+          var span_3 = child(label_3);
+          var text_7 = only_child(span_3, true);
+          var input_1 = sibling(span_3, 2);
           remove_input_defaults(input_1);
-          var text_5 = sibling(input_1);
           reset(label_3);
-          var node_4 = sibling(label_3, 2);
+          var node_5 = sibling(label_3, 2);
           {
-            var consequent_1 = ($$anchor4) => {
-              var fragment_1 = root_217();
-              var label_4 = first_child(fragment_1);
-              var text_6 = only_child(label_4, true);
-              var input_2 = sibling(label_4, 2);
+            var consequent_2 = ($$anchor4) => {
+              var fragment_3 = root_220();
+              var div_5 = first_child(fragment_3);
+              var label_4 = child(div_5);
+              var text_8 = only_child(label_4, true);
+              var div_6 = sibling(label_4, 2);
+              var input_2 = child(div_6);
               remove_input_defaults(input_2);
-              var node_5 = sibling(input_2, 2);
-              FieldError(node_5, {
+              var node_6 = sibling(input_2, 2);
+              FieldError(node_6, {
                 get t() {
                   return get(t);
                 },
@@ -17812,12 +23755,15 @@ function RunConditionSettings($$anchor, $$props) {
                 key: "startDelay",
                 fieldPrefix: "run-condition-",
               });
-              var p = sibling(node_5, 2);
-              var text_7 = only_child(p, true);
-              var div = sibling(p, 2);
-              var node_6 = child(div);
+              reset(div_6);
+              reset(div_5);
+              var div_7 = sibling(div_5, 2);
+              var p = child(div_7);
+              var text_9 = only_child(p, true);
+              var div_8 = sibling(p, 2);
+              var node_7 = child(div_8);
               each(
-                node_6,
+                node_7,
                 18,
                 () => get(form).offEntities,
                 (entity) => entity,
@@ -17825,9 +23771,9 @@ function RunConditionSettings($$anchor, $$props) {
                   const conflict = user_derived(() =>
                     get(managedExtras).includes(entity),
                   );
-                  var div_1 = root23();
+                  var div_9 = root27();
                   let classes_1;
-                  var ha_selector_2 = child(div_1);
+                  var ha_selector_2 = child(div_9);
                   template_effect(
                     ($0) =>
                       set_custom_element_data(ha_selector_2, "aria-label", $0),
@@ -17870,26 +23816,29 @@ function RunConditionSettings($$anchor, $$props) {
                     }),
                   );
                   var button = sibling(ha_selector_2, 2);
-                  var text_8 = only_child(button, true);
-                  reset(div_1);
+                  var ha_icon = child(button);
+                  set_custom_element_data(ha_icon, "icon", "mdi:close");
+                  set_custom_element_data(ha_icon, "aria-hidden", "true");
+                  reset(button);
+                  reset(div_9);
                   template_effect(
                     ($0, $1) => {
                       classes_1 = set_class(
-                        div_1,
+                        div_9,
                         1,
                         "off-entity-row svelte-111t7iy",
                         null,
                         classes_1,
                         { "entity-conflict": get(conflict) },
                       );
-                      set_attribute2(div_1, "data-off-entity", entity);
-                      set_attribute2(button, "aria-label", $0);
-                      set_text(text_8, $1);
+                      set_attribute2(div_9, "data-off-entity", entity);
+                      set_attribute2(button, "title", $0);
+                      set_attribute2(button, "aria-label", $1);
                     },
                     [
+                      () => get(t)("remove_entity"),
                       () =>
                         `${get(t)("remove_entity")}: ${entityName($$props.panel.catalog, entity)}`,
-                      () => get(t)("remove_entity"),
                     ],
                   );
                   event("value-changed", ha_selector_2, (event2) => {
@@ -17898,7 +23847,7 @@ function RunConditionSettings($$anchor, $$props) {
                     }
                     const value = event2.detail.value;
                     if (
-                      typeof value === "string" &&
+                      isString(value) &&
                       value &&
                       !get(form).offEntities.includes(value)
                     ) {
@@ -17918,10 +23867,10 @@ function RunConditionSettings($$anchor, $$props) {
                     );
                     $$props.panel.updateRunCondition();
                   });
-                  append($$anchor5, div_1);
+                  append($$anchor5, div_9);
                 },
               );
-              var ha_selector_3 = sibling(node_6, 2);
+              var ha_selector_3 = sibling(node_7, 2);
               template_effect(
                 ($0) =>
                   set_custom_element_data(ha_selector_3, "aria-label", $0),
@@ -17943,9 +23892,9 @@ function RunConditionSettings($$anchor, $$props) {
                   disabled: $$props.panel.busy || $$props.panel.yamlDirty,
                 }),
               );
-              reset(div);
-              var node_7 = sibling(div, 2);
-              FieldError(node_7, {
+              reset(div_8);
+              var node_8 = sibling(div_8, 2);
+              FieldError(node_8, {
                 get t() {
                   return get(t);
                 },
@@ -17955,17 +23904,17 @@ function RunConditionSettings($$anchor, $$props) {
                 key: "offEntities",
                 fieldPrefix: "run-condition-",
               });
-              var node_8 = sibling(node_7, 2);
+              var node_9 = sibling(node_8, 2);
               {
-                var consequent = ($$anchor5) => {
-                  var p_1 = root_121();
-                  var text_9 = only_child(p_1);
+                var consequent_1 = ($$anchor5) => {
+                  var p_1 = root_124();
+                  var text_10 = only_child(p_1);
                   template_effect(
                     ($0, $1) =>
                       set_text(
-                        text_9,
+                        text_10,
                         `${$0 ?? ""}
-              ${$1 ?? ""}`,
+                ${$1 ?? ""}`,
                       ),
                     [
                       () => get(t)("run_condition_off_entities_warning"),
@@ -17974,20 +23923,21 @@ function RunConditionSettings($$anchor, $$props) {
                   );
                   append($$anchor5, p_1);
                 };
-                if_block(node_8, ($$render) => {
-                  if (get(managedExtras).length > 0) $$render(consequent);
+                if_block(node_9, ($$render) => {
+                  if (get(managedExtras).length > 0) $$render(consequent_1);
                 });
               }
+              reset(div_7);
               template_effect(
                 ($0, $1) => {
-                  set_text(text_6, $0);
+                  set_text(text_8, $0);
                   set_value(input_2, get(form).startDelay);
                   set_attribute2(
                     input_2,
                     "aria-invalid",
                     !!get(errors).startDelay,
                   );
-                  set_text(text_7, $1);
+                  set_text(text_9, $1);
                 },
                 [
                   () => get(t)("run_condition_delay"),
@@ -18004,7 +23954,7 @@ function RunConditionSettings($$anchor, $$props) {
                 }
                 const value = event2.detail.value;
                 if (
-                  typeof value !== "string" ||
+                  !isString(value) ||
                   !value ||
                   get(form).offEntities.includes(value)
                 ) {
@@ -18014,21 +23964,21 @@ function RunConditionSettings($$anchor, $$props) {
                 event2.currentTarget.value = "";
                 $$props.panel.updateRunCondition();
               });
-              append($$anchor4, fragment_1);
+              append($$anchor4, fragment_3);
             };
-            if_block(node_4, ($$render) => {
-              if (get(form).enforceState) $$render(consequent_1);
+            if_block(node_5, ($$render) => {
+              if (get(form).enforceState) $$render(consequent_2);
             });
           }
           reset(fieldset);
           template_effect(
             ($0, $1, $2, $3) => {
               fieldset.disabled = $$props.panel.busy || $$props.panel.yamlDirty;
-              set_text(text_2, $0);
-              set_text(text_3, $1);
-              set_text(text_4, $2);
+              set_text(text_4, $0);
+              set_text(text_5, $1);
+              set_text(text_6, $2);
+              set_text(text_7, $3);
               set_checked(input_1, get(form).enforceState);
-              set_text(text_5, ` ${$3 ?? ""}`);
             },
             [
               () => get(t)("run_condition"),
@@ -18041,10 +23991,9 @@ function RunConditionSettings($$anchor, $$props) {
             if (!isValueChangedEvent(event2)) {
               return;
             }
-            get(form).entityId =
-              typeof event2.detail.value === "string"
-                ? event2.detail.value
-                : "";
+            get(form).entityId = isString(event2.detail.value)
+              ? event2.detail.value
+              : "";
             $$props.panel.updateRunCondition();
           });
           event("value-changed", ha_selector_1, (event2) => {
@@ -18053,7 +24002,9 @@ function RunConditionSettings($$anchor, $$props) {
             )) {
               return;
             }
-            get(form).states = event2.detail.value;
+            get(form).states =
+              /* SAFETY: The multiple-selection control emits an array of selected string values. */
+              event2.detail.value;
             $$props.panel.updateRunCondition();
           });
           delegated("change", input_1, (event2) => {
@@ -18062,102 +24013,137 @@ function RunConditionSettings($$anchor, $$props) {
           });
           append($$anchor3, fieldset);
         };
-        if_block(node_1, ($$render) => {
-          if (get(form).enabled) $$render(consequent_2);
+        if_block(node_2, ($$render) => {
+          if (get(form).enabled) $$render(consequent_3);
         });
       }
-      var node_9 = sibling(node_1, 2);
+      var node_10 = sibling(node_2, 2);
       {
-        var consequent_3 = ($$anchor3) => {
+        var consequent_4 = ($$anchor3) => {
           var p_2 = root_410();
-          var text_10 = only_child(p_2, true);
+          var text_11 = only_child(p_2, true);
           template_effect(
-            ($0) => set_text(text_10, $0),
+            ($0) => set_text(text_11, $0),
             [() => get(t)("run_condition_yaml_hint")],
           );
           append($$anchor3, p_2);
         };
-        if_block(node_9, ($$render) => {
-          if ($$props.panel.yamlDirty) $$render(consequent_3);
+        if_block(node_10, ($$render) => {
+          if ($$props.panel.yamlDirty) $$render(consequent_4);
         });
       }
-      var div_2 = sibling(node_9, 2);
-      var button_1 = child(div_2);
-      var text_11 = only_child(button_1, true);
-      var button_2 = sibling(button_1, 2);
-      var text_12 = only_child(button_2, true);
-      reset(div_2);
-      var node_10 = sibling(div_2, 2);
+      var div_10 = sibling(node_10, 2);
+      var node_11 = child(div_10);
       {
         var consequent_5 = ($$anchor3) => {
-          var fragment_2 = root_66();
-          var p_3 = first_child(fragment_2);
-          var text_13 = only_child(p_3, true);
-          var node_11 = sibling(p_3, 2);
-          {
-            var consequent_4 = ($$anchor4) => {
-              var p_4 = root_56();
-              var text_14 = only_child(p_4, true);
-              template_effect(
-                ($0) => set_text(text_14, $0),
-                [
-                  () =>
-                    get(t)("run_condition_countdown").replace("{seconds}", () =>
-                      String(get(remaining)),
-                    ),
-                ],
-              );
-              append($$anchor4, p_4);
-            };
-            if_block(node_11, ($$render) => {
-              if (get(deadline)) $$render(consequent_4);
-            });
-          }
-          template_effect(() => set_text(text_13, get(snapshot2).reason));
-          append($$anchor3, fragment_2);
+          var p_3 = root_57();
+          var text_12 = only_child(p_3, true);
+          template_effect(
+            ($0) => set_text(text_12, $0),
+            [
+              () =>
+                get(t)("run_condition_countdown").replace("{seconds}", () =>
+                  String(get(remaining)),
+                ),
+            ],
+          );
+          append($$anchor3, p_3);
         };
-        if_block(node_10, ($$render) => {
-          if (get(snapshot2).run_condition) $$render(consequent_5);
+        if_block(node_11, ($$render) => {
+          if (get(deadline)) $$render(consequent_5);
+        });
+      }
+      var node_12 = sibling(node_11, 2);
+      {
+        let $0 = user_derived(
+          () => $$props.panel.busy || !$$props.panel.hasRunConditionChanges,
+        );
+        Button(node_12, {
+          variant: "ghost",
+          get disabled() {
+            return get($0);
+          },
+          onclick: () => $$props.panel.openRunCondition(),
+          children: ($$anchor3, $$slotProps) => {
+            next();
+            var text_13 = text();
+            template_effect(
+              ($02) => set_text(text_13, $02),
+              [() => get(t)("discard_changes")],
+            );
+            append($$anchor3, text_13);
+          },
+          $$slots: { default: true },
+        });
+      }
+      var node_13 = sibling(node_12, 2);
+      {
+        let $0 = user_derived(
+          () =>
+            $$props.panel.busy ||
+            $$props.panel.stale ||
+            $$props.panel.yamlDirty ||
+            !$$props.panel.hasRunConditionChanges,
+        );
+        Button(node_13, {
+          variant: "primary",
+          get disabled() {
+            return get($0);
+          },
+          onclick: () => $$props.panel.saveRunCondition(),
+          children: ($$anchor3, $$slotProps) => {
+            next();
+            var text_14 = text();
+            template_effect(
+              ($02) => set_text(text_14, $02),
+              [() => get(t)("save_changes")],
+            );
+            append($$anchor3, text_14);
+          },
+          $$slots: { default: true },
+        });
+      }
+      reset(div_10);
+      var node_14 = sibling(div_10, 2);
+      {
+        var consequent_6 = ($$anchor3) => {
+          var p_4 = root_66();
+          var text_15 = only_child(p_4, true);
+          template_effect(() => set_text(text_15, get(snapshot2).reason));
+          append($$anchor3, p_4);
+        };
+        if_block(node_14, ($$render) => {
+          if (get(snapshot2).run_condition && get(snapshot2).reason)
+            $$render(consequent_6);
         });
       }
       reset(section);
       template_effect(
-        ($0, $1, $2, $3) => {
-          classes = set_class(section, 1, "", null, classes, {
+        ($0, $1, $2) => {
+          classes = set_class(section, 1, "settings-card", null, classes, {
             "entity-conflict":
               get(managedExtras).length > 0 && get(form).enabled,
           });
           set_text(text2, $0);
+          set_text(text_2, $1);
+          set_text(text_3, $2);
           set_checked(input, get(form).enabled);
           input.disabled = $$props.panel.busy || $$props.panel.yamlDirty;
-          set_text(text_1, ` ${$1 ?? ""}`);
-          button_1.disabled =
-            $$props.panel.busy ||
-            $$props.panel.stale ||
-            $$props.panel.yamlDirty ||
-            !$$props.panel.hasRunConditionChanges;
-          set_text(text_11, $2);
-          button_2.disabled =
-            $$props.panel.busy || !$$props.panel.hasRunConditionChanges;
-          set_text(text_12, $3);
         },
         [
           () => get(t)("run_condition"),
           () => get(t)("run_condition_enable"),
-          () => get(t)("save_changes"),
-          () => get(t)("discard_changes"),
+          () => get(t)("run_condition_hint"),
         ],
       );
       delegated("change", input, (event2) => {
         get(form).enabled = event2.currentTarget.checked;
         $$props.panel.updateRunCondition();
       });
-      delegated("click", button_1, () => $$props.panel.saveRunCondition());
-      delegated("click", button_2, () => $$props.panel.openRunCondition());
       append($$anchor2, section);
     };
     if_block(node, ($$render) => {
-      if (get(form)) $$render(consequent_6);
+      if (get(form)) $$render(consequent_7);
     });
   }
   append($$anchor, fragment);
@@ -18166,15 +24152,13 @@ function RunConditionSettings($$anchor, $$props) {
 delegate(["change", "input", "click"]);
 
 // custom_components/occupied/frontend/src/lib/components/settings/SettingsView.svelte
-var root24 = from_html(`<span class="changes svelte-g0xj3p"> </span>`);
-var root_122 = from_html(`<button type="button"> </button>`);
-var root_218 = from_html(
-  `<!> <section><h2> <!></h2> <p class="hint"> </p> <input type="file" accept=".yaml,.yml,.json"/> <ha-code-editor></ha-code-editor> <div class="yaml-actions svelte-g0xj3p"><!> <button type="button" class="primary"> </button> <button type="button"> </button> <button type="button" class="download svelte-g0xj3p"> </button></div></section>`,
+var root28 = from_html(
+  `<!> <section><div class="settings-heading"><h2> </h2> <!></div> <p class="hint yaml-hint svelte-g0xj3p"> </p> <input type="file" accept=".yaml,.yml,.json"/> <ha-code-editor></ha-code-editor> <div class="yaml-actions svelte-g0xj3p"><!> <span class="spacer svelte-g0xj3p"></span> <!> <!> <!></div></section>`,
   3,
 );
 var $$css7 = {
   hash: "svelte-g0xj3p",
-  code: ".yaml-actions.svelte-g0xj3p {display:flex;align-items:center;flex-wrap:wrap;gap:8px;}.yaml-actions.svelte-g0xj3p .download:where(.svelte-g0xj3p) {margin-left:auto;}ha-code-editor.svelte-g0xj3p {display:block;width:100%;margin:8px 0;--code-mirror-height: 420px;--code-mirror-max-height: 60vh;}section.yaml-panel.svelte-g0xj3p {border-color:var(--divider-color, #d5dce3);border-left-color:var(--divider-color, #d5dce3);background:var(--card-background-color, #fff);}section.yaml-panel.has-changes.svelte-g0xj3p {border-color:var(--warning-color, #e69500);border-left-color:var(--warning-color, #e69500);background:color-mix(\n      in srgb,\n      var(--warning-color, #e69500) 18%,\n      var(--card-background-color, #fff)\n    );}.changes.svelte-g0xj3p {color:var(--warning-color, #e69500);font-size:0.75em;font-weight:500;}",
+  code: ".yaml-hint.svelte-g0xj3p {max-width:68ch;margin:0 0 1rem;font-size:13px;}.yaml-actions.svelte-g0xj3p {display:flex;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-top:1rem;}.yaml-actions.svelte-g0xj3p .spacer:where(.svelte-g0xj3p) {flex:1;}ha-code-editor.svelte-g0xj3p {display:block;width:100%;margin:0.75rem 0 0;overflow:hidden;border-radius:0.5rem;box-shadow:0 0 0 1px var(--color-kumo-line);--code-mirror-height: 420px;--code-mirror-max-height: 60vh;}section.yaml-panel.has-changes.svelte-g0xj3p {box-shadow:0 0 0 1px var(--color-kumo-warning),\n      0 1px 2px rgb(0 0 0 / 4%);}",
 };
 function SettingsView($$anchor, $$props) {
   push($$props, true);
@@ -18204,7 +24188,7 @@ function SettingsView($$anchor, $$props) {
       cancelled = true;
     };
   });
-  var fragment = root_218();
+  var fragment = root28();
   var node = first_child(fragment);
   {
     var consequent = ($$anchor2) => {
@@ -18223,25 +24207,32 @@ function SettingsView($$anchor, $$props) {
   }
   var section = sibling(node, 2);
   let classes;
-  var h2 = child(section);
-  var text2 = child(h2);
-  var node_1 = sibling(text2);
+  var div = child(section);
+  var h2 = child(div);
+  var text2 = only_child(h2, true);
+  var node_1 = sibling(h2, 2);
   {
     var consequent_1 = ($$anchor2) => {
-      var span = root24();
-      var text_1 = only_child(span);
-      template_effect(
-        ($0) => set_text(text_1, `(${$0 ?? ""})`),
-        [() => get(t)("changes")],
-      );
-      append($$anchor2, span);
+      Badge($$anchor2, {
+        variant: "warning",
+        children: ($$anchor3, $$slotProps) => {
+          next();
+          var text_1 = text();
+          template_effect(
+            ($0) => set_text(text_1, $0),
+            [() => get(t)("changes")],
+          );
+          append($$anchor3, text_1);
+        },
+        $$slots: { default: true },
+      });
     };
     if_block(node_1, ($$render) => {
       if (get(yamlDirty)) $$render(consequent_1);
     });
   }
-  reset(h2);
-  var p = sibling(h2, 2);
+  reset(div);
+  var p = sibling(div, 2);
   var text_2 = only_child(p, true);
   var input = sibling(p, 2);
   var ha_code_editor = sibling(input, 2);
@@ -18257,36 +24248,110 @@ function SettingsView($$anchor, $$props) {
     ($$node, $$action_arg) => properties?.($$node, $$action_arg),
     () => ({ mode: "yaml", value: panel().yaml, linewrap: true }),
   );
-  var div = sibling(ha_code_editor, 2);
-  var node_2 = child(div);
+  var div_1 = sibling(ha_code_editor, 2);
+  var node_2 = child(div_1);
+  {
+    let $0 = user_derived(() => panel().busy || !panel().yaml);
+    Button(node_2, {
+      variant: "outline",
+      get disabled() {
+        return get($0);
+      },
+      onclick: () => download("occupied.yaml", panel().yaml, "text/yaml"),
+      children: ($$anchor2, $$slotProps) => {
+        next();
+        var text_3 = text();
+        template_effect(
+          ($02) => set_text(text_3, $02),
+          [() => get(t)("download")],
+        );
+        append($$anchor2, text_3);
+      },
+      $$slots: { default: true },
+    });
+  }
+  var node_3 = sibling(node_2, 4);
   {
     var consequent_2 = ($$anchor2) => {
-      var button = root_122();
-      var text_3 = only_child(button, true);
-      template_effect(
-        ($0) => {
-          button.disabled = panel().busy || panel().stale;
-          set_text(text_3, $0);
-        },
-        [() => get(t)("discard_preserved_program")],
-      );
-      delegated("click", button, () => panel().discardRecovery());
-      append($$anchor2, button);
+      {
+        let $0 = user_derived(() => panel().busy || panel().stale);
+        Button($$anchor2, {
+          variant: "secondary-destructive",
+          get disabled() {
+            return get($0);
+          },
+          onclick: () => panel().discardRecovery(),
+          children: ($$anchor3, $$slotProps) => {
+            next();
+            var text_4 = text();
+            template_effect(
+              ($02) => set_text(text_4, $02),
+              [() => get(t)("discard_preserved_program")],
+            );
+            append($$anchor3, text_4);
+          },
+          $$slots: { default: true },
+        });
+      }
     };
-    if_block(node_2, ($$render) => {
+    if_block(node_3, ($$render) => {
       if (panel().recovering) $$render(consequent_2);
     });
   }
-  var button_1 = sibling(node_2, 2);
-  var text_4 = only_child(button_1, true);
-  var button_2 = sibling(button_1, 2);
-  var text_5 = only_child(button_2, true);
-  var button_3 = sibling(button_2, 2);
-  var text_6 = only_child(button_3, true);
-  reset(div);
+  var node_4 = sibling(node_3, 2);
+  {
+    let $0 = user_derived(() => panel().busy || !get(yamlDirty));
+    Button(node_4, {
+      variant: "ghost",
+      get disabled() {
+        return get($0);
+      },
+      onclick: () => panel().discardYaml(),
+      children: ($$anchor2, $$slotProps) => {
+        next();
+        var text_5 = text();
+        template_effect(
+          ($02) => set_text(text_5, $02),
+          [() => get(t)("discard_changes")],
+        );
+        append($$anchor2, text_5);
+      },
+      $$slots: { default: true },
+    });
+  }
+  var node_5 = sibling(node_4, 2);
+  {
+    let $0 = user_derived(
+      () =>
+        panel().busy ||
+        panel().stale ||
+        panel().document.source === "file" ||
+        !get(yamlDirty) ||
+        !panel().yaml ||
+        panel().hasRunConditionChanges,
+    );
+    Button(node_5, {
+      variant: "primary",
+      get disabled() {
+        return get($0);
+      },
+      onclick: () => panel().saveYaml(),
+      children: ($$anchor2, $$slotProps) => {
+        next();
+        var text_6 = text();
+        template_effect(
+          ($02) => set_text(text_6, $02),
+          [() => get(t)("save_changes")],
+        );
+        append($$anchor2, text_6);
+      },
+      $$slots: { default: true },
+    });
+  }
+  reset(div_1);
   reset(section);
   template_effect(
-    ($0, $1, $2, $3, $4, $5) => {
+    ($0, $1, $2) => {
       classes = set_class(
         section,
         1,
@@ -18295,34 +24360,21 @@ function SettingsView($$anchor, $$props) {
         classes,
         { "has-changes": get(yamlDirty) },
       );
-      set_text(text2, `${$0 ?? ""} `);
+      set_text(text2, $0);
       set_text(text_2, $1);
       set_attribute2(input, "aria-label", $2);
       ha_code_editor.dir = ha_code_editor.dir;
-      button_1.disabled =
-        panel().busy ||
-        panel().stale ||
-        panel().document.source === "file" ||
-        !get(yamlDirty) ||
-        !panel().yaml ||
-        panel().hasRunConditionChanges;
-      set_text(text_4, $3);
-      button_2.disabled = panel().busy || !get(yamlDirty);
-      set_text(text_5, $4);
-      button_3.disabled = panel().busy || !panel().yaml;
-      set_text(text_6, $5);
     },
     [
       () => get(t)("yaml"),
       () => get(t)("yaml_editor_hint"),
       () => get(t)("choose_configuration_file"),
-      () => get(t)("save_changes"),
-      () => get(t)("discard_changes"),
-      () => get(t)("download"),
     ],
   );
   delegated("change", input, async (event2) => {
-    const file = event2.currentTarget.files?.[0];
+    const file =
+      /* SAFETY: This handler is attached to the control whose native element type is asserted here. */
+      event2.currentTarget.files?.[0];
     if (!file) {
       return;
     }
@@ -18335,33 +24387,25 @@ function SettingsView($$anchor, $$props) {
     panel().flush();
   });
   event("value-changed", ha_code_editor, (event2) => {
-    if (
-      !isValueChangedEvent(event2) ||
-      typeof event2.detail.value !== "string"
-    ) {
+    if (!isValueChangedEvent(event2) || !isString(event2.detail.value)) {
       return;
     }
     panel().yaml = event2.detail.value;
     panel().flush();
   });
-  delegated("click", button_1, () => panel().saveYaml());
-  delegated("click", button_2, () => panel().discardYaml());
-  delegated("click", button_3, () =>
-    download("occupied.yaml", panel().yaml, "text/yaml"),
-  );
   append($$anchor, fragment);
   pop();
 }
-delegate(["change", "click"]);
+delegate(["change"]);
 
 // custom_components/occupied/frontend/src/lib/actions/timeline-now.ts
 function timelineNow(node, options) {
   const chart = node;
   const generate = chart._generateData;
-  if (typeof generate !== "function") {
+  if (!isFunction(generate)) {
     return;
   }
-  let current = typeof options === "string" ? { label: options } : options;
+  let current = isString(options) ? { label: options } : options;
   const markerId = "occupied-now";
   const eventMarkerId = "occupied-event";
   const refresh = () => {
@@ -18437,7 +24481,12 @@ function timelineNow(node, options) {
             children: [
               {
                 type: "line",
-                shape: { x1: position, x2: position, y1: y, y2: y + height },
+                ["shape"]: {
+                  x1: position,
+                  x2: position,
+                  y1: y,
+                  y2: y + height,
+                },
                 style: {
                   stroke: marker.color,
                   lineWidth: 2,
@@ -18474,7 +24523,7 @@ function timelineNow(node, options) {
   const timer = globalThis.setInterval(refresh, 3e4);
   return {
     update(next2) {
-      current = typeof next2 === "string" ? { label: next2 } : next2;
+      current = isString(next2) ? { label: next2 } : next2;
       refresh();
     },
     destroy() {
@@ -18491,7 +24540,7 @@ function timelineNow(node, options) {
 function timelineTooltip(node, data) {
   const chart = node;
   const render = chart._renderTooltip;
-  if (typeof render !== "function") {
+  if (!isFunction(render)) {
     return;
   }
   let histories = data;
@@ -18526,7 +24575,7 @@ function timelineTooltip(node, data) {
 function timelineMarkers(node, data) {
   const chart = node;
   const generate = chart._generateData;
-  if (typeof generate !== "function") {
+  if (!isFunction(generate)) {
     return;
   }
   let histories = data;
@@ -18564,7 +24613,7 @@ function timelineMarkers(node, data) {
           }
           return {
             type: "polygon",
-            shape: {
+            ["shape"]: {
               points: [
                 [x, y - 7],
                 [x + 7, y],
@@ -18623,17 +24672,18 @@ function historyChartProperties(node, values) {
     for (const entity of current) {
       known.set(entity.entity_id, entity);
     }
-    const removed = [...known.values()]
-      .filter((entity) => !ids.has(entity.entity_id))
-      .map((entity) => {
-        const empty = { ...entity, data: [] };
-        if (entity.markers) {
-          empty.markers = [];
-        } else {
-          delete empty.markers;
-        }
-        return empty;
-      });
+    const removed = [...known.values()].flatMap((entity) => {
+      if (ids.has(entity.entity_id)) {
+        return [];
+      }
+      const empty = { ...entity, data: [] };
+      if (entity.markers) {
+        empty.markers = [];
+      } else {
+        delete empty.markers;
+      }
+      return empty;
+    });
     return { ...next2, data: [...current, ...removed] };
   };
   const binding = properties(node, retainSeries(values));
@@ -18689,9 +24739,9 @@ function loadHaHistoryChart() {
     if (!customElements.get("state-history-chart-timeline")) {
       throw new Error("Home Assistant history chart is unavailable");
     }
-  })().catch((error) => {
+  })().catch((cause) => {
     historyChartLoad = void 0;
-    throw error;
+    throw cause;
   });
   return historyChartLoad;
 }
@@ -18792,7 +24842,7 @@ function previewTimelineData(
         .filter(Boolean)
         .join(" \xB7 ");
     });
-    row.markers.push({
+    (row.markers ??= []).push({
       time: Date.parse(event2.time),
       description: [
         row.name,
@@ -18812,7 +24862,7 @@ function previewStateHistory(plan, program, names = {}, t = translator()) {
     on: "on_label",
     off: "off_label",
   };
-  const label2 = (state2) => t(stateLabels[state2] || "unknown");
+  const label2 = (state2) => t(lookup(stateLabels, state2) || "unknown");
   const extraEntities = program.run_condition?.off_entities ?? [];
   const managedExtras = new Set(managedOffEntities(program, extraEntities));
   for (const entity of extraEntities) {
@@ -18900,7 +24950,7 @@ function previewStateHistory(plan, program, names = {}, t = translator()) {
         state2 = parts.length > 0 ? JSON.stringify(target) : "unknown";
         localized = parts.length > 0 ? parts.join(" \xB7 ") : label2("unknown");
       }
-      const previous = history2.data.at(-1);
+      const previous = required(history2.data.at(-1));
       if (at >= end) {
         if (previous.state !== state2) {
           previous.end_time = at;
@@ -18937,16 +24987,6 @@ function previewStateHistory(plan, program, names = {}, t = translator()) {
   }
   return [...entities.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
-function stamp(value, zone, locale) {
-  if (!value) {
-    return "\u2014";
-  }
-  try {
-    return formatTimestamp(value, zone, locale);
-  } catch {
-    return value;
-  }
-}
 function eventDetails(event2, label2, timezone, t, locale, entityNames = {}) {
   const kinds = {
     random_start: "random_start",
@@ -18959,14 +24999,15 @@ function eventDetails(event2, label2, timezone, t, locale, entityNames = {}) {
     ...Object.fromEntries(coverActions),
   };
   const service = event2.action.action;
-  const shortService = service.split(".").at(-1);
-  const actionLabel = actionLabels2[service] || actionLabels2[shortService];
+  const shortService = service.slice(service.lastIndexOf(".") + 1);
+  const actionLabel =
+    lookup(actionLabels2, service) || lookup(actionLabels2, shortService);
   let action2 = actionLabel ? t(actionLabel) : service;
   const positionFields = {
     "cover.set_cover_position": "position",
     "cover.set_cover_tilt_position": "tilt_position",
   };
-  const positionField = positionFields[service];
+  const positionField = lookup(positionFields, service);
   if (positionField && event2.action.data?.[positionField] !== void 0) {
     action2 += ` \xB7 ${event2.action.data[positionField]}%`;
   }
@@ -18975,9 +25016,9 @@ function eventDetails(event2, label2, timezone, t, locale, entityNames = {}) {
   }
   return {
     time: formatEventTime(event2.time, timezone, locale),
-    source: `${label2} \xB7 ${t(kinds[event2.kind] || event2.kind)}`,
+    source: `${label2} \xB7 ${t(lookup(kinds, event2.kind) || event2.kind)}`,
     action: action2,
-    actionState: ["on_label", "off_label"].includes(actionLabel)
+    actionState: ["on_label", "off_label"].includes(actionLabel || "")
       ? shortService.slice(5)
       : void 0,
     targets: event2.action.entities
@@ -19012,7 +25053,6 @@ function groupPreviewEvents(events) {
     if (!group) {
       group = { key: key2, event: event2, actions: [] };
       groups.set(key2, group);
-      actionKeys.set(key2, /* @__PURE__ */ new Map());
     }
     const service = /^(?:light|switch|homeassistant)\.turn_(on|off)$/.test(
       event2.action.action,
@@ -19026,7 +25066,11 @@ function groupPreviewEvents(events) {
       ),
       !!event2.superseded,
     ]);
-    const keys = actionKeys.get(key2);
+    let keys = actionKeys.get(key2);
+    if (!keys) {
+      keys = /* @__PURE__ */ new Map();
+      actionKeys.set(key2, keys);
+    }
     let index2 = keys.get(actionKey);
     if (index2 === void 0) {
       index2 = group.actions.length;
@@ -19050,15 +25094,15 @@ function groupPreviewEvents(events) {
 }
 
 // custom_components/occupied/frontend/src/lib/components/preview/PreviewStateGraph.svelte
-var root25 = from_html(`<p class="hint"> </p>`);
-var root_123 = from_html(
+var root29 = from_html(`<p class="hint"> </p>`);
+var root_125 = from_html(
   `<span class="now-label svelte-1kps2qf" aria-hidden="true"> </span>`,
 );
-var root_219 = from_html(
+var root_221 = from_html(
   `<div><!> <state-history-chart-timeline></state-history-chart-timeline></div>`,
   2,
 );
-var root_316 = from_html(`<p role="status"> </p>`);
+var root_317 = from_html(`<p role="status"> </p>`);
 var root_411 = from_html(`<!> <!> <!>`, 1);
 var $$css8 = {
   hash: "svelte-1kps2qf",
@@ -19138,7 +25182,7 @@ function PreviewStateGraph($$anchor, $$props) {
   var node = first_child(fragment);
   {
     var consequent = ($$anchor2) => {
-      var p = root25();
+      var p = root29();
       var text2 = only_child(p, true);
       template_effect(
         ($0) => set_text(text2, $0),
@@ -19160,7 +25204,7 @@ function PreviewStateGraph($$anchor, $$props) {
   var node_1 = sibling(node, 2);
   {
     var consequent_1 = ($$anchor2) => {
-      var p_1 = root25();
+      var p_1 = root29();
       var text_1 = only_child(p_1, true);
       template_effect(
         ($0) => set_text(text_1, $0),
@@ -19178,7 +25222,7 @@ function PreviewStateGraph($$anchor, $$props) {
   var node_2 = sibling(node_1, 2);
   {
     var consequent_2 = ($$anchor2) => {
-      var p_2 = root25();
+      var p_2 = root29();
       var text_2 = only_child(p_2, true);
       template_effect(
         ($0) => set_text(text_2, $0),
@@ -19187,12 +25231,12 @@ function PreviewStateGraph($$anchor, $$props) {
       append($$anchor2, p_2);
     };
     var consequent_4 = ($$anchor2) => {
-      var div = root_219();
+      var div = root_221();
       let classes;
       var node_3 = child(div);
       {
         var consequent_3 = ($$anchor3) => {
-          var span = root_123();
+          var span = root_125();
           let styles;
           var text_3 = only_child(span, true);
           template_effect(
@@ -19280,7 +25324,7 @@ function PreviewStateGraph($$anchor, $$props) {
       append($$anchor2, div);
     };
     var consequent_5 = ($$anchor2) => {
-      var p_3 = root_316();
+      var p_3 = root_317();
       var text_4 = only_child(p_3, true);
       template_effect(
         ($0) => set_text(text_4, $0),
@@ -19377,16 +25421,16 @@ function lastGroupResult(session) {
 }
 
 // custom_components/occupied/frontend/src/lib/components/preview/Timeline.svelte
-var root26 = from_html(
+var root30 = from_html(
   `<tbody class="event-now svelte-1iz1525"><tr class="svelte-1iz1525"><td class="svelte-1iz1525"><div class="now-marker svelte-1iz1525"><span> </span></div></td></tr></tbody>`,
 );
-var root_124 = from_html(`<h2> </h2>`);
-var root_220 = from_html(`<th scope="col" class="svelte-1iz1525"> </th>`);
-var root_317 = from_html(
+var root_126 = from_html(`<h2> </h2>`);
+var root_222 = from_html(`<th scope="col" class="svelte-1iz1525"> </th>`);
+var root_318 = from_html(
   `<td class="planned-time svelte-1iz1525"><svg class="hover-indicator svelte-1iz1525" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2 8 6 4 10"></path></svg> </td>`,
 );
 var root_412 = from_html(`<span aria-hidden="true"></span>`);
-var root_57 = from_html(`<span> </span>`);
+var root_58 = from_html(`<span> </span>`);
 var root_67 = from_html(`<div><!> <span> </span> <div> </div></div>`);
 var root_74 = from_html(`<div> </div>`);
 var root_83 = from_html(`<td class="svelte-1iz1525"></td>`);
@@ -19397,12 +25441,12 @@ var root_103 = from_html(`<td class="svelte-1iz1525"><!></td>`);
 var root_1110 = from_html(
   `<tr><!><td class="svelte-1iz1525"> </td><td class="svelte-1iz1525"><span class="event-action svelte-1iz1525"><!> </span></td><!><!></tr>`,
 );
-var root_125 = from_html(`<!> <tbody class="svelte-1iz1525"></tbody>`, 1);
+var root_127 = from_html(`<!> <tbody class="svelte-1iz1525"></tbody>`, 1);
 var root_132 = from_html(
   `<div class="row"><button type="button"> </button> <span> </span> <button type="button"> </button></div>`,
 );
 var root_142 = from_html(
-  `<div class="event-details"><div><div class="table-wrap"><table><thead><tr><!><!><th scope="col" class="svelte-1iz1525"> </th></tr></thead><!><!></table></div> <!></div></div>`,
+  `<div class="event-details"><div><div class="table-wrap"><table><thead class="svelte-1iz1525"><tr><!><!><th scope="col" class="svelte-1iz1525"> </th></tr></thead><!><!></table></div> <!></div></div>`,
 );
 var root_152 = from_html(`<p> </p>`);
 var root_162 = from_html(`<!> <!> <!>`, 1);
@@ -19410,13 +25454,13 @@ var root_172 = from_html(`<p role="status"> </p>`);
 var root_182 = from_html(`<section><!> <!></section>`);
 var $$css9 = {
   hash: "svelte-1iz1525",
-  code: 'th.svelte-1iz1525,\n  td.svelte-1iz1525 {padding:6px 9px;}tbody.svelte-1iz1525 tr:where(.svelte-1iz1525):not(:last-child) td:where(.svelte-1iz1525):not([rowspan]) {border-bottom:0;}td[rowspan].svelte-1iz1525:not([rowspan="1"]) {vertical-align:top;}th.svelte-1iz1525:first-child,\n  .planned-time.svelte-1iz1525 {padding-left:24px;}.planned-time.svelte-1iz1525 {position:relative;}.event-now.svelte-1iz1525 td:where(.svelte-1iz1525) {padding:8px 9px 8px 24px;border-bottom:0;}.now-marker.svelte-1iz1525 {display:flex;align-items:center;gap:12px;color:var(--primary-color, #03a9f4);font-weight:600;white-space:nowrap;}.now-marker.svelte-1iz1525::after {content:"";flex:1;min-width:24px;border-top:2px solid currentColor;}.hover-indicator.svelte-1iz1525 {position:absolute;left:6px;top:50%;transform:translateY(-50%);width:12px;height:12px;fill:none;stroke:var(--info-color, #039be5);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:0;pointer-events:none;}tbody.svelte-1iz1525:hover .hover-indicator:where(.svelte-1iz1525),\n  tbody.svelte-1iz1525:focus-within .hover-indicator:where(.svelte-1iz1525) {opacity:0.7;}.source-link.svelte-1iz1525 {min-height:30px;padding:3px 4px;margin:0;text-align:left;}.event-action.svelte-1iz1525 {display:inline-flex;align-items:center;gap:7px;}.action-indicator.svelte-1iz1525 {display:inline-block;width:12px;height:12px;flex:0 0 12px;box-sizing:border-box;border:2px solid var(--info-color, #039be5);border-radius:50%;}.action-indicator.on.svelte-1iz1525 {background:var(--info-color, #039be5);}tr.current.svelte-1iz1525 {background:var(--secondary-background-color, #eef4ff);outline:2px solid var(--primary-color, #03a9f4);outline-offset:-2px;}tr.completed.svelte-1iz1525 {background:color-mix(\n      in srgb,\n      var(--success-color, #4caf50) 12%,\n      transparent\n    );}',
+  code: 'th.svelte-1iz1525,\n  td.svelte-1iz1525 {padding:6px 9px;}tbody.svelte-1iz1525 tr:where(.svelte-1iz1525):not(:last-child) td:where(.svelte-1iz1525):not([rowspan]) {border-bottom:0;}td[rowspan].svelte-1iz1525:not([rowspan="1"]) {vertical-align:top;}th.svelte-1iz1525:first-child,\n  .planned-time.svelte-1iz1525 {padding-left:24px;}.planned-time.svelte-1iz1525 {position:relative;font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap;color:var(--text-color-kumo-strong);}thead.svelte-1iz1525 th:where(.svelte-1iz1525) {border-bottom:1px solid var(--color-kumo-line);}.event-now.svelte-1iz1525 td:where(.svelte-1iz1525) {padding:8px 9px 8px 24px;border-bottom:0;}.now-marker.svelte-1iz1525 {display:flex;align-items:center;gap:12px;color:var(--color-kumo-brand);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}.now-marker.svelte-1iz1525::after {content:"";flex:1;min-width:24px;border-top:2px solid currentColor;}.hover-indicator.svelte-1iz1525 {position:absolute;left:6px;top:50%;transform:translateY(-50%);width:12px;height:12px;fill:none;stroke:var(--info-color, #039be5);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:0;pointer-events:none;}tbody.svelte-1iz1525:hover .hover-indicator:where(.svelte-1iz1525),\n  tbody.svelte-1iz1525:focus-within .hover-indicator:where(.svelte-1iz1525) {opacity:0.7;}.source-link.svelte-1iz1525 {min-height:30px;padding:3px 4px;margin:0;text-align:left;}.event-action.svelte-1iz1525 {display:inline-flex;align-items:center;gap:7px;}\n\n  /* The same lamp as the activity list: lit turns on, dark turns off. */.action-indicator.svelte-1iz1525 {display:inline-block;width:0.5rem;height:0.625rem;flex:0 0 0.5rem;border-radius:2px;box-shadow:inset 0 0 0 1.5px var(--text-color-kumo-subtle);}.action-indicator.on.svelte-1iz1525 {background:var(--occ-lamp);box-shadow:0 0 8px 1px var(--occ-lamp-glow);}tr.current.svelte-1iz1525 {background:var(--color-kumo-info-tint);box-shadow:inset 3px 0 0 var(--color-kumo-brand);}tr.completed.svelte-1iz1525 {background:var(--color-kumo-success-tint);}tr.completed.svelte-1iz1525 td:where(.svelte-1iz1525) {color:var(--text-color-kumo-subtle);}',
 };
 function Timeline($$anchor, $$props) {
   push($$props, true);
   append_styles($$anchor, $$css9);
   const nowMarker = ($$anchor2) => {
-    var tbody = root26();
+    var tbody = root30();
     var tr = child(tbody);
     var td = child(tr);
     var div = child(td);
@@ -19506,7 +25550,7 @@ function Timeline($$anchor, $$props) {
       append($$anchor2, fragment);
     };
     var consequent_1 = ($$anchor2) => {
-      var h2 = root_124();
+      var h2 = root_126();
       var text_1 = only_child(h2, true);
       template_effect(
         ($0) => set_text(text_1, $0),
@@ -19566,7 +25610,7 @@ function Timeline($$anchor, $$props) {
             () => ["planned_time", "targets", "action"],
             (label2) => label2,
             ($$anchor4, label2) => {
-              var th = root_220();
+              var th = root_222();
               var text_2 = only_child(th, true);
               template_effect(
                 ($0) => set_text(text_2, $0),
@@ -19578,7 +25622,7 @@ function Timeline($$anchor, $$props) {
           var node_6 = sibling(node_5);
           {
             var consequent_2 = ($$anchor4) => {
-              var th_1 = root_220();
+              var th_1 = root_222();
               var text_3 = only_child(th_1, true);
               template_effect(
                 ($0) => set_text(text_3, $0),
@@ -19605,7 +25649,7 @@ function Timeline($$anchor, $$props) {
               ),
             (group) => group.key,
             ($$anchor4, group, groupIndex) => {
-              var fragment_2 = root_125();
+              var fragment_2 = root_127();
               var node_8 = first_child(fragment_2);
               {
                 var consequent_3 = ($$anchor5) => {
@@ -19654,7 +25698,7 @@ function Timeline($$anchor, $$props) {
                   var node_9 = child(tr_2);
                   {
                     var consequent_4 = ($$anchor6) => {
-                      var td_1 = root_317();
+                      var td_1 = root_318();
                       var text_5 = sibling(child(td_1));
                       reset(td_1);
                       template_effect(() => {
@@ -19718,7 +25762,7 @@ function Timeline($$anchor, $$props) {
                               var node_13 = child(div_4);
                               {
                                 var consequent_6 = ($$anchor9) => {
-                                  var span_3 = root_57();
+                                  var span_3 = root_58();
                                   var text_8 = only_child(span_3);
                                   template_effect(
                                     ($0) => set_text(text_8, `${$0 ?? ""}:`),
@@ -20000,124 +26044,33 @@ function Timeline($$anchor, $$props) {
 delegate(["focusin", "focusout", "click"]);
 
 // custom_components/occupied/frontend/src/lib/components/preview/LivePreviewControls.svelte
-var root27 = from_html(
-  `<button type="button" class="primary svelte-jw9j7k"> </button> <button type="button" class="svelte-jw9j7k"> </button>`,
-  1,
+var root31 = from_html(
+  `<span class="live-clock svelte-jw9j7k"><ha-icon></ha-icon> <span class="sr-only"> </span> </span>`,
+  2,
 );
-var root_126 = from_html(
-  `<button type="button" class="svelte-jw9j7k"> </button>`,
+var root_128 = from_html(`<span class="hint"> </span>`);
+var root_223 = from_html(
+  `<p class="live-next svelte-jw9j7k"><span class="hint"> </span> <strong class="svelte-jw9j7k"> </strong> <!> <!></p>`,
 );
-var root_221 = from_html(
-  `<button type="button" class="primary svelte-jw9j7k"> </button> <!>`,
-  1,
+var root_319 = from_html(
+  `<div class="live-summary svelte-jw9j7k" role="status" aria-live="polite" aria-atomic="true"><div class="live-line svelte-jw9j7k"><strong> </strong> <!></div> <div class="live-line live-meta svelte-jw9j7k"><span class="live-progress svelte-jw9j7k"><span class="live-meter svelte-jw9j7k" aria-hidden="true"><span class="svelte-jw9j7k"></span></span> </span> <!></div> <!></div>`,
 );
-var root_318 = from_html(`<div class="live-actions svelte-jw9j7k"><!></div>`);
-var root_413 = from_html(`<p class="svelte-jw9j7k"> </p>`);
-var root_58 = from_html(`<p class="error svelte-jw9j7k"> </p>`);
-var root_68 = from_html(`<p class="hint svelte-jw9j7k"> </p>`);
-var root_75 = from_html(`<p class="call svelte-jw9j7k"> <!></p>`);
+var root_413 = from_html(`<!> <!>`, 1);
+var root_59 = from_html(`<p class="live-note error svelte-jw9j7k"> </p>`);
+var root_68 = from_html(`<p class="live-note hint svelte-jw9j7k"> </p>`);
+var root_75 = from_html(
+  `<p role="status" class="live-note hint svelte-jw9j7k"> </p>`,
+);
 var root_84 = from_html(
-  `<p class="svelte-jw9j7k"><strong> </strong></p> <!>`,
-  1,
+  `<section><!> <div class="live-actions svelte-jw9j7k"><!></div> <!> <!> <!> <!> <!></section>`,
 );
-var root_94 = from_html(
-  `<div role="status" aria-live="polite" aria-atomic="true"><strong> </strong> <p class="svelte-jw9j7k"> </p> <!> <!></div> <!> <!> <!> <!> <!>`,
-  1,
-);
-var root_104 = from_html(`<p role="status" class="hint svelte-jw9j7k"> </p>`);
-var root_1111 = from_html(
-  `<section class="live-card svelte-jw9j7k"><h2 class="svelte-jw9j7k"> </h2> <!> <!></section>`,
-);
-var root_127 = from_html(`<!> <!> <!>`, 1);
 var $$css10 = {
   hash: "svelte-jw9j7k",
-  code: ".live-card.svelte-jw9j7k {border:1px solid var(--divider-color, #ddd);border-radius:12px;padding:16px;margin-bottom:16px;}h2.svelte-jw9j7k {margin:0;}p.svelte-jw9j7k {margin:8px 0;}.call.svelte-jw9j7k {overflow-wrap:anywhere;}.live-actions.svelte-jw9j7k {display:flex;flex-wrap:wrap;gap:8px;padding:12px;margin-bottom:16px;background:var(--card-background-color, white);border:1px solid var(--divider-color, #ddd);border-radius:12px;}.live-actions.svelte-jw9j7k button:where(.svelte-jw9j7k) {min-height:48px;margin:0;}.primary.svelte-jw9j7k {flex:1;}\n\n  @media (max-width: 600px) {.live-actions.svelte-jw9j7k {padding-bottom:max(12px, env(safe-area-inset-bottom, 0px));}\n  }",
+  code: ".live-strip.svelte-jw9j7k {display:grid;grid-template-columns:minmax(0, 1fr) auto;align-items:center;gap:0.5rem 1.5rem;padding:0.875rem 1rem;}.live-strip.svelte-jw9j7k:not(.active) .live-actions:where(.svelte-jw9j7k) {grid-column:1 / -1;justify-content:flex-end;}.live-summary.svelte-jw9j7k {display:flex;flex-direction:column;gap:0.25rem;min-width:0;}.live-line.svelte-jw9j7k {display:flex;flex-wrap:wrap;align-items:center;gap:0.25rem 0.75rem;}.live-meta.svelte-jw9j7k {font-size:13px;color:var(--text-color-kumo-subtle);font-variant-numeric:tabular-nums;}.live-progress.svelte-jw9j7k,\n  .live-clock.svelte-jw9j7k {display:inline-flex;align-items:center;gap:0.5rem;}.live-clock.svelte-jw9j7k {gap:0.25rem;--mdc-icon-size: 14px;}.live-meter.svelte-jw9j7k {position:relative;width:7rem;height:0.25rem;overflow:hidden;border-radius:999px;background:var(--color-kumo-fill);}.live-meter.svelte-jw9j7k > span:where(.svelte-jw9j7k) {position:absolute;inset:0 auto 0 0;border-radius:inherit;background:var(--color-kumo-brand);transition:width 200ms;}.live-next.svelte-jw9j7k {margin:0.125rem 0 0;font-size:13px;overflow-wrap:anywhere;}.live-next.svelte-jw9j7k strong:where(.svelte-jw9j7k) {font-weight:500;}.live-actions.svelte-jw9j7k {display:flex;flex-wrap:wrap;gap:0.5rem;}.live-note.svelte-jw9j7k {grid-column:1 / -1;margin:0;font-size:13px;}\n\n  @media (max-width: 600px) {.live-strip.svelte-jw9j7k {grid-template-columns:minmax(0, 1fr);}.live-actions.svelte-jw9j7k {justify-content:stretch;}.live-actions.svelte-jw9j7k > * {flex:1;justify-content:center;}\n  }",
 };
 function LivePreviewControls($$anchor, $$props) {
   push($$props, true);
   append_styles($$anchor, $$css10);
-  const actionControls = ($$anchor2) => {
-    var div = root_318();
-    var node = child(div);
-    {
-      var consequent = ($$anchor3) => {
-        var fragment = root27();
-        var button = first_child(fragment);
-        var text2 = only_child(button, true);
-        var button_1 = sibling(button, 2);
-        var text_1 = only_child(button_1, true);
-        template_effect(
-          ($0, $1) => {
-            button.disabled =
-              !$$props.panel.liveReady ||
-              !$$props.panel.liveCanAdvance ||
-              get(executing) ||
-              $$props.panel.liveStopping ||
-              get(session)?.state !== "ready";
-            set_text(text2, $0);
-            button_1.disabled =
-              $$props.panel.liveStopping || get(session)?.state === "stopping";
-            set_text(text_1, $1);
-          },
-          [
-            () => get(t)(get(executing) ? "running" : "next_event"),
-            () => get(t)($$props.panel.liveStopping ? "stopping" : "stop"),
-          ],
-        );
-        delegated("click", button, () => $$props.panel.nextLiveEvent());
-        delegated("click", button_1, () => $$props.panel.stopLivePreview());
-        append($$anchor3, fragment);
-      };
-      var alternate = ($$anchor3) => {
-        var fragment_1 = root_221();
-        var button_2 = first_child(fragment_1);
-        var text_2 = only_child(button_2, true);
-        var node_1 = sibling(button_2, 2);
-        {
-          var consequent_1 = ($$anchor4) => {
-            var button_3 = root_126();
-            var text_3 = only_child(button_3, true);
-            template_effect(
-              ($0) => {
-                button_3.disabled =
-                  $$props.panel.busy ||
-                  $$props.panel.liveBusy ||
-                  !$$props.panel.liveReady;
-                set_text(text_3, $0);
-              },
-              [() => get(t)("resume_scheduling")],
-            );
-            delegated("click", button_3, () =>
-              $$props.panel.resumeScheduling(),
-            );
-            append($$anchor4, button_3);
-          };
-          if_block(node_1, ($$render) => {
-            if ($$props.panel.schedulingPaused) $$render(consequent_1);
-          });
-        }
-        template_effect(
-          ($0) => {
-            button_2.disabled = !get(canStart);
-            set_text(text_2, $0);
-          },
-          [() => get(t)(get(session) ? "run_again" : "start_live_preview")],
-        );
-        delegated("click", button_2, () => $$props.panel.startLivePreview());
-        append($$anchor3, fragment_1);
-      };
-      if_block(node, ($$render) => {
-        if (get(running)) $$render(consequent);
-        else $$render(alternate, -1);
-      });
-    }
-    reset(div);
-    template_effect(
-      ($0) => set_attribute2(div, "aria-label", $0),
-      [() => get(t)("live_preview_controls")],
-    );
-    append($$anchor2, div);
-  };
   let t = user_derived(() => $$props.panel.t);
   let session = user_derived(() =>
     $$props.panel.liveVisible ? $$props.panel.liveSession : null,
@@ -20145,288 +26098,433 @@ function LivePreviewControls($$anchor, $$props) {
       (outcome) => outcome.group_id === get(session)?.last_group_id,
     ),
   );
-  var fragment_2 = root_127();
-  var node_2 = first_child(fragment_2);
-  {
-    var consequent_2 = ($$anchor2) => {
-      actionControls($$anchor2);
-    };
-    if_block(node_2, ($$render) => {
-      if (get(session)) $$render(consequent_2);
-    });
+  function resultVariant(result) {
+    if (result === "dispatched_label") {
+      return "success";
+    }
+    return result === "partial_success" ? "warning" : "error";
   }
-  var node_3 = sibling(node_2, 2);
+  let nextTargets = user_derived(() =>
+    get(session)?.next_group
+      ? [
+          ...new Set(
+            get(session).next_group.calls.flatMap(
+              (call) => call.action.entities,
+            ),
+          ),
+        ]
+          .map((entity) => entityName($$props.panel.catalog, entity))
+          .join(", ")
+      : "",
+  );
+  let tick2 = user_derived(() =>
+    get(session)?.next_group?.calls.find((call) => call.tick),
+  );
+  let progress = user_derived(() =>
+    get(session) && get(session).total > 0
+      ? Math.round((get(session).cursor / get(session).total) * 100)
+      : 0,
+  );
+  var section = root_84();
+  let classes;
+  var node = child(section);
   {
-    var consequent_12 = ($$anchor2) => {
-      var section = root_1111();
-      var h2 = child(section);
-      var text_4 = only_child(h2, true);
-      var node_4 = sibling(h2, 2);
+    var consequent_5 = ($$anchor2) => {
+      var div = root_319();
+      var div_1 = child(div);
+      var strong = child(div_1);
+      var text2 = only_child(strong, true);
+      var node_1 = sibling(strong, 2);
       {
-        var consequent_10 = ($$anchor3) => {
-          var fragment_4 = root_94();
-          var div_1 = first_child(fragment_4);
-          var strong = child(div_1);
-          var text_5 = only_child(strong, true);
-          var p = sibling(strong, 2);
-          var text_6 = only_child(p);
-          var node_5 = sibling(p, 2);
+        var consequent = ($$anchor3) => {
           {
-            var consequent_3 = ($$anchor4) => {
-              var p_1 = root_413();
-              var text_7 = only_child(p_1);
-              template_effect(
-                ($0, $1) => set_text(text_7, `${$0 ?? ""}: ${$1 ?? ""}`),
-                [
-                  () => get(t)("simulated_time"),
-                  () =>
-                    stamp(
-                      get(session).simulated_time,
-                      $$props.panel.livePlan.timezone,
-                      $$props.panel._hass.locale,
-                    ),
-                ],
-              );
-              append($$anchor4, p_1);
-            };
-            if_block(node_5, ($$render) => {
-              if (get(session).simulated_time && $$props.panel.livePlan)
-                $$render(consequent_3);
+            let $0 = user_derived(() => resultVariant(get(lastResult)));
+            Badge($$anchor3, {
+              appearance: "dot",
+              get variant() {
+                return get($0);
+              },
+              children: ($$anchor4, $$slotProps) => {
+                next();
+                var text_1 = text();
+                template_effect(
+                  ($02) => set_text(text_1, $02),
+                  [() => get(t)(get(lastResult))],
+                );
+                append($$anchor4, text_1);
+              },
+              $$slots: { default: true },
             });
           }
-          var node_6 = sibling(node_5, 2);
-          {
-            var consequent_4 = ($$anchor4) => {
-              var p_2 = root_413();
-              var text_8 = only_child(p_2);
-              template_effect(
-                ($0, $1) => set_text(text_8, `${$0 ?? ""}: ${$1 ?? ""}`),
-                [() => get(t)("last_result"), () => get(t)(get(lastResult))],
-              );
-              append($$anchor4, p_2);
-            };
-            if_block(node_6, ($$render) => {
-              if (get(lastResult)) $$render(consequent_4);
-            });
-          }
-          reset(div_1);
-          var node_7 = sibling(div_1, 2);
-          {
-            var consequent_5 = ($$anchor4) => {
-              var p_3 = root_58();
-              var text_9 = only_child(p_3, true);
-              template_effect(() => set_text(text_9, get(session).detail));
-              append($$anchor4, p_3);
-            };
-            if_block(node_7, ($$render) => {
-              if (get(session).state === "interrupted") $$render(consequent_5);
-            });
-          }
-          var node_8 = sibling(node_7, 2);
-          {
-            var consequent_6 = ($$anchor4) => {
-              var p_4 = root_68();
-              var text_10 = only_child(p_4, true);
-              template_effect(
-                ($0) => set_text(text_10, $0),
-                [() => get(t)("live_preview_revision_hint")],
-              );
-              append($$anchor4, p_4);
-            };
-            if_block(node_8, ($$render) => {
-              if (get(session).earlier_revision) $$render(consequent_6);
-            });
-          }
-          var node_9 = sibling(node_8, 2);
-          {
-            var consequent_7 = ($$anchor4) => {
-              var p_5 = root_68();
-              var text_11 = only_child(p_5, true);
-              template_effect(
-                ($0) => set_text(text_11, $0),
-                [() => get(t)("live_preview_owner_hint")],
-              );
-              append($$anchor4, p_5);
-            };
-            if_block(node_9, ($$render) => {
-              if (!$$props.panel.liveCanAdvance && get(running))
-                $$render(consequent_7);
-            });
-          }
-          var node_10 = sibling(node_9, 2);
-          {
-            var consequent_9 = ($$anchor4) => {
-              var fragment_5 = root_84();
-              var p_6 = first_child(fragment_5);
-              var strong_1 = child(p_6);
-              var text_12 = only_child(strong_1);
-              reset(p_6);
-              var node_11 = sibling(p_6, 2);
-              each(
-                node_11,
-                17,
-                () => get(session).next_group.calls,
-                (call) => call.id,
-                ($$anchor5, call) => {
-                  var p_7 = root_75();
-                  var text_13 = child(p_7);
-                  var node_12 = sibling(text_13);
-                  {
-                    var consequent_8 = ($$anchor6) => {
-                      var text_14 = text();
-                      template_effect(
-                        ($0) => set_text(text_14, `\xB7 ${$0 ?? ""}`),
-                        [
-                          () =>
-                            get(t)("tick_progress")
-                              .replace("{tick}", () => String(get(call).tick))
-                              .replace("{count}", () =>
-                                String(get(call).tick_count),
-                              ),
-                        ],
-                      );
-                      append($$anchor6, text_14);
-                    };
-                    if_block(node_12, ($$render) => {
-                      if (get(call).tick) $$render(consequent_8);
-                    });
-                  }
-                  reset(p_7);
-                  template_effect(
-                    ($0) =>
-                      set_text(
-                        text_13,
-                        `${get(call).action.action ?? ""} \xB7 ${$0 ?? ""} `,
-                      ),
-                    [() => get(call).action.entities.join(", ")],
-                  );
-                  append($$anchor5, p_7);
-                },
-              );
-              template_effect(
-                ($0) =>
-                  set_text(
-                    text_12,
-                    `${$0 ?? ""}: ${get(session).next_group.title ?? ""}`,
-                  ),
-                [() => get(t)("next_event")],
-              );
-              append($$anchor4, fragment_5);
-            };
-            if_block(node_10, ($$render) => {
-              if (get(session).next_group && get(running))
-                $$render(consequent_9);
-            });
-          }
-          var node_13 = sibling(node_10, 2);
-          each(
-            node_13,
-            16,
-            () =>
-              get(currentOutcomes).filter(
-                (outcome) => outcome.status !== "dispatched",
-              ),
-            (outcome) => outcome,
-            ($$anchor4, outcome) => {
-              var p_8 = root_58();
-              var text_15 = only_child(p_8);
-              template_effect(() =>
-                set_text(
-                  text_15,
-                  `${(outcome.action?.action || "") ?? ""}: ${outcome.detail ?? ""}`,
-                ),
-              );
-              append($$anchor4, p_8);
-            },
-          );
+        };
+        if_block(node_1, ($$render) => {
+          if (get(lastResult)) $$render(consequent);
+        });
+      }
+      reset(div_1);
+      var div_2 = sibling(div_1, 2);
+      var span = child(div_2);
+      var span_1 = child(span);
+      var span_2 = only_child(span_1);
+      var text_2 = sibling(span_1);
+      reset(span);
+      var node_2 = sibling(span, 2);
+      {
+        var consequent_1 = ($$anchor3) => {
+          var span_3 = root31();
+          var ha_icon = child(span_3);
+          set_custom_element_data(ha_icon, "icon", "mdi:clock-outline");
+          set_custom_element_data(ha_icon, "aria-hidden", "true");
+          var span_4 = sibling(ha_icon, 2);
+          var text_3 = only_child(span_4);
+          var text_4 = sibling(span_4);
+          reset(span_3);
           template_effect(
-            ($0, $1) => {
-              set_text(text_5, $0);
-              set_text(text_6, `${get(session).date ?? ""} \xB7 ${$1 ?? ""}`);
+            ($0, $1, $2) => {
+              set_attribute2(span_3, "title", $0);
+              set_text(text_3, `${$1 ?? ""}:`);
+              set_text(text_4, ` ${$2 ?? ""}`);
             },
             [
-              () => get(t)(liveSessionStatus(get(session))),
+              () => get(t)("simulated_time"),
+              () => get(t)("simulated_time"),
               () =>
-                get(t)("live_preview_progress")
-                  .replace("{done}", () => String(get(session).cursor))
-                  .replace("{total}", () => String(get(session).total)),
+                formatEventTime(
+                  get(session).simulated_time,
+                  $$props.panel.livePlan.timezone,
+                  $$props.panel._hass.locale,
+                ),
             ],
           );
-          append($$anchor3, fragment_4);
+          append($$anchor3, span_3);
         };
-        if_block(node_4, ($$render) => {
-          if (get(session)) $$render(consequent_10);
+        if_block(node_2, ($$render) => {
+          if (get(session).simulated_time && $$props.panel.livePlan)
+            $$render(consequent_1);
         });
       }
-      var node_14 = sibling(node_4, 2);
+      reset(div_2);
+      var node_3 = sibling(div_2, 2);
       {
-        var consequent_11 = ($$anchor3) => {
-          var p_9 = root_104();
-          var text_16 = only_child(p_9, true);
+        var consequent_4 = ($$anchor3) => {
+          var p = root_223();
+          var span_5 = child(p);
+          var text_5 = only_child(span_5);
+          var strong_1 = sibling(span_5, 2);
+          var text_6 = only_child(strong_1, true);
+          var node_4 = sibling(strong_1, 2);
+          {
+            var consequent_2 = ($$anchor4) => {
+              var span_6 = root_128();
+              var text_7 = only_child(span_6);
+              template_effect(() =>
+                set_text(text_7, `\xB7 ${get(nextTargets) ?? ""}`),
+              );
+              append($$anchor4, span_6);
+            };
+            if_block(node_4, ($$render) => {
+              if (get(nextTargets)) $$render(consequent_2);
+            });
+          }
+          var node_5 = sibling(node_4, 2);
+          {
+            var consequent_3 = ($$anchor4) => {
+              var span_7 = root_128();
+              var text_8 = only_child(span_7);
+              template_effect(
+                ($0) => set_text(text_8, `\xB7 ${$0 ?? ""}`),
+                [
+                  () =>
+                    get(t)("tick_progress")
+                      .replace("{tick}", () => String(get(tick2).tick))
+                      .replace("{count}", () => String(get(tick2).tick_count)),
+                ],
+              );
+              append($$anchor4, span_7);
+            };
+            if_block(node_5, ($$render) => {
+              if (get(tick2)?.tick) $$render(consequent_3);
+            });
+          }
+          reset(p);
           template_effect(
-            ($0) => set_text(text_16, $0),
-            [() => get(t)("recovering_live_preview")],
+            ($0) => {
+              set_text(text_5, `${$0 ?? ""}:`);
+              set_text(text_6, get(session).next_group.title);
+            },
+            [() => get(t)("next_event")],
           );
-          append($$anchor3, p_9);
+          append($$anchor3, p);
         };
-        if_block(node_14, ($$render) => {
-          if (!$$props.panel.liveReady) $$render(consequent_11);
+        if_block(node_3, ($$render) => {
+          if (get(session).next_group && get(running)) $$render(consequent_4);
         });
       }
-      reset(section);
+      reset(div);
       template_effect(
         ($0, $1) => {
-          set_attribute2(section, "aria-label", $0);
-          set_text(text_4, $1);
+          set_text(text2, $0);
+          set_style(span_2, `width:${get(progress)}%`);
+          set_text(text_2, ` ${$1 ?? ""}`);
         },
-        [() => get(t)("live_preview"), () => get(t)("live_preview")],
+        [
+          () => get(t)(liveSessionStatus(get(session))),
+          () =>
+            get(t)("live_preview_progress")
+              .replace("{done}", () => String(get(session).cursor))
+              .replace("{total}", () => String(get(session).total)),
+        ],
       );
-      append($$anchor2, section);
+      append($$anchor2, div);
     };
-    if_block(node_3, ($$render) => {
-      if (get(session) || !$$props.panel.liveReady) $$render(consequent_12);
+    if_block(node, ($$render) => {
+      if (get(session)) $$render(consequent_5);
     });
   }
-  var node_15 = sibling(node_3, 2);
+  var div_3 = sibling(node, 2);
+  var node_6 = child(div_3);
   {
-    var consequent_13 = ($$anchor2) => {
-      actionControls($$anchor2);
+    var consequent_6 = ($$anchor2) => {
+      var fragment_2 = root_413();
+      var node_7 = first_child(fragment_2);
+      {
+        let $0 = user_derived(
+          () =>
+            $$props.panel.liveStopping || get(session)?.state === "stopping",
+        );
+        Button(node_7, {
+          get disabled() {
+            return get($0);
+          },
+          onclick: () => $$props.panel.stopLivePreview(),
+          children: ($$anchor3, $$slotProps) => {
+            next();
+            var text_9 = text();
+            template_effect(
+              ($02) => set_text(text_9, $02),
+              [() => get(t)($$props.panel.liveStopping ? "stopping" : "stop")],
+            );
+            append($$anchor3, text_9);
+          },
+          $$slots: { default: true },
+        });
+      }
+      var node_8 = sibling(node_7, 2);
+      {
+        let $0 = user_derived(
+          () =>
+            !$$props.panel.liveReady ||
+            !$$props.panel.liveCanAdvance ||
+            get(executing) ||
+            $$props.panel.liveStopping ||
+            get(session)?.state !== "ready",
+        );
+        Button(node_8, {
+          variant: "primary",
+          get disabled() {
+            return get($0);
+          },
+          onclick: () => $$props.panel.nextLiveEvent(),
+          children: ($$anchor3, $$slotProps) => {
+            next();
+            var text_10 = text();
+            template_effect(
+              ($02) => set_text(text_10, $02),
+              [() => get(t)(get(executing) ? "running" : "next_event")],
+            );
+            append($$anchor3, text_10);
+          },
+          $$slots: { default: true },
+        });
+      }
+      append($$anchor2, fragment_2);
+    };
+    var alternate = ($$anchor2) => {
+      var fragment_5 = root_413();
+      var node_9 = first_child(fragment_5);
+      {
+        var consequent_7 = ($$anchor3) => {
+          {
+            let $0 = user_derived(
+              () =>
+                $$props.panel.busy ||
+                $$props.panel.liveBusy ||
+                !$$props.panel.liveReady,
+            );
+            Button($$anchor3, {
+              get disabled() {
+                return get($0);
+              },
+              onclick: () => $$props.panel.resumeScheduling(),
+              children: ($$anchor4, $$slotProps) => {
+                next();
+                var text_11 = text();
+                template_effect(
+                  ($02) => set_text(text_11, $02),
+                  [() => get(t)("resume_scheduling")],
+                );
+                append($$anchor4, text_11);
+              },
+              $$slots: { default: true },
+            });
+          }
+        };
+        if_block(node_9, ($$render) => {
+          if ($$props.panel.schedulingPaused) $$render(consequent_7);
+        });
+      }
+      var node_10 = sibling(node_9, 2);
+      {
+        let $0 = user_derived(() => !get(canStart));
+        Button(node_10, {
+          variant: "primary",
+          get disabled() {
+            return get($0);
+          },
+          onclick: () => $$props.panel.startLivePreview(),
+          children: ($$anchor3, $$slotProps) => {
+            next();
+            var text_12 = text();
+            template_effect(
+              ($02) => set_text(text_12, $02),
+              [() => get(t)(get(session) ? "run_again" : "start_live_preview")],
+            );
+            append($$anchor3, text_12);
+          },
+          $$slots: { default: true },
+        });
+      }
+      append($$anchor2, fragment_5);
+    };
+    if_block(node_6, ($$render) => {
+      if (get(running)) $$render(consequent_6);
+      else $$render(alternate, -1);
+    });
+  }
+  reset(div_3);
+  var node_11 = sibling(div_3, 2);
+  {
+    var consequent_8 = ($$anchor2) => {
+      var p_1 = root_59();
+      var text_13 = only_child(p_1, true);
+      template_effect(() => set_text(text_13, get(session).detail));
+      append($$anchor2, p_1);
+    };
+    if_block(node_11, ($$render) => {
+      if (get(session)?.state === "interrupted") $$render(consequent_8);
+    });
+  }
+  var node_12 = sibling(node_11, 2);
+  {
+    var consequent_9 = ($$anchor2) => {
+      var p_2 = root_68();
+      var text_14 = only_child(p_2, true);
+      template_effect(
+        ($0) => set_text(text_14, $0),
+        [() => get(t)("live_preview_revision_hint")],
+      );
+      append($$anchor2, p_2);
+    };
+    if_block(node_12, ($$render) => {
+      if (get(session)?.earlier_revision) $$render(consequent_9);
+    });
+  }
+  var node_13 = sibling(node_12, 2);
+  {
+    var consequent_10 = ($$anchor2) => {
+      var p_3 = root_68();
+      var text_15 = only_child(p_3, true);
+      template_effect(
+        ($0) => set_text(text_15, $0),
+        [() => get(t)("live_preview_owner_hint")],
+      );
+      append($$anchor2, p_3);
+    };
+    if_block(node_13, ($$render) => {
+      if (get(session) && !$$props.panel.liveCanAdvance && get(running))
+        $$render(consequent_10);
+    });
+  }
+  var node_14 = sibling(node_13, 2);
+  each(
+    node_14,
+    16,
+    () =>
+      get(currentOutcomes).filter((outcome) => outcome.status !== "dispatched"),
+    (outcome) => outcome,
+    ($$anchor2, outcome) => {
+      var p_4 = root_59();
+      var text_16 = only_child(p_4);
+      template_effect(() =>
+        set_text(
+          text_16,
+          `${(outcome.action?.action || "") ?? ""}: ${outcome.detail ?? ""}`,
+        ),
+      );
+      append($$anchor2, p_4);
+    },
+  );
+  var node_15 = sibling(node_14, 2);
+  {
+    var consequent_11 = ($$anchor2) => {
+      var p_5 = root_75();
+      var text_17 = only_child(p_5, true);
+      template_effect(
+        ($0) => set_text(text_17, $0),
+        [() => get(t)("recovering_live_preview")],
+      );
+      append($$anchor2, p_5);
     };
     if_block(node_15, ($$render) => {
-      if (!get(session)) $$render(consequent_13);
+      if (!$$props.panel.liveReady) $$render(consequent_11);
     });
   }
-  append($$anchor, fragment_2);
+  reset(section);
+  template_effect(
+    ($0, $1) => {
+      classes = set_class(
+        section,
+        1,
+        "live-strip svelte-jw9j7k",
+        null,
+        classes,
+        { active: !!get(session) },
+      );
+      set_attribute2(section, "aria-label", $0);
+      set_attribute2(div_3, "aria-label", $1);
+    },
+    [() => get(t)("live_preview"), () => get(t)("live_preview_controls")],
+  );
+  append($$anchor, section);
   pop();
 }
-delegate(["click"]);
 
 // custom_components/occupied/frontend/src/lib/components/preview/PreviewView.svelte
-var root28 = from_html(
+var root32 = from_html(
   `<button type="button" class="refresh-button svelte-1gez8n9"><svg viewBox="0 0 24 24" aria-hidden="true" class="svelte-1gez8n9"><path></path></svg></button>`,
 );
-var root_128 = from_html(`<span class="hint" role="status"> </span>`);
-var root_222 = from_html(
+var root_129 = from_html(`<span class="hint" role="status"> </span>`);
+var root_224 = from_html(
   `<div class="schedule-heading svelte-1gez8n9"><div class="schedule-title svelte-1gez8n9"><h2 aria-live="polite" class="svelte-1gez8n9"> </h2> <!></div> <!> <div class="day-navigation svelte-1gez8n9" role="group"><ha-icon-button></ha-icon-button> <button type="button" class="text-button svelte-1gez8n9"> </button>  <ha-icon-button></ha-icon-button></div></div>`,
   2,
 );
-var root_319 = from_html(`<!> <!>`, 1);
+var root_320 = from_html(`<!> <!>`, 1);
 var $$css11 = {
   hash: "svelte-1gez8n9",
-  code: ".schedule-heading.svelte-1gez8n9 {display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:20px;}h2.svelte-1gez8n9 {margin:0;line-height:1.25;}.schedule-title.svelte-1gez8n9 {display:flex;align-items:center;gap:8px;}.refresh-button.svelte-1gez8n9 {display:grid;place-items:center;flex:0 0 36px;width:36px;min-height:36px;padding:0;border:0;border-radius:50%;background:transparent;}.refresh-button.svelte-1gez8n9:hover:not(:disabled) {background:var(--secondary-background-color, #eee);}.refresh-button.svelte-1gez8n9 svg:where(.svelte-1gez8n9) {width:24px;height:24px;fill:currentColor;}.day-navigation.svelte-1gez8n9 {display:flex;align-items:center;gap:4px;margin-left:auto;}.day-navigation.svelte-1gez8n9 button:where(.svelte-1gez8n9) {margin:0;}",
+  code: ".schedule-heading.svelte-1gez8n9 {display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:20px;}h2.svelte-1gez8n9 {margin:0;font-size:1.125rem;line-height:1.3;font-variant-numeric:tabular-nums;}.schedule-title.svelte-1gez8n9 {display:flex;align-items:center;gap:8px;}.refresh-button.svelte-1gez8n9 {flex:0 0 2rem;width:2rem;min-height:2rem;padding:0;border-radius:999px;background:transparent;box-shadow:none;color:var(--text-color-kumo-subtle);}.refresh-button.svelte-1gez8n9 svg:where(.svelte-1gez8n9) {width:1.125rem;height:1.125rem;fill:currentColor;}.day-navigation.svelte-1gez8n9 {display:flex;align-items:center;gap:2px;margin-left:auto;padding:2px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--color-kumo-line);--mdc-icon-button-size: 2rem;--mdc-icon-size: 1.125rem;}.day-navigation.svelte-1gez8n9 .text-button:where(.svelte-1gez8n9) {min-height:2rem;padding:0 0.5rem;border-radius:999px;color:var(--text-color-kumo-default);font-weight:500;}.day-navigation.svelte-1gez8n9 button:where(.svelte-1gez8n9) {margin:0;}",
 };
 function PreviewView($$anchor, $$props) {
   push($$props, true);
   append_styles($$anchor, $$css11);
   const dayHeading = ($$anchor2) => {
-    var div = root_222();
+    var div = root_224();
     var div_1 = child(div);
     var h2 = child(div_1);
     var text2 = only_child(h2, true);
     var node = sibling(h2, 2);
     {
       var consequent = ($$anchor3) => {
-        var button = root28();
+        var button = root32();
         var svg = child(button);
         var path = child(svg);
         set_attribute2(path, "d", refreshIcon);
@@ -20453,7 +26551,7 @@ function PreviewView($$anchor, $$props) {
     var node_1 = sibling(div_1, 2);
     {
       var consequent_1 = ($$anchor3) => {
-        var span = root_128();
+        var span = root_129();
         var text_1 = only_child(span, true);
         template_effect(
           ($0) => set_text(text_1, $0),
@@ -20617,7 +26715,7 @@ function PreviewView($$anchor, $$props) {
       get(entities).map((entity) => [entity.entity_id, entity.name]),
     ),
   );
-  var fragment = root_319();
+  var fragment = root_320();
   var node_2 = first_child(fragment);
   {
     let $0 = user_derived(() =>
@@ -20672,7 +26770,7 @@ function PreviewView($$anchor, $$props) {
 delegate(["click"]);
 
 // custom_components/occupied/frontend/src/lib/components/shared/UnsavedStepDialog.svelte
-var root29 = from_html(
+var root33 = from_html(
   `<dialog class="step-exit-dialog" role="alertdialog" aria-modal="true" aria-labelledby="step-exit-title" aria-describedby="step-exit-description"><h2 id="step-exit-title"> </h2> <p id="step-exit-description"> </p> <div class="step-delete-actions"><button type="button"> </button> <button type="button" class="danger"> </button></div></dialog>`,
 );
 function UnsavedStepDialog($$anchor, $$props) {
@@ -20698,7 +26796,7 @@ function UnsavedStepDialog($$anchor, $$props) {
     keepEditing.focus();
     return () => dialog.close();
   });
-  var dialog_1 = root29();
+  var dialog_1 = root33();
   var h2 = child(dialog_1);
   var text2 = only_child(h2, true);
   var p = sibling(h2, 2);
@@ -20757,29 +26855,30 @@ function UnsavedStepDialog($$anchor, $$props) {
 delegate(["keydown", "click"]);
 
 // custom_components/occupied/frontend/src/App.svelte
-var root30 = from_html(`<button type="button"> </button>`);
-var root_129 = from_html(`<div id="toolbar" class="toolbar"><!></div>`);
-var root_223 = from_html(`<p> </p>`);
-var root_320 = from_html(`<p class="banner" role="status"> </p>`);
-var root_414 = from_html(
+var root34 = from_html(`<button type="button"> </button>`);
+var root_130 = from_html(`<div id="toolbar" class="toolbar"><!></div>`);
+var root_225 = from_html(`<p> </p>`);
+var root_321 = from_html(`<p class="banner" role="status"> </p>`);
+var root_414 = from_html(`<div class="panel-title"><h1> </h1> <!></div>`);
+var root_510 = from_html(
   `<button type="button" class="text-button"> </button>`,
 );
-var root_59 = from_html(`<p class="error"> </p> <p class="error"> </p>`, 1);
-var root_69 = from_html(`<p role="status" aria-live="polite"> </p>`);
-var root_76 = from_html(
-  `<ha-top-app-bar-fixed><div slot="title">Occupied</div> <main><!> <!> <div id="notice" class="banner" role="status"> </div> <nav></nav> <div id="secondary-nav"><!></div> <div id="issues"></div> <div id="view"><!></div></main></ha-top-app-bar-fixed> <!>`,
-  3,
+var root_69 = from_html(`<p class="error"> </p> <p class="error"> </p>`, 1);
+var root_76 = from_html(`<p role="status" aria-live="polite"> </p>`);
+var root_85 = from_html(
+  `<div class="occ-root"><ha-top-app-bar-fixed><div slot="title">Occupied</div> <main><!> <!> <div id="notice" class="banner" role="status"> </div> <header class="panel-header"><!> <nav></nav></header> <div id="secondary-nav"><!></div> <div id="issues"></div> <div id="view"><!></div></main></ha-top-app-bar-fixed> <!></div>`,
+  2,
 );
 function App($$anchor, $$props) {
   push($$props, true);
   const $updates = () => store_get($$props.updates, "$updates", $$stores);
   const [$$stores, $$cleanup] = setup_stores();
   const toolbar = ($$anchor2) => {
-    var div = root_129();
+    var div = root_130();
     var node = child(div);
     {
       var consequent = ($$anchor3) => {
-        var button = root30();
+        var button = root34();
         var text_1 = only_child(button, true);
         template_effect(
           ($0) => {
@@ -20823,7 +26922,7 @@ function App($$anchor, $$props) {
     var node_1 = first_child(fragment);
     {
       var consequent_1 = ($$anchor3) => {
-        var button_1 = root30();
+        var button_1 = root34();
         var text_2 = only_child(button_1, true);
         template_effect(() => {
           set_class(button_1, 1, clsx2(get(className)));
@@ -20833,7 +26932,7 @@ function App($$anchor, $$props) {
         append($$anchor3, button_1);
       };
       var alternate = ($$anchor3) => {
-        var p = root_223();
+        var p = root_225();
         var text_3 = only_child(p, true);
         template_effect(() => {
           set_class(p, 1, clsx2(get(className)));
@@ -20854,8 +26953,8 @@ function App($$anchor, $$props) {
     void $updates();
     return new Proxy($$props.panel, {
       get(target, key2) {
-        const value = Reflect.get(target, key2, target);
-        if (typeof value === "function") {
+        const value = target[key2];
+        if (isFunction(value)) {
           const previous = methods[key2];
           if (previous?.target === target && previous.value === value) {
             return previous.bound;
@@ -20940,13 +27039,21 @@ function App($$anchor, $$props) {
     primary = user_derived(() => get(state2).primary),
     issues = user_derived(() => get(state2).issues),
     issueTabs = user_derived(() => get(state2).issueTabs);
+  function instanceStatus(instance2) {
+    if (instance2.paused) {
+      return { variant: "warning", label: "paused" };
+    }
+    return instance2.enabled
+      ? { variant: "success", label: "enabled" }
+      : { variant: "neutral", label: "disabled" };
+  }
   const primaryTabs = [
     ["steps", "activity"],
     ["preview", "preview"],
     ["settings", "settings"],
   ];
-  var fragment_1 = root_76();
-  var ha_top_app_bar_fixed = first_child(fragment_1);
+  var div_1 = root_85();
+  var ha_top_app_bar_fixed = child(div_1);
   set_custom_element_data(ha_top_app_bar_fixed, "back-button", true);
   template_effect(
     ($0) => set_custom_element_data(ha_top_app_bar_fixed, "narrow", $0),
@@ -20960,14 +27067,14 @@ function App($$anchor, $$props) {
     () => get(panel).selectedInstance?.overlaps || [],
     (overlap) => overlap.config_entry_id,
     ($$anchor2, overlap) => {
-      var p_1 = root_320();
+      var p_1 = root_321();
       var text_4 = only_child(p_1);
       template_effect(
         ($0, $1, $2) =>
           set_text(
             text_4,
             `${$0 ?? ""}
-        ${get(overlap).name ?? ""}: ${$1 ?? ""}. ${$2 ?? ""}`,
+          ${get(overlap).name ?? ""}: ${$1 ?? ""}. ${$2 ?? ""}`,
           ),
         [
           () => get(t)("shared_devices_with"),
@@ -20980,9 +27087,43 @@ function App($$anchor, $$props) {
   );
   var node_3 = sibling(node_2, 2);
   toolbar(node_3);
-  var div_1 = sibling(node_3, 2);
-  var text_5 = only_child(div_1, true);
-  var nav = sibling(div_1, 2);
+  var div_2 = sibling(node_3, 2);
+  var text_5 = only_child(div_2, true);
+  var header = sibling(div_2, 2);
+  var node_4 = child(header);
+  {
+    var consequent_2 = ($$anchor2) => {
+      const instance2 = user_derived(() => get(panel).selectedInstance);
+      const status = user_derived(() => instanceStatus(get(instance2)));
+      var div_3 = root_414();
+      var h1 = child(div_3);
+      var text_6 = only_child(h1, true);
+      var node_5 = sibling(h1, 2);
+      Badge(node_5, {
+        appearance: "dot",
+        get variant() {
+          return get(status).variant;
+        },
+        children: ($$anchor3, $$slotProps) => {
+          next();
+          var text_7 = text();
+          template_effect(
+            ($0) => set_text(text_7, $0),
+            [() => get(t)(get(status).label)],
+          );
+          append($$anchor3, text_7);
+        },
+        $$slots: { default: true },
+      });
+      reset(div_3);
+      template_effect(() => set_text(text_6, get(instance2).name));
+      append($$anchor2, div_3);
+    };
+    if_block(node_4, ($$render) => {
+      if (get(panel).selectedInstance) $$render(consequent_2);
+    });
+  }
+  var nav = sibling(node_4, 2);
   each(
     nav,
     21,
@@ -20992,9 +27133,9 @@ function App($$anchor, $$props) {
       var $$array = user_derived(() => to_array(get($$item), 2));
       let id = () => get($$array)[0];
       let label2 = () => get($$array)[1];
-      var button_2 = root30();
+      var button_2 = root34();
       let classes;
-      var text_6 = only_child(button_2, true);
+      var text_8 = only_child(button_2, true);
       template_effect(
         ($0, $1) => {
           set_attribute2(button_2, "data-tab", id());
@@ -21010,7 +27151,7 @@ function App($$anchor, $$props) {
           classes = set_class(button_2, 1, "", null, classes, {
             "tab-warning": $0,
           });
-          set_text(text_6, $1);
+          set_text(text_8, $1);
         },
         [() => get(issueTabs).has(id()), () => get(t)(label2())],
       );
@@ -21019,27 +27160,28 @@ function App($$anchor, $$props) {
     },
   );
   reset(nav);
-  var div_2 = sibling(nav, 2);
-  var node_4 = child(div_2);
+  reset(header);
+  var div_4 = sibling(header, 2);
+  var node_6 = child(div_4);
   {
-    var consequent_2 = ($$anchor2) => {
-      var button_3 = root_414();
-      var text_7 = only_child(button_3, true);
+    var consequent_3 = ($$anchor2) => {
+      var button_3 = root_510();
+      var text_9 = only_child(button_3, true);
       template_effect(
-        ($0) => set_text(text_7, $0),
+        ($0) => set_text(text_9, $0),
         [() => get(t)("back_to_steps")],
       );
       delegated("click", button_3, () => get(panel).navigate("steps"));
       append($$anchor2, button_3);
     };
-    if_block(node_4, ($$render) => {
-      if (!get(primary)) $$render(consequent_2);
+    if_block(node_6, ($$render) => {
+      if (!get(primary)) $$render(consequent_3);
     });
   }
-  reset(div_2);
-  var div_3 = sibling(div_2, 2);
+  reset(div_4);
+  var div_5 = sibling(div_4, 2);
   each(
-    div_3,
+    div_5,
     20,
     () => get(issues),
     (issue) => issue,
@@ -21051,26 +27193,26 @@ function App($$anchor, $$props) {
       );
     },
   );
-  reset(div_3);
-  var div_4 = sibling(div_3, 2);
-  var node_5 = child(div_4);
+  reset(div_5);
+  var div_6 = sibling(div_5, 2);
+  var node_7 = child(div_6);
   key(
-    node_5,
+    node_7,
     () => `${get(panel).selectedEntry}:${get(panel).tab}`,
     ($$anchor2) => {
       var fragment_3 = comment();
-      var node_6 = first_child(fragment_3);
+      var node_8 = first_child(fragment_3);
       {
         const failed = ($$anchor3, error = noop) => {
-          var fragment_4 = root_59();
+          var fragment_4 = root_69();
           var p_2 = first_child(fragment_4);
-          var text_8 = only_child(p_2, true);
+          var text_10 = only_child(p_2, true);
           var p_3 = sibling(p_2, 2);
-          var text_9 = only_child(p_3, true);
+          var text_11 = only_child(p_3, true);
           template_effect(
             ($0, $1) => {
-              set_text(text_8, $0);
-              set_text(text_9, $1);
+              set_text(text_10, $0);
+              set_text(text_11, $1);
             },
             [
               () => get(t)(errorMessage(error())),
@@ -21079,15 +27221,15 @@ function App($$anchor, $$props) {
           );
           append($$anchor3, fragment_4);
         };
-        boundary(node_6, { failed }, ($$anchor3) => {
+        boundary(node_8, { failed }, ($$anchor3) => {
           var fragment_5 = comment();
-          var node_7 = first_child(fragment_5);
+          var node_9 = first_child(fragment_5);
           {
-            var consequent_3 = ($$anchor4) => {
-              var p_4 = root_69();
-              var text_10 = only_child(p_4, true);
+            var consequent_4 = ($$anchor4) => {
+              var p_4 = root_76();
+              var text_12 = only_child(p_4, true);
               template_effect(
-                ($0) => set_text(text_10, $0),
+                ($0) => set_text(text_12, $0),
                 [() => get(t)("waiting_for_home_assistant")],
               );
               append($$anchor4, p_4);
@@ -21095,11 +27237,11 @@ function App($$anchor, $$props) {
             var d = user_derived(
               () => !hasProgram(get(panel)) && get(panel).starting,
             );
-            var consequent_4 = ($$anchor4) => {
-              var p_5 = root_223();
-              var text_11 = only_child(p_5, true);
+            var consequent_5 = ($$anchor4) => {
+              var p_5 = root_225();
+              var text_13 = only_child(p_5, true);
               template_effect(
-                ($0) => set_text(text_11, $0),
+                ($0) => set_text(text_13, $0),
                 [() => get(t)("instance_unavailable_hint")],
               );
               append($$anchor4, p_5);
@@ -21110,13 +27252,13 @@ function App($$anchor, $$props) {
                 get(panel).selectedEntry &&
                 !get(panel).selectedInstance?.loaded,
             );
-            var consequent_5 = ($$anchor4) => {};
+            var consequent_6 = ($$anchor4) => {};
             var d_2 = user_derived(() => !hasProgram(get(panel)));
-            var consequent_6 = ($$anchor4) => {
-              var button_4 = root30();
-              var text_12 = only_child(button_4, true);
+            var consequent_7 = ($$anchor4) => {
+              var button_4 = root34();
+              var text_14 = only_child(button_4, true);
               template_effect(
-                ($0) => set_text(text_12, $0),
+                ($0) => set_text(text_14, $0),
                 [() => get(t)("settings")],
               );
               delegated("click", button_4, () =>
@@ -21124,7 +27266,7 @@ function App($$anchor, $$props) {
               );
               append($$anchor4, button_4);
             };
-            var consequent_7 = ($$anchor4) => {
+            var consequent_8 = ($$anchor4) => {
               StepEditor($$anchor4, {
                 get panel() {
                   return get(panel);
@@ -21134,7 +27276,7 @@ function App($$anchor, $$props) {
                 },
               });
             };
-            var consequent_8 = ($$anchor4) => {
+            var consequent_9 = ($$anchor4) => {
               RandomEventEditor($$anchor4, {
                 get panel() {
                   return get(panel);
@@ -21144,7 +27286,7 @@ function App($$anchor, $$props) {
                 },
               });
             };
-            var consequent_9 = ($$anchor4) => {
+            var consequent_10 = ($$anchor4) => {
               StepsView($$anchor4, {
                 get panel() {
                   return get(panel);
@@ -21154,7 +27296,7 @@ function App($$anchor, $$props) {
                 },
               });
             };
-            var consequent_10 = ($$anchor4) => {
+            var consequent_11 = ($$anchor4) => {
               SettingsView($$anchor4, {
                 get panel() {
                   return get(panel);
@@ -21164,7 +27306,7 @@ function App($$anchor, $$props) {
                 },
               });
             };
-            var consequent_11 = ($$anchor4) => {
+            var consequent_12 = ($$anchor4) => {
               PreviewView($$anchor4, {
                 get panel() {
                   return get(panel);
@@ -21174,23 +27316,23 @@ function App($$anchor, $$props) {
                 },
               });
             };
-            if_block(node_7, ($$render) => {
-              if (get(d)) $$render(consequent_3);
-              else if (get(d_1)) $$render(consequent_4, 1);
-              else if (get(d_2)) $$render(consequent_5, 2);
+            if_block(node_9, ($$render) => {
+              if (get(d)) $$render(consequent_4);
+              else if (get(d_1)) $$render(consequent_5, 1);
+              else if (get(d_2)) $$render(consequent_6, 2);
               else if (get(panel).recovering && get(panel).tab !== "settings")
-                $$render(consequent_6, 3);
+                $$render(consequent_7, 3);
               else if (get(panel).stepEditor && !get(panel).stepEditor.existing)
-                $$render(consequent_7, 4);
+                $$render(consequent_8, 4);
               else if (
                 get(panel).randomEditor &&
                 !get(panel).randomEditor.existing
               )
-                $$render(consequent_8, 5);
-              else if (get(panel).tab === "steps") $$render(consequent_9, 6);
+                $$render(consequent_9, 5);
+              else if (get(panel).tab === "steps") $$render(consequent_10, 6);
               else if (get(panel).tab === "settings")
-                $$render(consequent_10, 7);
-              else if (get(panel).tab === "preview") $$render(consequent_11, 8);
+                $$render(consequent_11, 7);
+              else if (get(panel).tab === "preview") $$render(consequent_12, 8);
             });
           }
           append($$anchor3, fragment_5);
@@ -21199,12 +27341,12 @@ function App($$anchor, $$props) {
       append($$anchor2, fragment_3);
     },
   );
-  reset(div_4);
+  reset(div_6);
   reset(main);
   reset(ha_top_app_bar_fixed);
-  var node_8 = sibling(ha_top_app_bar_fixed, 2);
+  var node_10 = sibling(ha_top_app_bar_fixed, 2);
   {
-    var consequent_12 = ($$anchor2) => {
+    var consequent_13 = ($$anchor2) => {
       UnsavedStepDialog($$anchor2, {
         get panel() {
           return get(panel);
@@ -21214,19 +27356,25 @@ function App($$anchor, $$props) {
     var d_3 = user_derived(
       () => get(panel).pendingStepExit && hasProgram(get(panel)),
     );
-    if_block(node_8, ($$render) => {
-      if (get(d_3)) $$render(consequent_12);
+    if_block(node_10, ($$render) => {
+      if (get(d_3)) $$render(consequent_13);
     });
   }
+  reset(div_1);
   template_effect(
     ($0) => {
-      set_attribute2(div_1, "hidden", !get(notices));
+      set_attribute2(
+        div_1,
+        "data-mode",
+        get(panel)._hass?.themes?.darkMode ? "dark" : "light",
+      );
+      set_attribute2(div_2, "hidden", !get(notices));
       set_text(text_5, get(notices));
       set_attribute2(nav, "aria-label", $0);
     },
     [() => get(t)("occupied")],
   );
-  append($$anchor, fragment_1);
+  append($$anchor, div_1);
   pop();
   $$cleanup();
 }
@@ -21337,10 +27485,11 @@ var PreviewController = class {
     if (result.plan && result.program) {
       this.panel.livePlan = result.plan;
       this.panel.liveProgram = result.program;
+      const session = result.session;
       this.panel.liveVisible =
-        !!result.session && (this.panel.liveRunning || result.session.paused);
-      if (this.panel.liveVisible) {
-        this.panel.previewDate = result.session.date;
+        !!session && (this.panel.liveRunning || session.paused);
+      if (session && this.panel.liveVisible) {
+        this.panel.previewDate = session.date;
       }
     }
     this.panel.flush();
@@ -21576,7 +27725,7 @@ function entityAvailability(states, programs) {
   return JSON.stringify(
     [...entities].sort().map((entity) => {
       const state2 = states?.[entity]?.state;
-      const availability = state2 == null ? "missing" : "available";
+      const availability = state2 === void 0 ? "missing" : "available";
       return [
         entity,
         state2 === "unknown" || state2 === "unavailable"
@@ -21685,6 +27834,20 @@ var PanelRecovery = class {
 };
 
 // custom_components/occupied/frontend/src/occupied-panel.ts
+function registerStyleProperties() {
+  const id = "occupied-style-properties";
+  if (document.getElementById(id)) {
+    return;
+  }
+  const properties2 = app_default.match(/@property\s+[\w-]+\s*\{[^}]*\}/g);
+  if (!properties2) {
+    return;
+  }
+  const style = document.createElement("style");
+  style.id = id;
+  style.textContent = properties2.join("\n");
+  document.head.append(style);
+}
 function isInstalledWarning(issue) {
   return (
     issue.severity === "warning" &&
@@ -21967,6 +28130,7 @@ var OccupiedPanel = class extends HTMLElement {
       this.recovery.connect(this._hass.connection);
     }
     if (!this.component) {
+      registerStyleProperties();
       const style = document.createElement("style");
       style.textContent = app_default;
       this.shadowRoot.append(style);
@@ -22471,7 +28635,8 @@ var OccupiedPanel = class extends HTMLElement {
     void this._load();
   }
   get recovering() {
-    return this.document?.recovery_yaml != null;
+    const recoveryYaml = this.document?.recovery_yaml;
+    return recoveryYaml !== null && recoveryYaml !== void 0;
   }
   notices() {
     const t = this.t;
@@ -22481,9 +28646,7 @@ var OccupiedPanel = class extends HTMLElement {
       this.runtimeSubscriptionError
         ? t("runtime_subscription_failed_hint")
         : "",
-      this.document?.recovery_yaml == null
-        ? ""
-        : t("stored_program_invalid_hint"),
+      this.recovering ? t("stored_program_invalid_hint") : "",
       this.document?.source === "file" &&
       this.document.configuration_source?.status === "error"
         ? t("managed_file_error")
@@ -22532,7 +28695,7 @@ var OccupiedPanel = class extends HTMLElement {
     if (path.length === 0) {
       this.draft = value;
     } else {
-      set(this.draft, path, value);
+      set(required(this.draft), path, value);
     }
     this.edited(rerender);
   }
@@ -22546,8 +28709,8 @@ var OccupiedPanel = class extends HTMLElement {
       this.flush();
     }
   }
-  fail(error) {
-    this.error = this.t(errorMessage(error));
+  fail(cause) {
+    this.error = this.t(errorMessage(cause));
     this.flush();
   }
   attempt(action2) {
@@ -22652,7 +28815,7 @@ var OccupiedPanel = class extends HTMLElement {
     }
     const field = this.randomEditor
       ? randomEditorField(path.slice(prefix.length), this.randomEditor.form)
-      : editorField(path.slice(prefix.length), this.stepEditor.form);
+      : editorField(path.slice(prefix.length), required(this.stepEditor).form);
     editor.errors[field] = issue.message;
     this.renderView();
     this.shadowRoot
@@ -22723,7 +28886,7 @@ var OccupiedPanel = class extends HTMLElement {
         if (this.randomEditor) {
           this.randomEditor.original = submittedForm;
         } else {
-          this.stepEditor.original = submittedForm;
+          required(this.stepEditor).original = submittedForm;
         }
         if (version !== this.version) {
           this.fail(this.t("saved_newer_edits_hint"));
@@ -22878,9 +29041,11 @@ var OccupiedPanel = class extends HTMLElement {
     if (this.yamlDirty || this.busy) {
       return;
     }
-    if (this.document?.recovery_yaml != null) {
-      this.yaml = this.yamlSaved = this.document.recovery_yaml;
-      this.yamlRevision = this.document.revision;
+    const current = this.document;
+    const recoveryYaml = current?.recovery_yaml;
+    if (current && recoveryYaml !== null && recoveryYaml !== void 0) {
+      this.yaml = this.yamlSaved = recoveryYaml;
+      this.yamlRevision = current.revision;
       this.flush();
       return;
     }
@@ -22907,12 +29072,12 @@ var OccupiedPanel = class extends HTMLElement {
     });
   }
 };
-function isRevisionConflict(error) {
+function isRevisionConflict(cause) {
   return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "revision_conflict"
+    isObject(cause) &&
+    cause !== null &&
+    "code" in cause &&
+    cause.code === "revision_conflict"
   );
 }
 function editorField(tail, form) {
@@ -22979,11 +29144,14 @@ function randomEditorField(tail, form) {
     return tail[1] === "max" ? "maxCount" : "minCount";
   }
   return (
-    {
-      min_duration: "minDuration",
-      max_duration: "maxDuration",
-      days: "days",
-    }[String(head2)] || "name"
+    lookup(
+      {
+        min_duration: "minDuration",
+        max_duration: "maxDuration",
+        days: "days",
+      },
+      String(head2),
+    ) || "name"
   );
 }
 if (!customElements.get("occupied-panel")) {

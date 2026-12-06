@@ -1,5 +1,5 @@
 // Generated from custom_components/occupied/frontend/src/lib/models/run-condition.ts by pnpm run build. Do not edit.
-import { durationSeconds } from "../utils/util.js";
+import { durationSeconds, required } from "../utils/util.js";
 export function runConditionForm(config) {
   return {
     enabled: !!config,
@@ -161,7 +161,7 @@ export function offEntityConflictIssues(program, t) {
   for (const entity of conflicts) {
     add(
       entity,
-      ["run_condition", "off_entities", indices.get(entity)],
+      ["run_condition", "off_entities", required(indices.get(entity))],
       "off_entity_setting_conflict",
     );
   }

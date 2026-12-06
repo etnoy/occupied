@@ -1,10 +1,12 @@
 // Generated from custom_components/occupied/frontend/src/lib/utils/random-explanation.ts by pnpm run build. Do not edit.
+import { lookup } from "./lookup.js";
 import { translator } from "../i18n/translations.js";
 import {
   durationLabel,
   durationSeconds,
   entityName,
   timingExplanation,
+  required,
 } from "./util.js";
 import { stepEntries } from "../models/step-model.js";
 import { randomEntries } from "../models/random-model.js";
@@ -175,7 +177,7 @@ export function randomExplanation(
     if (names.length === 0) {
       return "";
     }
-    const last = names.pop();
+    const last = required(names.pop());
     const entities =
       names.length > 0 ? `${names.join(", ")} ${t("and")} ${last}` : last;
     if (selected.kind === "scene") {
@@ -192,7 +194,7 @@ export function randomExplanation(
         "cover.stop_cover_tilt": "action_stop_tilt_summary",
         "cover.set_cover_tilt_position": "action_tilt_position_summary",
       };
-      const description = descriptions[selected.service];
+      const description = lookup(descriptions, selected.service);
       if (!description) {
         return "";
       }
