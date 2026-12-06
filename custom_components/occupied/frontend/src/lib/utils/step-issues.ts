@@ -3,7 +3,7 @@ import type { Issue, RandomEntry, StepEntry } from "../types.js";
 // Keep warnings without a visible card in the panel's general issue list.
 function warningEntryId(
   issue: Issue,
-  entries: Pick<StepEntry | RandomEntry, "id" | "path">[],
+  entries: Array<Pick<StepEntry | RandomEntry, "id" | "path">>,
 ): string | undefined {
   if (issue.severity !== "warning" && issue.code !== "off_entity_conflict") {
     return;
@@ -17,10 +17,10 @@ function warningEntryId(
   )?.id;
 }
 
-export function warningStepId(issue: Issue, entries: StepEntry[]) {
+export function warningStepId(issue: Issue, entries: Array<StepEntry>) {
   return warningEntryId(issue, entries);
 }
 
-export function warningRandomId(issue: Issue, entries: RandomEntry[]) {
+export function warningRandomId(issue: Issue, entries: Array<RandomEntry>) {
   return warningEntryId(issue, entries);
 }

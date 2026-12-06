@@ -7,6 +7,7 @@ import type { WebSocketMessage } from "@occupied/lib/types.js";
 import test from "node:test";
 import type { LoadedOccupiedPanel } from "@occupied/occupied-panel.js";
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
 import type {
   HomeAssistant,
   InstanceDocument,
@@ -31,7 +32,7 @@ import {
   deleteRandom,
 } from "@occupied/lib/controllers/random-editor-controller.js";
 
-const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+const settle = () => setImmediate();
 
 async function fixture(startupState?: string, reportedState = startupState) {
   const originalNow = Date.now;
@@ -108,11 +109,15 @@ async function fixture(startupState?: string, reportedState = startupState) {
     },
   });
 
-  for (const key of ["location", "history", "confirm", "dispatchEvent"]) {
-    // SAFETY: The keys are the window globals explicitly installed by this fixture.
+  for (const key of [
+    "location",
+    "history",
+    "confirm",
+    "dispatchEvent",
+  ] as const) {
     Object.defineProperty(globalThis, key, {
       configurable: true,
-      get: () => globalThis.window[key as keyof Window],
+      get: () => globalThis.window[key],
     });
   }
 
@@ -121,7 +126,7 @@ async function fixture(startupState?: string, reportedState = startupState) {
 
   const panel = new OccupiedPanel();
 
-  const instances: InstanceDocument[] = ["main", "guest"].map((id) => ({
+  const instances: Array<InstanceDocument> = ["main", "guest"].map((id) => ({
     config_entry_id: id,
     name: id,
     loaded: true,
@@ -153,7 +158,7 @@ async function fixture(startupState?: string, reportedState = startupState) {
 
   const subscriptions = new Map<string, (value: FixtureResponse) => void>();
 
-  const disposed: string[] = [];
+  const disposed: Array<string> = [];
   const connectionListeners = new Map<string, () => void>();
   const connectionCallbacks = new Map<string, Set<() => void>>();
 
@@ -164,7 +169,7 @@ async function fixture(startupState?: string, reportedState = startupState) {
       ((entry: string) => Promise<ProgramDocument>) | undefined,
     previewOverride: (() => Promise<PreviewResult>) | undefined;
 
-  const messages: WebSocketMessage[] = [];
+  const messages: Array<WebSocketMessage> = [];
 
   const preview: PreviewResult = {
     valid: true,
@@ -406,7 +411,7 @@ void test("GUI step deletion saves the removed step and adopts the authoritative
   const f = await deletionFixture();
 
   try {
-    const requests: WebSocketMessage[] = [];
+    const requests: Array<WebSocketMessage> = [];
     f.panel._hass.callWS = <T>(message: WebSocketMessage) => {
       requests.push(structuredClone(message));
 
@@ -662,7 +667,7 @@ for (const failedRequest of ["program", "catalog"]) {
 
 void test("in-flight controller discovery is shared across HA updates", async () => {
   const f = await fixture();
-  const replies: ((instances: InstanceDocument[]) => void)[] = [];
+  const replies: Array<(instances: Array<InstanceDocument>) => void> = [];
 
   try {
     const original = f.panel._hass.callWS.bind(f.panel._hass);
@@ -1523,7 +1528,7 @@ void test("discarding a preserved program requires confirmation and an explicit 
     assert.equal(f.confirmations, 1);
     assert.equal(f.messages.length, 0);
     assert.equal(f.panel.recovering, true);
-    const requests: WebSocketMessage[] = [];
+    const requests: Array<WebSocketMessage> = [];
     f.panel._hass.callWS = <T>(message: WebSocketMessage) => {
       requests.push(message);
 
@@ -1619,7 +1624,7 @@ void test("Save step validates and saves new and edited steps, then closes the e
   const f = await fixture();
 
   try {
-    const requests: WebSocketMessage[] = [];
+    const requests: Array<WebSocketMessage> = [];
     f.panel._hass.callWS = <T>(message: WebSocketMessage) => {
       requests.push(structuredClone(message));
 
@@ -1708,7 +1713,7 @@ void test("random creation, editing, and deletion use the guarded save flow", as
   const f = await fixture();
 
   try {
-    const requests: WebSocketMessage[] = [];
+    const requests: Array<WebSocketMessage> = [];
     f.panel._hass.callWS = <T>(message: WebSocketMessage) => {
       requests.push(structuredClone(message));
 
@@ -1772,7 +1777,7 @@ void test("random count ordering validates immediately when either bound changes
     editor.form.on.entities = ["light.a"];
     const context = createRandomEditorContext(f.panel);
     context.changed("on.entities");
-    const requests: string[] = [];
+    const requests: Array<string> = [];
     f.panel._hass.callWS = <T>(message: WebSocketMessage) => {
       requests.push(String(message.type));
 
@@ -1905,7 +1910,7 @@ void test("managed random edits stay in the draft and can be exported or removed
 
 async function yamlFixture() {
   const f = await fixture();
-  const requests: WebSocketMessage[] = [];
+  const requests: Array<WebSocketMessage> = [];
   const original = f.panel._hass.callWS.bind(f.panel._hass);
   f.panel._hass.callWS = <T>(message: WebSocketMessage) => {
     requests.push(structuredClone(message));
@@ -2237,14 +2242,13 @@ void test("direct action previews validate unsaved actions and surface execution
     startStep(f.panel);
     const form = f.panel.stepEditor!.form;
     const originalDraft = structuredClone(f.panel.draft);
-    const requests: WebSocketMessage[] = [];
+    const requests: Array<WebSocketMessage> = [];
 
-    let result: import("@occupied/lib/types.js").WebSocketResponses["action_preview"] =
-      {
-        valid: true,
-        calls: [],
-        outcomes: [{ status: "dispatched" }],
-      };
+    let result: WebSocketResponses["action_preview"] = {
+      valid: true,
+      calls: [],
+      outcomes: [{ status: "dispatched" }],
+    };
 
     const callWS = f.panel._hass.callWS;
     f.panel._hass.callWS = <T>(message: WebSocketMessage): Promise<T> => {

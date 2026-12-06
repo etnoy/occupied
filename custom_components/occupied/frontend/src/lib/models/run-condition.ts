@@ -8,15 +8,15 @@ import type {
   Path,
   Translate,
 } from "../types.js";
-import { durationSeconds } from "../utils/util.js";
+import { durationSeconds, required } from "../utils/util.js";
 
 export interface RunConditionForm {
   enabled: boolean;
   entityId: string;
-  states: string[];
+  states: Array<string>;
   enforceState: boolean;
   startDelay: string;
-  offEntities: string[];
+  offEntities: Array<string>;
 }
 
 export function runConditionForm(config?: RunCondition): RunConditionForm {
@@ -95,7 +95,7 @@ export function runConditionValue(
 
 export function runConditionStateOptions(
   entity: string,
-  states: string[],
+  states: Array<string>,
   current?: string,
 ) {
   return [
@@ -123,8 +123,8 @@ export function runConditionStateOptions(
 
 export function managedOffEntities(
   program: Program,
-  entities: string[],
-): string[] {
+  entities: Array<string>,
+): Array<string> {
   const managed = new Set<string>();
 
   const visit = (action: Action) => {
@@ -174,11 +174,11 @@ export function actionFormTargets(form: ActionForm): Action {
 export function offEntityConflictIssues(
   program: Program,
   t: Translate,
-): Issue[] {
+): Array<Issue> {
   const extras = program.run_condition?.off_entities ?? [];
   const indices = new Map(extras.map((entity, index) => [entity, index]));
   const conflicts = new Set<string>();
-  const issues: Issue[] = [];
+  const issues: Array<Issue> = [];
 
   const add = (entity: string, path: Path, key: string) => {
     issues.push({
@@ -225,7 +225,7 @@ export function offEntityConflictIssues(
   for (const entity of conflicts) {
     add(
       entity,
-      ["run_condition", "off_entities", indices.get(entity)!],
+      ["run_condition", "off_entities", required(indices.get(entity))],
       "off_entity_setting_conflict",
     );
   }

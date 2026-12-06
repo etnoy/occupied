@@ -7,7 +7,6 @@ import type {
   ActionEditorContext,
   TimingEditorContext,
   StepEditor,
-  FieldErrors,
 } from "../types.js";
 import { copy, randomReferences } from "../models/model.js";
 import {
@@ -18,6 +17,8 @@ import {
 } from "../models/random-model.js";
 import { focusEditor } from "./step-editor-controller.js";
 import { setActionEntities } from "../utils/entity-settings.js";
+import { isBoolean } from "../utils/value-guards.js";
+import { required } from "../utils/util.js";
 
 export function openRandom(panel: LoadedOccupiedPanel, entry?: RandomEntry) {
   if (panel.busy) {
@@ -50,7 +51,7 @@ export function openRandom(panel: LoadedOccupiedPanel, entry?: RandomEntry) {
 }
 
 export function createRandomEditorContext(panel: LoadedOccupiedPanel) {
-  const editor = panel.randomEditor!,
+  const editor = required(panel.randomEditor),
     form = editor.form,
     t = panel.t;
 
@@ -108,12 +109,11 @@ export function createRandomEditorContext(panel: LoadedOccupiedPanel) {
     new Proxy(editor, {
       get(target, key) {
         if (key === "errors") {
-          // SAFETY: Filtering and stripping the timing prefix retains only field names and their validation messages.
-          return Object.fromEntries(
+          return Object.fromEntries<string>(
             Object.entries(target.errors)
               .filter(([field]) => field.startsWith(prefix))
               .map(([field, message]) => [field.slice(prefix.length), message]),
-          ) as FieldErrors;
+          );
         }
 
         // SAFETY: The proxy forwards property keys to its original typed target without changing their values.
@@ -123,7 +123,7 @@ export function createRandomEditorContext(panel: LoadedOccupiedPanel) {
       },
       set(target, key, value) {
         if (options && (key === "showEndTime" || key === "showEndOffset")) {
-          options[key] = value;
+          options[key] = isBoolean(value) ? value : undefined;
 
           return true;
         }

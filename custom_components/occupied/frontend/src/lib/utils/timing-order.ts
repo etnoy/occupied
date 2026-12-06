@@ -40,8 +40,8 @@ function clockMinutes(value?: string): number | undefined {
 }
 
 export function timingOrder(
-  entries: TimedEntry[],
-  sources: Pick<TimeSource, "value" | "today_time">[] = [],
+  entries: Array<TimedEntry>,
+  sources: Array<Pick<TimeSource, "value" | "today_time">> = [],
 ) {
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
 

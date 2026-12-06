@@ -23,7 +23,7 @@ export function focusEditor(panel, key) {
   target?.focus();
 }
 export function createStepEditorContext(panel) {
-  const editor = panel.stepEditor,
+  const editor = required(panel.stepEditor),
     form = editor.form,
     time = form.timing,
     t = panel.t,

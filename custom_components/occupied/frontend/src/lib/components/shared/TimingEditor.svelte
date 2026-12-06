@@ -34,7 +34,7 @@
     rangeEdge?: "start" | "end";
     showExplanation?: boolean;
     explanationSubject?: "runs" | "window_starts" | "window_ends";
-    modes?: [string, string][];
+    modes?: Array<[string, string]>;
   } = $props();
 
   let { editor, form, time, t, refresh, changed } = $derived(context);

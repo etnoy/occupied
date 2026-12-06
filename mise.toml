@@ -1,6 +1,6 @@
 [tools]
 python = "3.14.8"
-node = "24.22.1"
+node = "26.14.0"
 pnpm = "11.25.0"
 
 [env]

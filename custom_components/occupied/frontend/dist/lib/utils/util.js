@@ -23,7 +23,7 @@ export function isValueChangedEvent(event) {
   );
 }
 export function required(value) {
-  if (value == null) {
+  if (value === null || value === undefined) {
     throw new Error("Required editor element or value is missing");
   }
   return value;
@@ -66,7 +66,7 @@ function minutes(value) {
   }
   const total = [...text.matchAll(/(\d+(?:\.\d+)?)([hms])/g)].reduce(
     (n, [, amount, unit]) =>
-      n + Number(amount) * lookup({ h: 60, m: 1, s: 1 / 60 }, unit),
+      n + Number(amount) * required(lookup({ h: 60, m: 1, s: 1 / 60 }, unit)),
     0,
   );
   return text.startsWith("-") ? -total : total;
@@ -201,7 +201,7 @@ function scheduleDaySuffix(selected, t) {
     sun: "sundays",
   };
   const dayNames = selected.map((day) => t(lookup(weekdayNames, day) || day));
-  const lastDay = dayNames.pop();
+  const lastDay = required(dayNames.pop());
   const dayList =
     dayNames.length > 0
       ? `${dayNames.join(", ")}${dayNames.length > 1 ? "," : ""} ${t("and")} ${lastDay}`

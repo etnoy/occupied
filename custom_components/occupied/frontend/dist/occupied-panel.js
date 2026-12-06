@@ -11,8 +11,14 @@ function isString(value) {
 function isNumber(value) {
   return typeof value === "number";
 }
+function isBoolean(value) {
+  return typeof value === "boolean";
+}
 function isObject(value) {
   return value !== null && typeof value === "object";
+}
+function isJsonObject(value) {
+  return isObject(value) && !Array.isArray(value);
 }
 function isFunction(value) {
   return typeof value === "function";
@@ -53,9 +59,8 @@ function formatPreviewDate(value, today, locale, t) {
     0: "today",
     1: "tomorrow",
   };
-  const relativeLabel = lookup(relativeLabels, daysFromToday)
-    ? t(lookup(relativeLabels, daysFromToday))
-    : void 0;
+  const relativeKey = lookup(relativeLabels, daysFromToday);
+  const relativeLabel = relativeKey ? t(relativeKey) : void 0;
   const dateLabel = formatScheduleDate(value, locale);
   return relativeLabel ? `${relativeLabel} \xB7 ${dateLabel}` : dateLabel;
 }
@@ -1294,14 +1299,14 @@ function translator(language) {
 var copy = (value) => structuredClone(value);
 var days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 function set(object, path, value) {
-  if (path.length === 0) {
-    throw new Error("Cannot set an empty path");
-  }
   let parent = object;
   for (const [i, key2] of path.slice(0, -1).entries()) {
     parent = parent[key2] ??= isNumber(path[i + 1]) ? [] : {};
   }
   const last = path.at(-1);
+  if (last === void 0) {
+    throw new Error("Cannot set an empty path");
+  }
   if (value === void 0) {
     delete parent[last];
   } else {
@@ -1413,7 +1418,7 @@ function isValueChangedEvent(event2) {
   );
 }
 function required(value) {
-  if (value == null) {
+  if (value === null || value === void 0) {
     throw new Error("Required editor element or value is missing");
   }
   return value;
@@ -1456,7 +1461,7 @@ function minutes(value) {
   }
   const total = [...text2.matchAll(/(\d+(?:\.\d+)?)([hms])/g)].reduce(
     (n, [, amount, unit]) =>
-      n + Number(amount) * lookup({ h: 60, m: 1, s: 1 / 60 }, unit),
+      n + Number(amount) * required(lookup({ h: 60, m: 1, s: 1 / 60 }, unit)),
     0,
   );
   return text2.startsWith("-") ? -total : total;
@@ -1587,7 +1592,7 @@ function scheduleDaySuffix(selected, t) {
     sun: "sundays",
   };
   const dayNames = selected.map((day) => t(lookup(weekdayNames, day) || day));
-  const lastDay = dayNames.pop();
+  const lastDay = required(dayNames.pop());
   const dayList =
     dayNames.length > 0
       ? `${dayNames.join(", ")}${dayNames.length > 1 ? "," : ""} ${t("and")} ${lastDay}`
@@ -1925,7 +1930,7 @@ function offEntityConflictIssues(program, t) {
   for (const entity of conflicts) {
     add(
       entity,
-      ["run_condition", "off_entities", indices.get(entity)],
+      ["run_condition", "off_entities", required(indices.get(entity))],
       "off_entity_setting_conflict",
     );
   }
@@ -13879,6 +13884,13 @@ var actionLabels = {
   "scene.turn_on": "activate_scene",
   ...Object.fromEntries(coverActions),
 };
+function serviceData(text2) {
+  const data = JSON.parse(text2);
+  if (!isJsonObject(data)) {
+    throw new TypeError("Expected service data to be a JSON object");
+  }
+  return data;
+}
 function stepDisplayName(step, catalog, t) {
   const action2 = editableEntityMapping(step)?.action || step.action || "";
   const label2 =
@@ -14143,10 +14155,7 @@ function actionErrors(form) {
     }
   } else if (form.kind === "scene" || form.kind === "service") {
     try {
-      const data = JSON.parse(form.data);
-      if (!data || Array.isArray(data) || !isObject(data)) {
-        throw new TypeError("Expected service data to be a JSON object");
-      }
+      serviceData(form.data);
     } catch {
       errors.data = "service_data_error";
     }
@@ -14358,7 +14367,7 @@ function buildAction(form) {
       "switch.turn_off",
     ].includes(action2) &&
       form.stagger && { stagger: copy(form.stagger) }),
-    ...(form.kind !== "entities" && { data: JSON.parse(form.data) }),
+    ...(form.kind !== "entities" && { data: serviceData(form.data) }),
   };
 }
 function dependentNames(program, id) {
@@ -14601,7 +14610,7 @@ function focusEditor(panel, key2) {
   target?.focus();
 }
 function createStepEditorContext(panel) {
-  const editor = panel.stepEditor,
+  const editor = required(panel.stepEditor),
     form = editor.form,
     time = form.timing,
     t = panel.t,
@@ -15868,7 +15877,7 @@ function EditorField($$anchor, $$props) {
     }
     $$props.update(String(control.value ?? ""));
     get(changed)($$props.key);
-    if (control instanceof HTMLSelectElement) {
+    if (!get(nativeTime) && options().choices) {
       control.value = String($$props.value);
     }
     if (options().render) {
@@ -16294,7 +16303,7 @@ var root8 = from_html(`<!> <!>`, 1);
 function TimingBoundaryEditor($$anchor, $$props) {
   push($$props, true);
   let boundary2 = user_derived(
-    () => new Proxy($$props.context.time[$$props.modifier], {}),
+    () => new Proxy(required($$props.context.time[$$props.modifier]), {}),
   );
   let fields = user_derived(() => ({
     editor: {
@@ -17196,7 +17205,7 @@ function EntityRow($$anchor, $$props) {
   let unresolved = user_derived(() => {
     void $$props.context;
     const state2 = $$props.panel._hass.states?.[$$props.entity]?.state;
-    return state2 == null || state2 === "unknown" || state2 === "unavailable";
+    return [void 0, "unknown", "unavailable"].includes(state2);
   });
   let conflict = user_derived(() => {
     void $$props.context;
@@ -18026,9 +18035,11 @@ function serviceOptions(catalog, entities, current = "") {
 }
 function serviceExample(description) {
   return Object.fromEntries(
-    Object.entries(description?.fields || {})
-      .filter(([, field]) => field.required && field.example !== void 0)
-      .map(([key2, field]) => [key2, structuredClone(field.example)]),
+    Object.entries(description?.fields || {}).flatMap(([key2, field]) =>
+      field.required && field.example !== void 0
+        ? [[key2, structuredClone(field.example)]]
+        : [],
+    ),
   );
 }
 function emptyServiceData(data) {
@@ -20808,7 +20819,7 @@ function openRandom(panel, entry) {
   }
 }
 function createRandomEditorContext(panel) {
-  const editor = panel.randomEditor,
+  const editor = required(panel.randomEditor),
     form = editor.form,
     t = panel.t;
   const epoch = panel.epoch;
@@ -20862,7 +20873,7 @@ function createRandomEditorContext(panel) {
       },
       set(target, key2, value) {
         if (options && (key2 === "showEndTime" || key2 === "showEndOffset")) {
-          options[key2] = value;
+          options[key2] = isBoolean(value) ? value : void 0;
           return true;
         }
         return Reflect.set(target, key2, value);
@@ -22265,7 +22276,7 @@ function randomExplanation(
     if (names.length === 0) {
       return "";
     }
-    const last = names.pop();
+    const last = required(names.pop());
     const entities =
       names.length > 0 ? `${names.join(", ")} ${t("and")} ${last}` : last;
     if (selected.kind === "scene") {
@@ -24831,7 +24842,7 @@ function previewTimelineData(
         .filter(Boolean)
         .join(" \xB7 ");
     });
-    row.markers.push({
+    (row.markers ??= []).push({
       time: Date.parse(event2.time),
       description: [
         row.name,
@@ -24939,7 +24950,7 @@ function previewStateHistory(plan, program, names = {}, t = translator()) {
         state2 = parts.length > 0 ? JSON.stringify(target) : "unknown";
         localized = parts.length > 0 ? parts.join(" \xB7 ") : label2("unknown");
       }
-      const previous = history2.data.at(-1);
+      const previous = required(history2.data.at(-1));
       if (at >= end) {
         if (previous.state !== state2) {
           previous.end_time = at;
@@ -24988,7 +24999,7 @@ function eventDetails(event2, label2, timezone, t, locale, entityNames = {}) {
     ...Object.fromEntries(coverActions),
   };
   const service = event2.action.action;
-  const shortService = service.split(".").at(-1);
+  const shortService = service.slice(service.lastIndexOf(".") + 1);
   const actionLabel =
     lookup(actionLabels2, service) || lookup(actionLabels2, shortService);
   let action2 = actionLabel ? t(actionLabel) : service;
@@ -25042,7 +25053,6 @@ function groupPreviewEvents(events) {
     if (!group) {
       group = { key: key2, event: event2, actions: [] };
       groups.set(key2, group);
-      actionKeys.set(key2, /* @__PURE__ */ new Map());
     }
     const service = /^(?:light|switch|homeassistant)\.turn_(on|off)$/.test(
       event2.action.action,
@@ -25056,7 +25066,11 @@ function groupPreviewEvents(events) {
       ),
       !!event2.superseded,
     ]);
-    const keys = actionKeys.get(key2);
+    let keys = actionKeys.get(key2);
+    if (!keys) {
+      keys = /* @__PURE__ */ new Map();
+      actionKeys.set(key2, keys);
+    }
     let index2 = keys.get(actionKey);
     if (index2 === void 0) {
       index2 = group.actions.length;
@@ -27471,10 +27485,11 @@ var PreviewController = class {
     if (result.plan && result.program) {
       this.panel.livePlan = result.plan;
       this.panel.liveProgram = result.program;
+      const session = result.session;
       this.panel.liveVisible =
-        !!result.session && (this.panel.liveRunning || result.session.paused);
-      if (this.panel.liveVisible) {
-        this.panel.previewDate = result.session.date;
+        !!session && (this.panel.liveRunning || session.paused);
+      if (session && this.panel.liveVisible) {
+        this.panel.previewDate = session.date;
       }
     }
     this.panel.flush();
@@ -27710,7 +27725,7 @@ function entityAvailability(states, programs) {
   return JSON.stringify(
     [...entities].sort().map((entity) => {
       const state2 = states?.[entity]?.state;
-      const availability = state2 == null ? "missing" : "available";
+      const availability = state2 === void 0 ? "missing" : "available";
       return [
         entity,
         state2 === "unknown" || state2 === "unavailable"
@@ -28620,7 +28635,8 @@ var OccupiedPanel = class extends HTMLElement {
     void this._load();
   }
   get recovering() {
-    return this.document?.recovery_yaml != null;
+    const recoveryYaml = this.document?.recovery_yaml;
+    return recoveryYaml !== null && recoveryYaml !== void 0;
   }
   notices() {
     const t = this.t;
@@ -28630,9 +28646,7 @@ var OccupiedPanel = class extends HTMLElement {
       this.runtimeSubscriptionError
         ? t("runtime_subscription_failed_hint")
         : "",
-      this.document?.recovery_yaml == null
-        ? ""
-        : t("stored_program_invalid_hint"),
+      this.recovering ? t("stored_program_invalid_hint") : "",
       this.document?.source === "file" &&
       this.document.configuration_source?.status === "error"
         ? t("managed_file_error")
@@ -28681,7 +28695,7 @@ var OccupiedPanel = class extends HTMLElement {
     if (path.length === 0) {
       this.draft = value;
     } else {
-      set(this.draft, path, value);
+      set(required(this.draft), path, value);
     }
     this.edited(rerender);
   }
@@ -28801,7 +28815,7 @@ var OccupiedPanel = class extends HTMLElement {
     }
     const field = this.randomEditor
       ? randomEditorField(path.slice(prefix.length), this.randomEditor.form)
-      : editorField(path.slice(prefix.length), this.stepEditor.form);
+      : editorField(path.slice(prefix.length), required(this.stepEditor).form);
     editor.errors[field] = issue.message;
     this.renderView();
     this.shadowRoot
@@ -28872,7 +28886,7 @@ var OccupiedPanel = class extends HTMLElement {
         if (this.randomEditor) {
           this.randomEditor.original = submittedForm;
         } else {
-          this.stepEditor.original = submittedForm;
+          required(this.stepEditor).original = submittedForm;
         }
         if (version !== this.version) {
           this.fail(this.t("saved_newer_edits_hint"));
@@ -29027,9 +29041,11 @@ var OccupiedPanel = class extends HTMLElement {
     if (this.yamlDirty || this.busy) {
       return;
     }
-    if (this.document?.recovery_yaml != null) {
-      this.yaml = this.yamlSaved = this.document.recovery_yaml;
-      this.yamlRevision = this.document.revision;
+    const current = this.document;
+    const recoveryYaml = current?.recovery_yaml;
+    if (current && recoveryYaml !== null && recoveryYaml !== void 0) {
+      this.yaml = this.yamlSaved = recoveryYaml;
+      this.yamlRevision = current.revision;
       this.flush();
       return;
     }

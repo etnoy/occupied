@@ -24,24 +24,27 @@ void test("now marker follows the clock and native regeneration, clips to the vi
 
   interface Marker {
     id: string;
-    data?: number[][];
+    data?: Array<Array<number>>;
     renderItem?: (
       params: {
         coordSys: { x: number; y: number; width: number; height: number };
       },
-      api: { coord(value: number[]): number[]; value(index: number): number },
+      api: {
+        coord(value: Array<number>): Array<number>;
+        value(index: number): number;
+      },
     ) => {
       type: string;
-      children: {
-        style: { text?: string; stroke?: string; lineDash?: number[] };
-      }[];
+      children: Array<{
+        style: { text?: string; stroke?: string; lineDash?: Array<number> };
+      }>;
     };
   }
 
   // SAFETY: The fixture defines marker series with the renderItem contract exercised below.
   const chart = {
     isConnected: true,
-    _chartData: [{ id: "light.a" }] as Marker[],
+    _chartData: [{ id: "light.a" }] as Array<Marker>,
     _generateData() {
       chart._chartData = [{ id: "light.a" }];
     },
@@ -52,13 +55,13 @@ void test("now marker follows the clock and native regeneration, clips to the vi
   const action = timelineNow(chart, "Now")!;
 
   assert.equal(chart._chartData.length, 2);
-  assert.deepEqual(chart._chartData[1]!.data, [[1000]]);
+  assert.deepEqual(chart._chartData[1].data, [[1000]]);
   context.mock.timers.tick(30_000);
-  assert.deepEqual(chart._chartData[1]!.data, [[31_000]]);
+  assert.deepEqual(chart._chartData[1].data, [[31_000]]);
   chart._generateData();
   assert.equal(chart._chartData.length, 2);
   action.update("Nu");
-  const render = chart._chartData[1]!.renderItem!;
+  const render = chart._chartData[1].renderItem!;
   const params = { coordSys: { x: 100, y: 10, width: 400, height: 90 } };
   const api = { coord: () => [300, 0], value: () => 31_000 };
   assert.equal(render(params, api)?.children[1]?.style.text, "Nu");
@@ -70,14 +73,14 @@ void test("now marker follows the clock and native regeneration, clips to the vi
     type: "group",
     children: [],
   });
-  const positions: ({ x: number; alignRight: boolean } | null)[] = [];
+  const positions: Array<{ x: number; alignRight: boolean } | null> = [];
   action.update({
     label: "Now",
     onNowPosition: (position) => {
       positions.push(position);
     },
   });
-  const positionedRender = chart._chartData[1]!.renderItem!;
+  const positionedRender = chart._chartData[1].renderItem!;
   assert.equal(positionedRender(params, api)?.children[1]?.style.text, "");
   assert.deepEqual(positions.at(-1), { x: 300, alignRight: false });
   positionedRender(params, { ...api, coord: () => [490, 0] });
@@ -126,9 +129,9 @@ void test("now marker follows the clock and native regeneration, clips to the vi
   const hoveredTime = "2026-10-16T18:03:04Z";
   action.update({ label: "Now", eventTime: hoveredTime });
   assert.equal(chart._chartData.length, 3);
-  assert.equal(chart._chartData[2]!.id, "occupied-event");
-  assert.deepEqual(chart._chartData[2]!.data, [[Date.parse(hoveredTime)]]);
-  const hoverRender = chart._chartData[2]!.renderItem!;
+  assert.equal(chart._chartData[2].id, "occupied-event");
+  assert.deepEqual(chart._chartData[2].data, [[Date.parse(hoveredTime)]]);
+  const hoverRender = chart._chartData[2].renderItem!;
   assert.equal(hoverRender(params, api)?.children[0]?.style.stroke, "#123456");
   assert.deepEqual(hoverRender(params, api)?.children[0]?.style.lineDash, []);
   assert.deepEqual(hoverRender(params, { ...api, coord: () => [501, 0] }), {
@@ -138,12 +141,12 @@ void test("now marker follows the clock and native regeneration, clips to the vi
   chart._generateData();
   assert.equal(chart._chartData.length, 3);
   action.update({ label: "Now", eventTime: "2026-10-16T23:00:00Z" });
-  assert.deepEqual(chart._chartData[2]!.data, [
+  assert.deepEqual(chart._chartData[2].data, [
     [Date.parse("2026-10-16T23:00:00Z")],
   ]);
   action.update({ label: "Now", eventTime: null });
   assert.equal(chart._chartData.length, 2);
-  assert.equal(chart._chartData[1]!.id, "occupied-now");
+  assert.equal(chart._chartData[1].id, "occupied-now");
   action.update({ label: "Now", eventTime: "invalid" });
   assert.equal(chart._chartData.length, 2);
   action.update({ label: "Now", eventTime: hoveredTime });

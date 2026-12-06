@@ -24,7 +24,7 @@
 
   let dialog: HTMLDialogElement;
 
-  const presets: [string, string[]][] = [
+  const presets: Array<[string, Array<string>]> = [
     ["every_day_label", days],
     ["weekdays", days.slice(0, 5)],
     ["weekends", days.slice(5)],

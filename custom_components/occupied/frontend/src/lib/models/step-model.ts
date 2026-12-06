@@ -1,5 +1,5 @@
 import { lookup } from "../utils/lookup.js";
-import { isString, isObject } from "../utils/value-guards.js";
+import { isString, isJsonObject } from "../utils/value-guards.js";
 import { remoteErrors } from "../utils/remote.js";
 import { en, translator } from "../i18n/translations.js";
 import type {
@@ -15,6 +15,7 @@ import type {
   Translate,
   Action,
   ActionForm,
+  JsonValue,
 } from "../types.js";
 import {
   durationSeconds,
@@ -44,7 +45,7 @@ import {
 } from "../utils/entity-settings.js";
 import { staggerPeriodError } from "../utils/stagger.js";
 
-const sorted = (values: string[]) => [...new Set(values)].sort();
+const sorted = (values: Array<string>) => [...new Set(values)].sort();
 
 const actionLabels = {
   turn_on: "turn_on",
@@ -52,6 +53,19 @@ const actionLabels = {
   "scene.turn_on": "activate_scene",
   ...Object.fromEntries(coverActions),
 };
+
+/**
+Parses a service or scene step's data field, which must be a JSON object.
+*/
+function serviceData(text: string): Record<string, JsonValue> {
+  const data: unknown = JSON.parse(text);
+
+  if (!isJsonObject(data)) {
+    throw new TypeError("Expected service data to be a JSON object");
+  }
+
+  return data;
+}
 
 function stepDisplayName(
   step: Action,
@@ -72,7 +86,7 @@ export function stepEntries(
   program: Program,
   catalog?: Pick<Catalog, "entities">,
   t: Translate = translator(),
-): StepEntry[] {
+): Array<StepEntry> {
   return Object.entries(program.steps || {}).map(([id, step]) => ({
     ...step,
     id,
@@ -97,7 +111,7 @@ export function timeSourceChoices(
   catalog: Partial<Catalog> = {},
   t: Translate = translator(),
   randomId?: string,
-): TimeSource[] {
+): Array<TimeSource> {
   const allowed = new Set(parentSteps(program, id).map((step) => step.id));
 
   return [
@@ -372,11 +386,7 @@ export function actionErrors(form: ActionForm): FieldErrors {
     }
   } else if (form.kind === "scene" || form.kind === "service") {
     try {
-      const data = JSON.parse(form.data);
-
-      if (!data || Array.isArray(data) || !isObject(data)) {
-        throw new TypeError("Expected service data to be a JSON object");
-      }
+      serviceData(form.data);
     } catch {
       errors.data = "service_data_error";
     }
@@ -634,7 +644,7 @@ export function buildAction(form: ActionForm): Action {
       "switch.turn_off",
     ].includes(action) &&
       form.stagger && { stagger: copy(form.stagger) }),
-    ...(form.kind !== "entities" && { data: JSON.parse(form.data) }),
+    ...(form.kind !== "entities" && { data: serviceData(form.data) }),
   };
 }
 

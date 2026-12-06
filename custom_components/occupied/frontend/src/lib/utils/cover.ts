@@ -1,7 +1,7 @@
 import { isNumber } from "./value-guards.js";
 import type { Action, JsonValue } from "../types.js";
 
-export const coverActions: [string, string][] = [
+export const coverActions: Array<[string, string]> = [
   ["cover.open_cover", "open_cover"],
   ["cover.close_cover", "close_cover"],
   ["cover.stop_cover", "stop_cover"],

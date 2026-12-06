@@ -1,6 +1,7 @@
 import type { Action, TimingForm, Translate } from "../types.js";
 import { editableEntityMapping } from "./entity-settings.js";
-import { formatClock, type HomeAssistantLocale } from "./time-format.js";
+import { formatClock } from "./time-format.js";
+import type { HomeAssistantLocale } from "./time-format.js";
 import { durationSeconds } from "./util.js";
 
 /**
@@ -25,7 +26,7 @@ function compactOffset(value: string | number | undefined, signed: boolean) {
   }
 
   let remaining = Math.round(Math.abs(seconds));
-  const parts: string[] = [];
+  const parts: Array<string> = [];
 
   for (const [size, unit] of [
     [3600, "h"],

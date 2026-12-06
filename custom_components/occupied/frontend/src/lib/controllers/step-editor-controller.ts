@@ -32,7 +32,7 @@ export function focusEditor(panel: OccupiedPanel, key?: string) {
 }
 
 export function createStepEditorContext(panel: LoadedOccupiedPanel) {
-  const editor = panel.stepEditor!,
+  const editor = required(panel.stepEditor),
     form = editor.form,
     time = form.timing,
     t = panel.t,
