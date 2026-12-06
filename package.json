@@ -19,33 +19,33 @@
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.2.0",
     "@eslint/js": "10.0.1",
-    "@oxlint/plugins": "1.94.0",
-    "@playwright/test": "1.64.1",
+    "@oxlint/plugins": "1.96.0",
+    "@playwright/test": "1.65.2",
     "@stylistic/eslint-plugin": "5.10.0",
     "@tailwindcss/node": "4.3.5",
     "@tailwindcss/oxide": "4.3.5",
-    "@types/node": "24.19.2",
+    "@types/node": "24.19.4",
     "esbuild": "0.28.2",
-    "eslint": "10.12.0",
-    "eslint-config-prettier": "10.1.8",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
     "eslint-plugin-prettier": "5.5.7",
-    "eslint-plugin-svelte": "3.23.1",
+    "eslint-plugin-svelte": "3.24.1",
     "eslint-plugin-unicorn": "78.0.0",
-    "globals": "17.13.0",
-    "oxlint": "1.94.0",
-    "prettier": "3.9.10",
-    "prettier-plugin-svelte": "4.1.1",
-    "svelte-check": "4.7.6",
+    "globals": "17.15.0",
+    "oxlint": "1.96.0",
+    "prettier": "3.10.2",
+    "prettier-plugin-svelte": "4.2.0",
+    "svelte-check": "4.7.9",
     "tailwindcss": "4.3.5",
     "tsrs": "7.1.0-beta.tsrs9",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.71.2"
+    "typescript-eslint": "8.74.0"
   },
   "engines": {
     "node": ">=26.14.0"
   },
   "dependencies": {
     "kumo-svelte": "0.19.1",
-    "svelte": "5.57.2"
+    "svelte": "5.60.0"
   }
 }
