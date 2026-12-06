@@ -1,17 +1,7 @@
 import cloudflare from "@cloudflare/oxlint-config";
 import { defineConfig } from "oxlint";
+import antiSlop from "./tools/oxlint/anti-slop/index.ts";
 import antiSlopEffect from "./tools/oxlint/anti-slop/effect/index.ts";
-
-// The preset's nkzw `quality` plugin carries most anti-slop rules. These are
-// the vendored ones it leaves out.
-const antiSlopExtras = [
-  "no-module-mocking",
-  "no-runtime-typeof",
-  "no-shape-in-symbol-names",
-  "no-unknown-parameters",
-  "require-readable-spacing",
-  "require-safety-comment-for-type-assertion",
-];
 
 export default defineConfig({
   ...cloudflare,
@@ -34,8 +24,10 @@ export default defineConfig({
   rules: {
     ...cloudflare.rules,
     "oxc/no-accumulating-spread": "error",
+    // The preset's nkzw `quality` plugin carries most of anti-slop; the
+    // vendored plugin keeps the rules it leaves out.
     ...Object.fromEntries(
-      antiSlopExtras.map((name) => [`anti-slop/${name}`, "error"]),
+      Object.keys(antiSlop.rules).map((name) => [`anti-slop/${name}`, "error"]),
     ),
     ...Object.fromEntries(
       Object.keys(antiSlopEffect.rules).map((name) => [
