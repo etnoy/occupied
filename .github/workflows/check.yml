@@ -43,6 +43,7 @@ jobs:
                 urllib3: 2.8.0
                 hass-nabucasa: 0.106.0
                 zeroconf: 0.149.16
+                requests: 2.34.2
             lanes:
               - id: ha-2025.5.0
                 role: floor
