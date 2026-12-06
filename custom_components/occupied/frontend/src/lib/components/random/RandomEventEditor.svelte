@@ -99,8 +99,10 @@
       data-builder-field="days"
       data-random-weekdays
       disabled={panel.busy}
-      onclick={() => (weekdaysOpen = true)}>{t("weekdays")}</button
+      onclick={() => (weekdaysOpen = true)}
     >
+      {t("weekdays")}
+    </button>
   </div>
   <FieldError {t} key="days" errors={{ ...editor.errors }} />
   <p class="hint">{t("active_period_hint")}</p>
@@ -184,8 +186,10 @@
           showMaxCount = true;
           changed("maxCount");
           focusEditor(panel, "maxCount");
-        }}>{t("add_randomness")}</button
+        }}
       >
+        {t("add_randomness")}
+      </button>
     {:else}
       <label class="maximum-count-label" for="step-maxCount">
         {t("maximum_events_per_window")}
@@ -302,9 +306,9 @@
     </p>
   {/if}
   <div class="builder-footer">
-    <Button variant="ghost" disabled={panel.busy} onclick={cancel}
-      >{t("cancel")}</Button
-    >
+    <Button variant="ghost" disabled={panel.busy} onclick={cancel}>
+      {t("cancel")}
+    </Button>
     <RandomActions {panel} {context} />
     <Button
       variant="primary"
@@ -313,8 +317,10 @@
         panel.stale ||
         !!editor.errors.minCount ||
         !!editor.errors.maxCount}
-      onclick={save}>{t("save_random_event")}</Button
+      onclick={save}
     >
+      {t("save_random_event")}
+    </Button>
   </div>
 </section>
 

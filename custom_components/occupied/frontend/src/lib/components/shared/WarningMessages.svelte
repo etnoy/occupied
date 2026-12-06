@@ -20,9 +20,7 @@
   <span class="step-warning-message">{warning.message}</span>
 {/each}
 {#if unresolved.length > 2}
-  <span class="step-warning-message"
-    >{t("warnings_more").replace("{count}", () =>
-      String(unresolved.length - 2),
-    )}</span
-  >
+  <span class="step-warning-message">
+    {t("warnings_more").replace("{count}", () => String(unresolved.length - 2))}
+  </span>
 {/if}

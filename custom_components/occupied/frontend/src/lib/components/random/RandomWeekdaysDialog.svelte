@@ -79,8 +79,10 @@
           type="button"
           aria-pressed={selectedDays.length === selection.length &&
             selection.every((day) => selectedDays.includes(day))}
-          onclick={() => (selectedDays = [...selection])}>{t(label)}</button
+          onclick={() => (selectedDays = [...selection])}
         >
+          {t(label)}
+        </button>
       {/each}
     </div>
     <div class="step-weekday-options">
@@ -109,7 +111,9 @@
       type="button"
       class="primary"
       disabled={panel.busy || !!dayError}
-      onclick={apply}>{t("apply")}</button
+      onclick={apply}
     >
+      {t("apply")}
+    </button>
   </div>
 </dialog>

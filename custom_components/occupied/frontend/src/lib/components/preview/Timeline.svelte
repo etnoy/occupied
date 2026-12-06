@@ -106,13 +106,13 @@
     <tr>
       <td colspan={liveSession ? 5 : 4}>
         <div class="now-marker">
-          <span
-            >{t("preview_now")} · {formatEventTime(
+          <span>
+            {t("preview_now")} · {formatEventTime(
               new Date(now).toISOString(),
               plan?.timezone,
               locale,
-            )}</span
-          >
+            )}
+          </span>
         </div>
       </td>
     </tr>
@@ -217,8 +217,8 @@
                             {#if result.live?.outcome}
                               <div>
                                 {#if results.length > 1}
-                                  <span
-                                    >{result.event.action.entities
+                                  <span>
+                                    {result.event.action.entities
                                       .map(
                                         (entity) =>
                                           entityNames[entity] || entity,
@@ -231,8 +231,9 @@
                                   "dispatched"
                                     ? "hint"
                                     : "error"}
-                                  >{t(result.live.outcome.status)}</span
                                 >
+                                  {t(result.live.outcome.status)}
+                                </span>
                                 <div>{result.live.outcome.detail}</div>
                               </div>
                             {:else if result.live?.current}
@@ -249,8 +250,9 @@
                               class="text-button source-link"
                               disabled={loading}
                               onclick={() => onOpenSource?.(group.event)}
-                              >{details.source}</button
                             >
+                              {details.source}
+                            </button>
                           {:else}
                             {details.source}
                           {/if}
@@ -270,20 +272,24 @@
               <button
                 type="button"
                 disabled={currentPage === 0}
-                onclick={() => (page = currentPage - 1)}>{t("previous")}</button
+                onclick={() => (page = currentPage - 1)}
               >
-              <span
-                >{events.length}
+                {t("previous")}
+              </button>
+              <span>
+                {events.length}
                 {t("events")} · {currentPage + 1}/{Math.max(
                   1,
                   Math.ceil(groups.length / 50),
-                )}</span
-              >
+                )}
+              </span>
               <button
                 type="button"
                 disabled={(currentPage + 1) * 50 >= groups.length}
-                onclick={() => (page = currentPage + 1)}>{t("next")}</button
+                onclick={() => (page = currentPage + 1)}
               >
+                {t("next")}
+              </button>
             </div>
           {/if}
         </div>

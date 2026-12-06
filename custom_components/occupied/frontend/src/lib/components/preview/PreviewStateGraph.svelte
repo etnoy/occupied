@@ -129,8 +129,10 @@
       <span
         class="now-label"
         style:left={`${nowPosition.x}px`}
-        aria-hidden="true">{t("preview_now")}</span
+        aria-hidden="true"
       >
+        {t("preview_now")}
+      </span>
     {/if}
     <state-history-chart-timeline
       hidden={data.length === 0}

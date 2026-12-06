@@ -44,9 +44,9 @@
     <p class="hint">{panel.t("delete_dependents_hint")}</p>
   {/if}
   <div class="step-delete-actions">
-    <button type="button" disabled={panel.busy} onclick={() => dialog.close()}
-      >{panel.t("cancel")}</button
-    >
+    <button type="button" disabled={panel.busy} onclick={() => dialog.close()}>
+      {panel.t("cancel")}
+    </button>
     <button
       type="button"
       class="danger"
@@ -57,7 +57,9 @@
         if (!panel.error && !panel.randomEditor) {
           dialog.close();
         }
-      }}>{panel.t("delete_random_event")}</button
+      }}
     >
+      {panel.t("delete_random_event")}
+    </button>
   </div>
 </dialog>

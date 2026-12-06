@@ -101,8 +101,8 @@
   >
     <div class="timing-option-row">
       {#each modes as [value, label] (value)}
-        <label class="timing-option"
-          ><input
+        <label class="timing-option">
+          <input
             type="radio"
             name={`step-${fieldPrefix}timing-mode`}
             {value}
@@ -137,8 +137,8 @@
                 )
                 ?.focus();
             }}
-          /><span>{t(label)}</span></label
-        >
+          /><span>{t(label)}</span>
+        </label>
       {/each}
     </div>
     <FieldError {t} key="mode" {fieldPrefix} errors={{ ...editor.errors }} />
@@ -238,8 +238,10 @@
               showMaxDuration = false;
               changed("maxDuration");
               refresh("minDuration");
-            }}>{t("remove_maximum_window_duration")}</button
+            }}
           >
+            {t("remove_maximum_window_duration")}
+          </button>
         {/snippet}
       </EditorField>
     {:else}
@@ -252,8 +254,10 @@
           showMaxDuration = true;
           changed("maxDuration");
           refresh("maxDuration");
-        }}>{t("add_randomness")}</button
+        }}
       >
+        {t("add_randomness")}
+      </button>
     {/if}
   {:else if modes.some(([mode]) => mode === "relative")}
     <SourcePicker
@@ -329,7 +333,8 @@
         value={time.endOffset}
         update={(value) => (time.endOffset = value)}
         options={{}}
-        >{#snippet trailing()}<button
+      >
+        {#snippet trailing()}<button
             type="button"
             class="icon-button remove-offset"
             aria-label={t("remove_end_offset")}
@@ -347,8 +352,8 @@
                 d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12Z"
               />
             </svg>
-          </button>{/snippet}</EditorField
-      >
+          </button>{/snippet}
+      </EditorField>
     {:else}
       <button
         type="button"
@@ -408,8 +413,8 @@
   {#if showExplanation}
     <p class="timing-readout" data-timing-explanation aria-live="polite">
       <ha-icon icon="mdi:clock-outline" aria-hidden="true"></ha-icon>
-      <span
-        >{timingExplanation(
+      <span>
+        {timingExplanation(
           time,
           [
             ...stepEntries(panel.draft, panel.catalog, panel.t),
@@ -426,8 +431,8 @@
             subject: explanationSubject,
             includeHints: explanationSubject === "runs",
           },
-        )}</span
-      >
+        )}
+      </span>
     </p>
   {/if}
 </div>

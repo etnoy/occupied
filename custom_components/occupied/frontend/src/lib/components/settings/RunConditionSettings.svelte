@@ -86,8 +86,9 @@
         <Badge
           appearance="dot"
           variant={snapshot.run_condition.matches ? "success" : "neutral"}
-          >{snapshot.reason}</Badge
         >
+          {snapshot.reason}
+        </Badge>
       {/if}
     </div>
     <label class="setting-row">
@@ -110,9 +111,9 @@
       <fieldset disabled={panel.busy || panel.yamlDirty}>
         <legend class="sr-only">{t("run_condition")}</legend>
         <div class="setting-row">
-          <label class="setting-label" for="run-condition-entity"
-            >{t("run_condition_entity")}</label
-          >
+          <label class="setting-label" for="run-condition-entity">
+            {t("run_condition_entity")}
+          </label>
           <div class="setting-control">
             <ha-selector
               id="run-condition-entity"
@@ -143,9 +144,9 @@
           </div>
         </div>
         <div class="setting-row">
-          <label class="setting-label" for="run-condition-states"
-            >{t("run_condition_states")}</label
-          >
+          <label class="setting-label" for="run-condition-states">
+            {t("run_condition_states")}
+          </label>
           <div class="setting-control">
             <ha-selector
               id="run-condition-states"
@@ -202,9 +203,9 @@
         </label>
         {#if form.enforceState}
           <div class="setting-row">
-            <label class="setting-label" for="run-condition-delay"
-              >{t("run_condition_delay")}</label
-            >
+            <label class="setting-label" for="run-condition-delay">
+              {t("run_condition_delay")}
+            </label>
             <div class="setting-control">
               <input
                 class="delay-input"
@@ -295,9 +296,9 @@
                       );
                       panel.updateRunCondition();
                     }}
-                    ><ha-icon icon="mdi:close" aria-hidden="true"
-                    ></ha-icon></button
                   >
+                    <ha-icon icon="mdi:close" aria-hidden="true"></ha-icon>
+                  </button>
                 </div>
               {/each}
               <ha-selector
@@ -371,16 +372,20 @@
       <Button
         variant="ghost"
         disabled={panel.busy || !panel.hasRunConditionChanges}
-        onclick={() => panel.openRunCondition()}>{t("discard_changes")}</Button
+        onclick={() => panel.openRunCondition()}
       >
+        {t("discard_changes")}
+      </Button>
       <Button
         variant="primary"
         disabled={panel.busy ||
           panel.stale ||
           panel.yamlDirty ||
           !panel.hasRunConditionChanges}
-        onclick={() => panel.saveRunCondition()}>{t("save_changes")}</Button
+        onclick={() => panel.saveRunCondition()}
       >
+        {t("save_changes")}
+      </Button>
     </div>
     {#if snapshot.run_condition && snapshot.reason}
       <p class="sr-only" role="status">{snapshot.reason}</p>
