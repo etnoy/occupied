@@ -762,10 +762,27 @@ test("create, preview, delete and protect YAML edits in the installed release", 
       );
 
   await expect.poll(stepIds).toEqual(ids);
-  await expect(panel.locator("[data-step-id=browser_child]")).toHaveCSS(
-    "margin-left",
-    "24px",
-  );
+
+  // Dependent rows push their name and summary right of their parent's.
+  const contentIndent = (selector: string) =>
+    panel.locator(selector).evaluate((card) => {
+      const row = card.querySelector(".step-row");
+      const content = card.querySelector(".step-row-content");
+
+      if (!row || !content) {
+        throw new Error("Activity rows render a row and its content");
+      }
+
+      return (
+        content.getBoundingClientRect().left - row.getBoundingClientRect().left
+      );
+    });
+
+  const rootIndent = await contentIndent(`[data-step-id="${ids[0]}"]`);
+
+  await expect
+    .poll(() => contentIndent("[data-step-id=browser_child]"))
+    .toBeGreaterThan(rootIndent);
   await expect(panel.getByRole("button", { name: /^Reorder / })).toHaveCount(0);
   await expect(
     panel.getByRole("button", { name: "Reset to chronological", exact: true }),
@@ -823,7 +840,9 @@ test("create, preview, delete and protect YAML edits in the installed release", 
     '[data-step-id="browser_after_random"]',
     '[data-random-id="browser_nested"]',
   ]) {
-    await expect(panel.locator(selector)).toHaveCSS("margin-left", "24px");
+    await expect
+      .poll(() => contentIndent(selector))
+      .toBeGreaterThan(rootIndent);
   }
 
   await expect(panel.locator(".step-tree-branch")).toHaveCount(3);
@@ -832,9 +851,10 @@ test("create, preview, delete and protect YAML edits in the installed release", 
       panel.locator(".step-tree-branch").evaluateAll((branches) =>
         Math.max(
           ...branches.map((branch) => {
-            const card = branch
+            // The elbow joins the lamp on the row's first line.
+            const lamp = branch
               .closest(".step-tree-item")!
-              .querySelector(".step-card")!
+              .querySelector(".step-lamp")!
               .getBoundingClientRect();
 
             const rail = branch.getBoundingClientRect();
@@ -843,7 +863,7 @@ test("create, preview, delete and protect YAML edits in the installed release", 
               rail.top +
               Number(getComputedStyle(branch, "::after").top.replace("px", ""));
 
-            return Math.abs(join - card.top - card.height / 2);
+            return Math.abs(join - lamp.top - lamp.height / 2);
           }),
         ),
       ),
