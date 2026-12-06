@@ -9,6 +9,7 @@
   import TimingEditor from "../shared/TimingEditor.svelte";
   import ActionEditor from "../shared/ActionEditor.svelte";
   import { createStepEditorContext } from "../../controllers/step-editor-controller.js";
+  import { Button } from "kumo-svelte/components/button";
 
   let { panel, revision }: { panel: LoadedOccupiedPanel; revision: number } =
     $props();
@@ -18,6 +19,7 @@
 
     return createStepEditorContext(panel);
   });
+
   let { editor, form, t, editing, submit, cancel } = $derived(context);
 </script>
 
@@ -50,9 +52,9 @@
   </div>
   <FieldError {t} key="days" errors={{ ...editor.errors }} />
   <div class="builder-footer">
-    <button type="button" disabled={panel.busy} onclick={cancel}>
+    <Button variant="ghost" disabled={panel.busy} onclick={cancel}>
       {t("cancel")}
-    </button>
+    </Button>
     {#if editing}
       {@const entry = stepEntries(panel.draft, panel.catalog, panel.t).find(
         (item) => item.id === editor.id,
@@ -62,14 +64,13 @@
     {:else}
       <StepActions {panel} {context} />
     {/if}
-    <button
-      type="button"
-      class="primary"
+    <Button
+      variant="primary"
       data-step-submit
       disabled={panel.busy || panel.stale}
       onclick={submit}
     >
       {t("save_step")}
-    </button>
+    </Button>
   </div>
 </section>

@@ -158,6 +158,7 @@ export const en = {
   random: "Random",
   random_activity: "Random activity",
   random_event: "Random event",
+  time_range_to: "to {time}",
   random_events: "Random events",
   random_event_name: "Random event name",
   random_event_actions: "Random event actions",
@@ -797,6 +798,7 @@ export const sv = {
   random: "Slumpmässigt",
   random_activity: "Slumpmässig aktivitet",
   random_event: "Slumpmässig händelse",
+  time_range_to: "till {time}",
   random_events: "Slumpmässiga händelser",
   random_event_name: "Händelsens namn",
   random_event_actions: "Åtgärder för slumpmässig händelse",
@@ -1164,6 +1166,7 @@ export function translator(language) {
     if (!Object.hasOwn(en, key)) {
       return key;
     }
+    // SAFETY: These keys come from the canonical English translation dictionary shared by every locale.
     const translationKey = key;
     return localized?.[translationKey] ?? en[translationKey];
   };
