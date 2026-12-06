@@ -34,7 +34,7 @@
     rangeEdge?: "start" | "end";
     showExplanation?: boolean;
     explanationSubject?: "runs" | "window_starts" | "window_ends";
-    modes?: [string, string][];
+    modes?: Array<[string, string]>;
   } = $props();
 
   let { editor, form, time, t, refresh, changed } = $derived(context);
@@ -375,6 +375,7 @@
         <label class="timing-limit-toggle">
           <input
             type="checkbox"
+            class="switch"
             data-builder-field={key}
             checked={Boolean(time[key])}
             onchange={(event) => {
@@ -405,25 +406,28 @@
     {/each}
   {/if}
   {#if showExplanation}
-    <p class="hint" data-timing-explanation aria-live="polite">
-      {timingExplanation(
-        time,
-        [
-          ...stepEntries(panel.draft, panel.catalog, panel.t),
-          ...randomEntries(panel.draft, panel.catalog).map((entry) => ({
-            id: `random:${entry.id}`,
-            name: entry.name,
-          })),
-        ],
-        t,
-        panel.catalog.time_sources,
-        {
-          locale: panel._hass.locale,
-          days: form.days,
-          subject: explanationSubject,
-          includeHints: explanationSubject === "runs",
-        },
-      )}
+    <p class="timing-readout" data-timing-explanation aria-live="polite">
+      <ha-icon icon="mdi:clock-outline" aria-hidden="true"></ha-icon>
+      <span
+        >{timingExplanation(
+          time,
+          [
+            ...stepEntries(panel.draft, panel.catalog, panel.t),
+            ...randomEntries(panel.draft, panel.catalog).map((entry) => ({
+              id: `random:${entry.id}`,
+              name: entry.name,
+            })),
+          ],
+          t,
+          panel.catalog.time_sources,
+          {
+            locale: panel._hass.locale,
+            days: form.days,
+            subject: explanationSubject,
+            includeHints: explanationSubject === "runs",
+          },
+        )}</span
+      >
     </p>
   {/if}
 </div>
@@ -438,8 +442,8 @@
   }
 
   h4 {
-    font-size: 18px;
-    margin: 16px 0 8px;
+    font-size: 14px;
+    margin: 0 0 0.5rem;
   }
 
   .remove-offset {

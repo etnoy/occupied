@@ -11,6 +11,7 @@
   import FieldError from "../shared/FieldError.svelte";
   import { focusEditor } from "../../controllers/step-editor-controller.js";
   import { randomExplanation } from "../../utils/random-explanation.js";
+  import { Button } from "kumo-svelte/components/button";
 
   let { panel, revision }: { panel: LoadedOccupiedPanel; revision: number } =
     $props();
@@ -130,7 +131,7 @@
       ]}
     />
   </div>
-  <p class="hint" data-random-period-explanation aria-live="polite">
+  <p class="timing-readout" data-random-period-explanation aria-live="polite">
     {randomExplanation(
       form,
       panel.draft,
@@ -250,7 +251,7 @@
       options={{ placeholder: "15m" }}
     />
   </div>
-  <p class="hint" data-random-explanation aria-live="polite">
+  <p class="timing-readout" data-random-explanation aria-live="polite">
     {randomExplanation(
       form,
       panel.draft,
@@ -292,24 +293,27 @@
     </div>
   </div>
   {#if actionExplanation}
-    <p class="hint" data-random-actions-explanation aria-live="polite">
+    <p
+      class="timing-readout"
+      data-random-actions-explanation
+      aria-live="polite"
+    >
       {actionExplanation}
     </p>
   {/if}
   <div class="builder-footer">
-    <button type="button" disabled={panel.busy} onclick={cancel}
-      >{t("cancel")}</button
+    <Button variant="ghost" disabled={panel.busy} onclick={cancel}
+      >{t("cancel")}</Button
     >
     <RandomActions {panel} {context} />
-    <button
-      type="button"
-      class="primary"
+    <Button
+      variant="primary"
       data-random-submit
       disabled={panel.busy ||
         panel.stale ||
         !!editor.errors.minCount ||
         !!editor.errors.maxCount}
-      onclick={save}>{t("save_random_event")}</button
+      onclick={save}>{t("save_random_event")}</Button
     >
   </div>
 </section>

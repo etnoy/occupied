@@ -2,6 +2,7 @@
   import type { LoadedOccupiedPanel } from "../../../occupied-panel.js";
   import type { EditorContext, TimingEditorContext } from "../../types.js";
   import { solarEvents } from "../../models/step-model.js";
+  import { required } from "../../utils/util.js";
   import EditorField from "./EditorField.svelte";
 
   let {
@@ -15,7 +16,7 @@
   } = $props();
 
   // The panel mutates forms in place; a fresh facade propagates each context update.
-  let boundary = $derived(new Proxy(context.time[modifier]!, {}));
+  let boundary = $derived(new Proxy(required(context.time[modifier]), {}));
 
   let fields: EditorContext = $derived({
     editor: {

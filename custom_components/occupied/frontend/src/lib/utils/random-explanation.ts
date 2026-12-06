@@ -13,6 +13,7 @@ import {
   durationSeconds,
   entityName,
   timingExplanation,
+  required,
 } from "./util.js";
 import { stepEntries } from "../models/step-model.js";
 import { randomEntries } from "../models/random-model.js";
@@ -215,7 +216,7 @@ export function randomExplanation(
       return "";
     }
 
-    const last = names.pop()!;
+    const last = required(names.pop());
 
     const entities =
       names.length > 0 ? `${names.join(", ")} ${t("and")} ${last}` : last;

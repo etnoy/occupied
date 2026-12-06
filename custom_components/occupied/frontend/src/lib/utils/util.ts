@@ -39,7 +39,7 @@ export function isValueChangedEvent(
 }
 
 export function required<T>(value: T | null | undefined): T {
-  if (value == null) {
+  if (value === null || value === undefined) {
     throw new Error("Required editor element or value is missing");
   }
 
@@ -66,7 +66,7 @@ export function entityName(catalog: Pick<Catalog, "entities">, id: string) {
 
 export function entitySummary(
   catalog: Pick<Catalog, "entities">,
-  entities: string[],
+  entities: Array<string>,
   t: Translate = translator(),
 ): string {
   if (entities.length < 5) {
@@ -102,7 +102,7 @@ function minutes(value: string | number | undefined) {
 
   const total = [...text.matchAll(/(\d+(?:\.\d+)?)([hms])/g)].reduce(
     (n, [, amount, unit]) =>
-      n + Number(amount) * lookup({ h: 60, m: 1, s: 1 / 60 }, unit)!,
+      n + Number(amount) * required(lookup({ h: 60, m: 1, s: 1 / 60 }, unit)),
     0,
   );
 
@@ -129,7 +129,7 @@ export function durationLabel(
       [hours, "hour", "hours"],
       [mins, "minute", "minutes"],
       [seconds, "second", "seconds"],
-    ] as [number, string, string][]
+    ] as Array<[number, string, string]>
   )
     .flatMap(([amount, singular, plural]) =>
       amount > 0 ? `${amount} ${t(amount === 1 ? singular : plural)}` : [],
@@ -206,7 +206,38 @@ export function offsetErrors(
   return errors;
 }
 
-function scheduleDaySuffix(selected: string[] | undefined, t: Translate) {
+/**
+A short label for the days a schedule runs, or "" when it runs daily.
+*/
+export function scheduleDaysLabel(
+  selected: Array<string> | undefined,
+  t: Translate = translator(),
+) {
+  if (!selected || days.every((day) => selected.includes(day))) {
+    return "";
+  }
+
+  if (selected.length === 0) {
+    return t("on_no_days");
+  }
+
+  if (
+    selected.length === 5 &&
+    days.slice(0, 5).every((day) => selected.includes(day))
+  ) {
+    return t("weekdays");
+  }
+
+  return selected.length === 2 &&
+    days.slice(5).every((day) => selected.includes(day))
+    ? t("weekends")
+    : days
+        .filter((day) => selected.includes(day))
+        .map((day) => t(day))
+        .join(" ");
+}
+
+function scheduleDaySuffix(selected: Array<string> | undefined, t: Translate) {
   if (!selected) {
     return "";
   }
@@ -244,7 +275,7 @@ function scheduleDaySuffix(selected: string[] | undefined, t: Translate) {
   };
 
   const dayNames = selected.map((day) => t(lookup(weekdayNames, day) || day));
-  const lastDay = dayNames.pop()!;
+  const lastDay = required(dayNames.pop());
 
   const dayList =
     dayNames.length > 0
@@ -256,9 +287,9 @@ function scheduleDaySuffix(selected: string[] | undefined, t: Translate) {
 
 export function timingSummary(
   entry: Pick<StepEntry, "timing"> & Partial<Pick<StepEntry, "days">> & Action,
-  entries: Pick<StepEntry, "id" | "name">[],
+  entries: Array<Pick<StepEntry, "id" | "name">>,
   t: Translate = translator(),
-  sources: Pick<TimeSource, "value" | "name">[] = [],
+  sources: Array<Pick<TimeSource, "value" | "name">> = [],
   locale?: HomeAssistantLocale,
 ) {
   if (!entry.timing) {
@@ -285,9 +316,9 @@ function clockSeconds(value: string | undefined) {
 
 export function timingExplanation(
   input: Pick<TimingForm, "mode"> & Partial<Omit<TimingForm, "mode">>,
-  entries: Pick<StepEntry, "id" | "name">[] = [],
+  entries: Array<Pick<StepEntry, "id" | "name">> = [],
   t: Translate = translator(),
-  sources: Pick<TimeSource, "value" | "name">[] = [],
+  sources: Array<Pick<TimeSource, "value" | "name">> = [],
   options: Parameters<typeof baseTimingExplanation>[4] = {},
 ) {
   const modified = input.latestAt || input.onlyBefore;
@@ -340,9 +371,9 @@ export function timingExplanation(
 
 function baseTimingExplanation(
   input: Pick<TimingForm, "mode"> & Partial<Omit<TimingForm, "mode">>,
-  entries: Pick<StepEntry, "id" | "name">[] = [],
+  entries: Array<Pick<StepEntry, "id" | "name">> = [],
   t: Translate = translator(),
-  sources: Pick<TimeSource, "value" | "name">[] = [],
+  sources: Array<Pick<TimeSource, "value" | "name">> = [],
   {
     includeHints = true,
     subject = "runs",
@@ -352,7 +383,7 @@ function baseTimingExplanation(
     includeHints?: boolean;
     subject?: "runs" | "window_starts" | "window_ends" | "starts" | "ends";
     locale?: HomeAssistantLocale;
-    days?: string[];
+    days?: Array<string>;
   } = {},
 ) {
   const runs = `${t(subject)}${scheduleDaySuffix(selectedDays, t)}`;

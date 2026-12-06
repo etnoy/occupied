@@ -6,6 +6,8 @@
   import { properties } from "../../actions/dom.js";
   import { download, isValueChangedEvent } from "../../utils/util.js";
   import RunConditionSettings from "./RunConditionSettings.svelte";
+  import { Badge } from "kumo-svelte/components/badge";
+  import { Button } from "kumo-svelte/components/button";
 
   let { panel, revision }: { panel: LoadedOccupiedPanel; revision: number } =
     $props();
@@ -50,13 +52,13 @@
   <RunConditionSettings {panel} {revision} />
 {/if}
 <section class="yaml-panel" class:has-changes={yamlDirty}>
-  <h2>
-    {t("yaml")}
+  <div class="settings-heading">
+    <h2>{t("yaml")}</h2>
     {#if yamlDirty}
-      <span class="changes">({t("changes")})</span>
+      <Badge variant="warning">{t("changes")}</Badge>
     {/if}
-  </h2>
-  <p class="hint">
+  </div>
+  <p class="hint yaml-hint">
     {t("yaml_editor_hint")}
   </p>
   <input
@@ -99,18 +101,32 @@
     }}
   ></ha-code-editor>
   <div class="yaml-actions">
+    <Button
+      variant="outline"
+      disabled={panel.busy || !panel.yaml}
+      onclick={() => download("occupied.yaml", panel.yaml, "text/yaml")}
+    >
+      {t("download")}
+    </Button>
+    <span class="spacer"></span>
     {#if panel.recovering}
-      <button
-        type="button"
+      <Button
+        variant="secondary-destructive"
         disabled={panel.busy || panel.stale}
         onclick={() => panel.discardRecovery()}
       >
         {t("discard_preserved_program")}
-      </button>
+      </Button>
     {/if}
-    <button
-      type="button"
-      class="primary"
+    <Button
+      variant="ghost"
+      disabled={panel.busy || !yamlDirty}
+      onclick={() => panel.discardYaml()}
+    >
+      {t("discard_changes")}
+    </Button>
+    <Button
+      variant="primary"
       disabled={panel.busy ||
         panel.stale ||
         panel.document.source === "file" ||
@@ -120,64 +136,43 @@
       onclick={() => panel.saveYaml()}
     >
       {t("save_changes")}
-    </button>
-    <button
-      type="button"
-      disabled={panel.busy || !yamlDirty}
-      onclick={() => panel.discardYaml()}
-    >
-      {t("discard_changes")}
-    </button>
-    <button
-      type="button"
-      class="download"
-      disabled={panel.busy || !panel.yaml}
-      onclick={() => download("occupied.yaml", panel.yaml, "text/yaml")}
-    >
-      {t("download")}
-    </button>
+    </Button>
   </div>
 </section>
 
 <style>
+  .yaml-hint {
+    max-width: 68ch;
+    margin: 0 0 1rem;
+    font-size: 13px;
+  }
+
   .yaml-actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 0.5rem;
+    margin-top: 1rem;
   }
 
-  .yaml-actions .download {
-    margin-left: auto;
+  .yaml-actions .spacer {
+    flex: 1;
   }
 
   ha-code-editor {
     display: block;
     width: 100%;
-    margin: 8px 0;
+    margin: 0.75rem 0 0;
+    overflow: hidden;
+    border-radius: 0.5rem;
+    box-shadow: 0 0 0 1px var(--color-kumo-line);
     --code-mirror-height: 420px;
     --code-mirror-max-height: 60vh;
   }
 
-  section.yaml-panel {
-    border-color: var(--divider-color, #d5dce3);
-    border-left-color: var(--divider-color, #d5dce3);
-    background: var(--card-background-color, #fff);
-  }
-
   section.yaml-panel.has-changes {
-    border-color: var(--warning-color, #e69500);
-    border-left-color: var(--warning-color, #e69500);
-    background: color-mix(
-      in srgb,
-      var(--warning-color, #e69500) 18%,
-      var(--card-background-color, #fff)
-    );
-  }
-
-  .changes {
-    color: var(--warning-color, #e69500);
-    font-size: 0.75em;
-    font-weight: 500;
+    box-shadow:
+      0 0 0 1px var(--color-kumo-warning),
+      0 1px 2px rgb(0 0 0 / 4%);
   }
 </style>

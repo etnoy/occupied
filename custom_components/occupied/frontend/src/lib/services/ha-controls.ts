@@ -15,7 +15,7 @@ export async function loadHaControls() {
   const resolver = document.createElement(
     "partial-panel-resolver",
   ) as HTMLElement & {
-    _getRoutes(panels: { url_path: string; component_name: string }[]): {
+    _getRoutes(panels: Array<{ url_path: string; component_name: string }>): {
       routes: Record<string, { load(): Promise<void> }>;
     };
   };
@@ -71,7 +71,7 @@ export function loadHaHistoryChart() {
     const resolver = document.createElement(
       "partial-panel-resolver",
     ) as HTMLElement & {
-      _getRoutes(panels: { url_path: string; component_name: string }[]): {
+      _getRoutes(panels: Array<{ url_path: string; component_name: string }>): {
         routes: Record<string, { load(): Promise<void> }>;
       };
     };

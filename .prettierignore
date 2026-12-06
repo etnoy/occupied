@@ -1,3 +1,4 @@
 
 tests/frontend/generated/
 custom_components/occupied/frontend/dist/
+custom_components/occupied/frontend/src/lib/styles/kumo.css

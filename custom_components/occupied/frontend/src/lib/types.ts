@@ -1,9 +1,16 @@
-export type Path = (string | number)[];
+import type { OccupiedPanel } from "../occupied-panel.js";
+
+export type Path = Array<string | number>;
 
 export type Translate = (key: string) => string;
 
 export type JsonValue =
-  null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+  | null
+  | boolean
+  | number
+  | string
+  | Array<JsonValue>
+  | { [key: string]: JsonValue };
 
 export interface TimingBoundary {
   absolute_time?: { start: string };
@@ -34,15 +41,15 @@ export interface Stagger {
 export interface Action {
   stagger?: Stagger;
   action?: string;
-  entities?: string[] | Record<string, Record<string, JsonValue>>;
-  actions?: Action[];
+  entities?: Array<string> | Record<string, Record<string, JsonValue>>;
+  actions?: Array<Action>;
   data?: Record<string, JsonValue>;
 }
 
 export interface Schedule {
   name?: string;
   enabled?: boolean;
-  days?: string[];
+  days?: Array<string>;
 }
 
 export interface Step extends Schedule, Action {
@@ -61,10 +68,10 @@ export interface RandomEvent extends Schedule {
 
 export interface RunCondition {
   entity_id: string;
-  state: string | string[];
+  state: string | Array<string>;
   enforce_state_on_start?: boolean;
   start_delay?: string;
-  off_entities?: string[];
+  off_entities?: Array<string>;
 }
 
 export interface Program {
@@ -79,7 +86,7 @@ export interface StepEntry extends Omit<Step, "name" | "days"> {
   id: string;
   name: string;
   path: ["steps", string];
-  days: string[];
+  days: Array<string>;
 }
 
 export interface TimingForm {
@@ -105,7 +112,7 @@ export interface BoundaryForm {
 export interface EntitySettingsForm {
   brightness: string;
   transition: string;
-  rgbColor?: number[];
+  rgbColor?: Array<number>;
   colorTemp?: string;
   // Keep device precision until the percentage is edited.
   rawBrightness?: number;
@@ -115,12 +122,12 @@ export interface ActionForm {
   entitySettings?: Record<string, EntitySettingsForm>;
   stagger?: Stagger;
   customYaml?: string;
-  customActions?: Action[];
+  customActions?: Array<Action>;
   customAccepted?: string;
   kind: string;
   service: string;
   data: string;
-  entities: string[];
+  entities: Array<string>;
   action: string;
   position: string;
   tiltPosition: string;
@@ -130,7 +137,7 @@ export interface ActionForm {
 export interface StepForm extends ActionForm {
   name: string;
   enabled: boolean;
-  days: string[];
+  days: Array<string>;
   timing: TimingForm;
 }
 
@@ -152,13 +159,13 @@ export interface RandomEntry extends RandomEvent {
   id: string;
   name: string;
   path: ["random", string];
-  days: string[];
+  days: Array<string>;
 }
 
 export interface RandomForm {
   name: string;
   enabled: boolean;
-  days: string[];
+  days: Array<string>;
   start: TimingForm;
   end: TimingForm;
   minDuration: string;
@@ -214,16 +221,16 @@ export interface TimeSource {
 }
 
 export interface Catalog {
-  entities: {
+  entities: Array<{
     entity_id: string;
     name: string;
     area?: string | null;
     domain?: string;
     state?: string;
-    activity_list?: string[];
+    activity_list?: Array<string>;
     dimmable?: boolean;
     transition?: boolean;
-  }[];
+  }>;
   services: Record<
     string,
     Record<
@@ -233,7 +240,8 @@ export interface Catalog {
         description?: string;
         target?: {
           entity?:
-            { domain?: string | string[] }[] | { domain?: string | string[] };
+            | Array<{ domain?: string | Array<string> }>
+            | { domain?: string | Array<string> };
         };
         fields?: Record<
           string,
@@ -248,7 +256,7 @@ export interface Catalog {
       }
     >
   >;
-  time_sources?: TimeSource[];
+  time_sources?: Array<TimeSource>;
 }
 
 export interface Issue {
@@ -267,13 +275,13 @@ export interface ConfigurationSource {
   config_file?: string;
   has_valid_program?: boolean;
   observed_hash?: string;
-  issues?: Issue[];
+  issues?: Array<Issue>;
 }
 
 export interface ProgramDocument {
   recovery_yaml?: string | null;
   program: Program;
-  warnings?: Issue[];
+  warnings?: Array<Issue>;
   revision: string;
   source: string;
   configuration_source?: ConfigurationSource;
@@ -294,11 +302,16 @@ export interface InstanceDocument {
   paused: boolean;
   active: boolean;
   live_preview?: LivePreviewSession | null;
-  overlaps: { config_entry_id: string; name: string; entities: string[] }[];
+  overlaps: Array<{
+    config_entry_id: string;
+    name: string;
+    entities: Array<string>;
+  }>;
 }
 
 export type ApiResult<T> =
-  ({ valid: true; issues?: Issue[] } & T) | { valid: false; issues: Issue[] };
+  | ({ valid: true; issues?: Array<Issue> } & T)
+  | { valid: false; issues: Array<Issue> };
 
 export interface RuntimeSnapshot {
   enforce_state_on_start?: boolean;
@@ -316,7 +329,7 @@ export interface RuntimeSnapshot {
     counts?: Record<string, number>;
     results: Record<
       string,
-      { status: string; reason?: string; calls?: string[] }
+      { status: string; reason?: string; calls?: Array<string> }
     >;
   };
   loaded?: boolean;
@@ -344,7 +357,7 @@ export interface PlannedEvent {
   kind: string;
   action: {
     action: string;
-    entities: string[];
+    entities: Array<string>;
     data?: Record<string, JsonValue>;
   };
 }
@@ -359,17 +372,17 @@ export interface Plan {
   start: string;
   end: string;
   steps: Record<string, string>;
-  events: PlannedEvent[];
-  history_events?: PlannedEvent[];
-  future_events?: PlannedEvent[];
-  issues: Issue[];
+  events: Array<PlannedEvent>;
+  history_events?: Array<PlannedEvent>;
+  future_events?: Array<PlannedEvent>;
+  issues: Array<Issue>;
 }
 
 export interface PreviewResult {
   valid: boolean;
   program?: Program;
-  issues?: Issue[];
-  plans: Plan[];
+  issues?: Array<Issue>;
+  plans: Array<Plan>;
   plan_fingerprint?: string;
 }
 
@@ -403,7 +416,7 @@ export interface LivePreviewSession {
     time: string;
     title: string;
     kind: string;
-    calls: PlannedEvent[];
+    calls: Array<PlannedEvent>;
   } | null;
   detail: string;
   paused: boolean;
@@ -422,16 +435,16 @@ export interface LivePreviewResponse {
 
 export interface WebSocketResponses {
   action_preview: ApiResult<{
-    calls: { action: string; data: Record<string, JsonValue> }[];
-    outcomes: {
+    calls: Array<{ action: string; data: Record<string, JsonValue> }>;
+    outcomes: Array<{
       status: "dispatched" | "failed" | "uncertain" | "skipped";
       detail?: string;
-    }[];
+    }>;
   }>;
-  instances: InstanceDocument[];
+  instances: Array<InstanceDocument>;
   program: ProgramDocument;
   catalog: Catalog;
-  action_yaml: ApiResult<{ actions: Action[] }>;
+  action_yaml: ApiResult<{ actions: Array<Action> }>;
   editor_validate: ApiResult<{ program: Program; behavior_hash: string }>;
   save: ApiResult<ProgramDocument>;
   validate: ApiResult<{ program: Program; behavior_hash: string }>;
@@ -464,6 +477,7 @@ export interface HomeAssistant {
     time_format?: "language" | "system" | "12" | "24";
     time_zone?: "local" | "server";
   };
+  themes?: { darkMode?: boolean };
   callWS<T>(message: WebSocketMessage): Promise<T>;
   connection: {
     addEventListener?(event: string, callback: () => void): void;
@@ -476,7 +490,7 @@ export interface HomeAssistant {
 }
 
 export interface SelectorConfig {
-  entity?: { multiple?: boolean; filter?: { domain: string[] } };
+  entity?: { multiple?: boolean; filter?: { domain: Array<string> } };
   time?: Record<string, never>;
   [key: string]: JsonValue | undefined;
 }
@@ -504,8 +518,8 @@ export interface HaGenericPicker extends HTMLElement {
   searchLabel: string;
   placeholder: string;
   notFoundLabel: string;
-  getItems: () => (string | PickerItem)[];
-  searchKeys: string[];
+  getItems: () => Array<string | PickerItem>;
+  searchKeys: Array<string>;
   valueRenderer: (id: string) => HTMLElement;
   rowRenderer: (item: PickerItem) => HTMLElement;
   allowCustomValue: boolean;
@@ -517,7 +531,7 @@ export type Tab = "steps" | "settings" | "preview";
 
 declare global {
   interface HTMLElementTagNameMap {
-    "occupied-panel": import("../occupied-panel.js").OccupiedPanel;
+    "occupied-panel": OccupiedPanel;
     "ha-selector": HaSelector;
     "ha-generic-picker": HaGenericPicker;
   }

@@ -14,9 +14,6 @@ export function get(object, path) {
   return value;
 }
 export function set(object, path, value) {
-  if (path.length === 0) {
-    throw new Error("Cannot set an empty path");
-  }
   // SAFETY: Editor paths address mutable program JSON containers; intermediate containers are created before assignment.
   let parent = object;
   for (const [i, key] of path.slice(0, -1).entries()) {
@@ -24,6 +21,9 @@ export function set(object, path, value) {
     parent = parent[key] ??= isNumber(path[i + 1]) ? [] : {};
   }
   const last = path.at(-1);
+  if (last === undefined) {
+    throw new Error("Cannot set an empty path");
+  }
   if (value === undefined) {
     delete parent[last];
   } else {

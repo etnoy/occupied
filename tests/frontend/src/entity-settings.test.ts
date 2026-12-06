@@ -215,7 +215,7 @@ void test("GUI to YAML conversions include later GUI edits and preserve stagger"
 });
 
 void test("advanced, mixed-state, invalid and ordered mappings remain intact in Custom YAML", () => {
-  const sources: Action[] = [
+  const sources: Array<Action> = [
     {
       action: "set_state",
       entities: { "light.a": { state: "on", hs_color: [120, 50] } },
@@ -365,7 +365,7 @@ void test("optional color properties round trip, replace one another and clear w
   for (const color of [
     { rgb_color: [1, 2, 3] },
     { color_temp_kelvin: 2700 },
-  ] as Record<string, JsonValue>[]) {
+  ] as Array<Record<string, JsonValue>>) {
     const source: Action = {
       action: "set_state",
       entities: {
@@ -413,7 +413,7 @@ void test("invalid colors remain in YAML or report errors, and turn-off drops co
     { rgb_color: [1.5, 2, 3] },
     { color_temp_kelvin: 0 },
     { color_temp_kelvin: 2700, rgb_color: [1, 2, 3] },
-  ] as Record<string, JsonValue>[]) {
+  ] as Array<Record<string, JsonValue>>) {
     const source: Action = {
       action: "set_state",
       entities: { "light.a": { state: "on", ...color } },

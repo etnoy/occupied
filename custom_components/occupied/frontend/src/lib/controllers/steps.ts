@@ -138,16 +138,16 @@ export function actionSummary(entry: StepEntry, t: Translate) {
 }
 
 export function stepTree<T extends TimedEntry>(
-  entries: T[],
-  sources: Pick<TimeSource, "value" | "today_time">[] = [],
-  relatedEntries: TimedEntry[] = [],
+  entries: Array<T>,
+  sources: Array<Pick<TimeSource, "value" | "today_time">> = [],
+  relatedEntries: Array<TimedEntry> = [],
 ) {
   const sortedEntries = [...entries].sort(
     timingOrder([...entries, ...relatedEntries], sources),
   );
 
   const seen = new Set<string>(),
-    ordered: { entry: T; depth: number; branches: boolean[] }[] = [];
+    ordered: Array<{ entry: T; depth: number; branches: Array<boolean> }> = [];
 
   const parentId = (entry: T) => {
     const relative = (entry.timing || entry.start)?.relative_to;
@@ -158,7 +158,7 @@ export function stepTree<T extends TimedEntry>(
     );
   };
 
-  const append = (entry: T, branches: boolean[]) => {
+  const append = (entry: T, branches: Array<boolean>) => {
     if (seen.has(entry.id)) {
       return;
     }

@@ -25,10 +25,6 @@ export function set(
   path: Path,
   value: Program | JsonValue | undefined,
 ) {
-  if (path.length === 0) {
-    throw new Error("Cannot set an empty path");
-  }
-
   // SAFETY: Editor paths address mutable program JSON containers; intermediate containers are created before assignment.
   let parent = object as Program &
     Record<string | number, Program | JsonValue | undefined>;
@@ -41,7 +37,11 @@ export function set(
     >;
   }
 
-  const last = path.at(-1)!;
+  const last = path.at(-1);
+
+  if (last === undefined) {
+    throw new Error("Cannot set an empty path");
+  }
 
   if (value === undefined) {
     delete parent[last];
@@ -78,8 +78,8 @@ export function identifier(
   return id;
 }
 
-export function references(program: Program, id: string): Path[] {
-  const result: Path[] = Object.entries(program.steps || {})
+export function references(program: Program, id: string): Array<Path> {
+  const result: Array<Path> = Object.entries(program.steps || {})
     .filter(([, step]) => step.timing.relative_to?.step === id)
     .map(([key]) => ["steps", key, "timing", "relative_to", "step"]);
 
@@ -156,7 +156,7 @@ export function parentRandomEvents(program: Program, child?: string) {
     .map(([id, event]) => ({ ...event, id }));
 }
 
-export function randomReferences(program: Program, id: string): Path[] {
+export function randomReferences(program: Program, id: string): Array<Path> {
   return Object.entries(program.random || {})
     .filter(([, event]) => event.start.relative_to?.random === id)
     .map(([key]) => ["random", key, "start", "relative_to", "random"]);

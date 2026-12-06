@@ -21,9 +21,10 @@ import type {
   RandomForm,
   LivePreviewSession,
   Plan,
+  JsonValue,
 } from "./lib/types.js";
 import { scheduleToday } from "./lib/utils/time-format.js";
-import { errorMessage } from "./lib/utils/util.js";
+import { errorMessage, required } from "./lib/utils/util.js";
 import { copy, set } from "./lib/models/model.js";
 import {
   runConditionForm,
@@ -31,8 +32,8 @@ import {
   runConditionValue,
   actionFormTargets,
   offEntityConflictIssues,
-  type RunConditionForm,
 } from "./lib/models/run-condition.js";
+import type { RunConditionForm } from "./lib/models/run-condition.js";
 import styles from "./app.css";
 import { translator } from "./lib/i18n/translations.js";
 import { mount, unmount, flushSync } from "svelte";
@@ -47,6 +48,28 @@ import { hasRandomChanges } from "./lib/models/random-model.js";
 import { liveRunning, mergeLiveSession } from "./lib/utils/live-preview.js";
 
 type PanelConfig = { config?: { config_entry_id?: string } };
+
+// Browsers ignore @property inside shadow roots, and Tailwind's shadow, ring
+// and transform utilities depend on those registrations. Register them once
+// for the document; they only define custom property defaults.
+function registerStyleProperties() {
+  const id = "occupied-style-properties";
+
+  if (document.getElementById(id)) {
+    return;
+  }
+
+  const properties = styles.match(/@property\s+[\w-]+\s*\{[^}]*\}/g);
+
+  if (!properties) {
+    return;
+  }
+
+  const style = document.createElement("style");
+  style.id = id;
+  style.textContent = properties.join("\n");
+  document.head.append(style);
+}
 
 function isInstalledWarning(issue: Issue) {
   return (
@@ -75,7 +98,7 @@ export class OccupiedPanel extends HTMLElement {
   version = 0;
   validatedVersion = -1;
 
-  issues: Issue[] = [];
+  issues: Array<Issue> = [];
   error = "";
   busy = false;
 
@@ -217,7 +240,7 @@ export class OccupiedPanel extends HTMLElement {
 
   _hass!: HomeAssistant;
   _loading = false;
-  instances: InstanceDocument[] = [];
+  instances: Array<InstanceDocument> = [];
 
   get today() {
     return scheduleToday(
@@ -237,7 +260,7 @@ export class OccupiedPanel extends HTMLElement {
   private updateRevision = 0;
   private component?: ReturnType<typeof mount>;
   private readonly instanceSubscription = new PanelSubscription<
-    InstanceDocument[]
+    Array<InstanceDocument>
   >(
     () => this.isConnected,
     (error) => {
@@ -396,6 +419,7 @@ export class OccupiedPanel extends HTMLElement {
     }
 
     if (!this.component) {
+      registerStyleProperties();
       const style = document.createElement("style");
       style.textContent = styles;
       this.shadowRoot.append(style);
@@ -747,7 +771,7 @@ export class OccupiedPanel extends HTMLElement {
       const epoch = this._instancesEpoch;
       this._instancesRequest = (async () => {
         try {
-          const instances = await this._hass.callWS<InstanceDocument[]>({
+          const instances = await this._hass.callWS<Array<InstanceDocument>>({
             type: "occupied/instances",
           });
 
@@ -999,7 +1023,9 @@ export class OccupiedPanel extends HTMLElement {
   }
 
   get recovering() {
-    return this.document?.recovery_yaml != null;
+    const recoveryYaml = this.document?.recovery_yaml;
+
+    return recoveryYaml !== null && recoveryYaml !== undefined;
   }
 
   notices() {
@@ -1011,9 +1037,7 @@ export class OccupiedPanel extends HTMLElement {
       this.runtimeSubscriptionError
         ? t("runtime_subscription_failed_hint")
         : "",
-      this.document?.recovery_yaml == null
-        ? ""
-        : t("stored_program_invalid_hint"),
+      this.recovering ? t("stored_program_invalid_hint") : "",
       this.document?.source === "file" &&
       this.document.configuration_source?.status === "error"
         ? t("managed_file_error")
@@ -1061,11 +1085,7 @@ export class OccupiedPanel extends HTMLElement {
     this.flush();
   }
 
-  change(
-    path: Path,
-    value: Program | import("./lib/types.js").JsonValue | undefined,
-    rerender = false,
-  ) {
+  change(path: Path, value: Program | JsonValue | undefined, rerender = false) {
     if (this.recovering) {
       return;
     }
@@ -1074,7 +1094,7 @@ export class OccupiedPanel extends HTMLElement {
       // SAFETY: An empty editor path replaces the root with the program supplied by the program editor.
       this.draft = value as Program;
     } else {
-      set(this.draft!, path, value);
+      set(required(this.draft), path, value);
     }
 
     this.edited(rerender);
@@ -1133,7 +1153,7 @@ export class OccupiedPanel extends HTMLElement {
     }
   }
 
-  showIssues(result: { valid?: boolean; issues?: Issue[] }) {
+  showIssues(result: { valid?: boolean; issues?: Array<Issue> }) {
     this.issues = result.issues || [];
     this.flush();
 
@@ -1222,7 +1242,7 @@ export class OccupiedPanel extends HTMLElement {
 
     const field = this.randomEditor
       ? randomEditorField(path.slice(prefix.length), this.randomEditor.form)
-      : editorField(path.slice(prefix.length), this.stepEditor!.form);
+      : editorField(path.slice(prefix.length), required(this.stepEditor).form);
 
     editor.errors[field] = issue.message;
     this.renderView();
@@ -1319,7 +1339,7 @@ export class OccupiedPanel extends HTMLElement {
           this.randomEditor.original = submittedForm as RandomForm;
         } else {
           // SAFETY: The active editor kind selects the corresponding submitted form captured before the asynchronous request.
-          this.stepEditor!.original = submittedForm as StepForm;
+          required(this.stepEditor).original = submittedForm as StepForm;
         }
 
         if (version !== this.version) {
@@ -1514,9 +1534,12 @@ export class OccupiedPanel extends HTMLElement {
       return;
     }
 
-    if (this.document?.recovery_yaml != null) {
-      this.yaml = this.yamlSaved = this.document.recovery_yaml;
-      this.yamlRevision = this.document.revision;
+    const current = this.document;
+    const recoveryYaml = current?.recovery_yaml;
+
+    if (current && recoveryYaml !== null && recoveryYaml !== undefined) {
+      this.yaml = this.yamlSaved = recoveryYaml;
+      this.yamlRevision = current.revision;
       this.flush();
 
       return;
