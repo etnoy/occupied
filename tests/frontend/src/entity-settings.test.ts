@@ -88,7 +88,7 @@ void test("all device brightness integers survive untouched percentage round tri
     const entry = stepEntries(program)[0];
     assert.equal(actionSummary(entry, translator()), "Turn on");
     assert.ok(!entry.name?.includes("Custom YAML"));
-    const editor = stepEditor(program, entry);
+    const editor = stepEditor(program, { entry });
     assert.equal(hasStepChanges(editor), false);
     editor.form.name = "Renamed";
     editor.form.timing.start = "19:00";

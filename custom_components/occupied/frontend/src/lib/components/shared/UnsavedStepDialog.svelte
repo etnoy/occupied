@@ -13,7 +13,7 @@
   function keydown(event: KeyboardEvent) {
     if (!(
       event.key === "Tab" &&
-      (event.shiftKey ? event.target === keepEditing : event.target === discard)
+      event.target === (event.shiftKey ? keepEditing : discard)
     )) {
       return;
     }

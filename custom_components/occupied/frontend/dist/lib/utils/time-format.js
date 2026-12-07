@@ -79,7 +79,7 @@ export function formatClock(value, locale) {
     timeZone: "UTC",
   }).format(date);
 }
-export function formatTimestamp(value, zone, locale) {
+export function formatTimestamp(value, { zone, locale } = {}) {
   return new Intl.DateTimeFormat(formatterLocale(locale), {
     dateStyle: "short",
     timeStyle: "medium",
@@ -87,7 +87,7 @@ export function formatTimestamp(value, zone, locale) {
     timeZone: zone && zone !== "home_assistant" ? zone : undefined,
   }).format(new Date(value));
 }
-export function formatEventTime(value, zone, locale) {
+export function formatEventTime(value, { zone, locale } = {}) {
   return new Intl.DateTimeFormat(formatterLocale(locale), {
     timeStyle: "medium",
     hourCycle: hourCycle(locale),

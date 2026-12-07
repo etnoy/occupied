@@ -211,14 +211,15 @@ function scheduleDaySuffix(selected, t) {
 export function timingSummary(
   entry,
   entries,
-  t = translator(),
-  sources = [],
-  locale,
+  { t = translator(), sources = [], locale } = {},
 ) {
   if (!entry.timing) {
     return `${t("repeated_activity_window")}${scheduleDaySuffix(entry.days, t)}`;
   }
-  return timingExplanation(timingForm(entry.timing), entries, t, sources, {
+  return timingExplanation(timingForm(entry.timing), {
+    entries,
+    t,
+    sources,
     includeHints: false,
     locale,
     days: entry.days,
@@ -236,10 +237,7 @@ function clockSeconds(value) {
 }
 export function timingExplanation(
   input,
-  entries = [],
-  t = translator(),
-  sources = [],
-  options = {},
+  { entries = [], t = translator(), sources = [], ...options } = {},
 ) {
   const modified = input.latestAt || input.onlyBefore;
   const start = clockSeconds(input.start);
@@ -247,7 +245,10 @@ export function timingExplanation(
     input.mode === "absolute" &&
     Number.isFinite(start) &&
     (!input.end || clockSeconds(input.end) === start);
-  let explanation = baseTimingExplanation(input, entries, t, sources, {
+  let explanation = baseTimingExplanation(input, {
+    entries,
+    t,
+    sources,
     ...options,
     ...(modified && { includeHints: false }),
   });
@@ -266,7 +267,10 @@ export function timingExplanation(
       label =
         durationSeconds(String(boundary.startOffset)) === 0
           ? t(boundary.anchor.slice(4))
-          : baseTimingExplanation(boundary, [], t, [], {
+          : baseTimingExplanation(boundary, {
+              entries: [],
+              t,
+              sources: [],
               includeHints: false,
             }).slice(t("runs").length + 1);
     }
@@ -279,10 +283,15 @@ export function timingExplanation(
 }
 function baseTimingExplanation(
   input,
-  entries = [],
-  t = translator(),
-  sources = [],
-  { includeHints = true, subject = "runs", locale, days: selectedDays } = {},
+  {
+    entries = [],
+    t = translator(),
+    sources = [],
+    includeHints = true,
+    subject = "runs",
+    locale,
+    days: selectedDays,
+  } = {},
 ) {
   const runs = `${t(subject)}${scheduleDaySuffix(selectedDays, t)}`;
   const time = {

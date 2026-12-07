@@ -95,11 +95,10 @@
           <span class="live-clock" title={t("simulated_time")}>
             <ha-icon icon="mdi:clock-outline" aria-hidden="true"></ha-icon>
             <span class="sr-only">{t("simulated_time")}:</span>
-            {formatEventTime(
-              session.simulated_time,
-              panel.livePlan.timezone,
-              panel._hass.locale,
-            )}
+            {formatEventTime(session.simulated_time, {
+              zone: panel.livePlan.timezone,
+              locale: panel._hass.locale,
+            })}
           </span>
         {/if}
       </div>

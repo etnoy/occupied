@@ -295,7 +295,7 @@
             type="button"
             role="menuitem"
             tabindex="-1"
-            disabled={!!item.value}
+            disabled={Boolean(item.value)}
             onclick={() => {
               closeMenu();
               flushSync(() => setValue(item.key, item.initial));

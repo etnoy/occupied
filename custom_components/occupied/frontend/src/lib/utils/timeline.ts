@@ -87,9 +87,15 @@ function isStateEvent(event: PlannedEvent) {
 export function previewTimelineData(
   plan: Plan,
   program: Program,
-  names: Record<string, string> = {},
-  t: Translate = translator(),
-  locale?: HomeAssistantLocale,
+  {
+    names = {},
+    t = translator(),
+    locale,
+  }: {
+    names?: Record<string, string>;
+    t?: Translate;
+    locale?: HomeAssistantLocale;
+  } = {},
 ): Array<PreviewHistoryEntity> {
   const states = previewStateHistory(plan, program, names, t);
   const rows = new Map<string, PreviewHistoryEntity>();
@@ -140,7 +146,7 @@ export function previewTimelineData(
       time: Date.parse(event.time),
       description: [
         row.name,
-        formatEventTime(event.time, plan.timezone, locale),
+        formatEventTime(event.time, { zone: plan.timezone, locale }),
         ...actions,
       ].join("\n"),
     });
@@ -336,16 +342,15 @@ export function calendarStateHistory(
 }
 
 export function stamp(
-  value?: string | null,
-  zone?: string,
-  locale?: HomeAssistantLocale,
+  value: string | null | undefined,
+  { zone, locale }: { zone?: string; locale?: HomeAssistantLocale } = {},
 ) {
   if (!value) {
     return "—";
   }
 
   try {
-    return formatTimestamp(value, zone, locale);
+    return formatTimestamp(value, { zone, locale });
   } catch {
     return value;
   }
@@ -356,8 +361,13 @@ export function eventDetails(
   label: string,
   timezone: string,
   t: Translate,
-  locale?: HomeAssistantLocale,
-  entityNames: Record<string, string> = {},
+  {
+    locale,
+    entityNames = {},
+  }: {
+    locale?: HomeAssistantLocale;
+    entityNames?: Record<string, string>;
+  } = {},
 ) {
   const kinds = {
     random_start: "random_start",
@@ -395,7 +405,7 @@ export function eventDetails(
   }
 
   return {
-    time: formatEventTime(event.time, timezone, locale),
+    time: formatEventTime(event.time, { zone: timezone, locale }),
     source: `${label} · ${t(lookup(kinds, event.kind) || event.kind)}`,
     action,
     actionState: ["on_label", "off_label"].includes(actionLabel || "")

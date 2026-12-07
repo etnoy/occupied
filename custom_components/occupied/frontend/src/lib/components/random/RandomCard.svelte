@@ -87,7 +87,7 @@
           t,
         )}
       </span>
-      {#if warnings.length}
+      {#if warnings.length > 0}
         <span class="step-row-warning" id={`random-warning-${entry.id}`}>
           <ha-icon icon="mdi:alert-outline" aria-hidden="true"></ha-icon>
           <span>
@@ -96,27 +96,21 @@
         </span>
       {:else if !editing}
         <span class="sr-only">
-          {timingExplanation(
-            timingForm(entry.start),
+          {timingExplanation(timingForm(entry.start), {
             entries,
             t,
-            panel.catalog.time_sources,
-            {
-              subject: "starts",
-              includeHints: false,
-              locale: panel._hass.locale,
-            },
-          )}, {timingExplanation(
-            timingForm(entry.end),
+            sources: panel.catalog.time_sources,
+            subject: "starts",
+            includeHints: false,
+            locale: panel._hass.locale,
+          })}, {timingExplanation(timingForm(entry.end), {
             entries,
             t,
-            panel.catalog.time_sources,
-            {
-              subject: "ends",
-              includeHints: false,
-              locale: panel._hass.locale,
-            },
-          )}
+            sources: panel.catalog.time_sources,
+            subject: "ends",
+            includeHints: false,
+            locale: panel._hass.locale,
+          })}
         </span>{/if}
     </span>
     <span class="step-row-aside" aria-hidden="true">

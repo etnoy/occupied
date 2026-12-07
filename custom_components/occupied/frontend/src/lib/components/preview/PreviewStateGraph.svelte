@@ -52,9 +52,7 @@
         ? (calendarDayPlan(schedulePlans, plan.simulation_date) ?? plan)
         : plan,
       program,
-      names,
-      t,
-      locale,
+      { names, t, locale },
     ),
   );
 

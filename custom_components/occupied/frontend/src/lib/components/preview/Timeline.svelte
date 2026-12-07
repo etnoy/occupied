@@ -107,11 +107,10 @@
       <td colspan={liveSession ? 5 : 4}>
         <div class="now-marker">
           <span>
-            {t("preview_now")} · {formatEventTime(
-              new Date(now).toISOString(),
-              plan?.timezone,
+            {t("preview_now")} · {formatEventTime(new Date(now).toISOString(), {
+              zone: plan?.timezone,
               locale,
-            )}
+            })}
           </span>
         </div>
       </td>
@@ -176,8 +175,7 @@
                       eventLabel(event),
                       plan.timezone,
                       t,
-                      locale,
-                      entityNames,
+                      { locale, entityNames },
                     )}
                     <tr
                       class:current

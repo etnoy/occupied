@@ -82,20 +82,20 @@ void test("new mixed-domain step has one action and no hidden configuration", ()
 
 void test("blank titles are editable and generated names remain display-only", () => {
   const p = program(),
-    editor = stepEditor(p, stepEntries(p)[0]);
+    editor = stepEditor(p, { entry: stepEntries(p)[0] });
 
   editor.form.name = "";
   assert.equal(editorErrors(p, editor).name, undefined);
   const next = buildStep(p, editor);
   assert.equal(next.steps?.dinner.name, undefined);
   assert.match(stepEntries(next)[0].name, /light.a/);
-  assert.equal(stepEditor(next, stepEntries(next)[0]).form.name, "");
+  assert.equal(stepEditor(next, { entry: stepEntries(next)[0] }).form.name, "");
 });
 
 void test("related creation inherits targets and weekdays without a container", () => {
   const p = program();
   p.steps!.dinner.days = ["mon"];
-  const editor = stepEditor(p, null, stepEntries(p)[0]);
+  const editor = stepEditor(p, { entry: null, parent: stepEntries(p)[0] });
   assert.deepEqual(editor.form.entities, ["light.a", "switch.a"]);
   assert.deepEqual(editor.form.days, ["mon"]);
   const next = buildStep(p, editor);
@@ -107,14 +107,14 @@ void test("related creation inherits targets and weekdays without a container", 
 
 void test("parent and dependent weekdays can be edited independently", () => {
   const p = program(),
-    parent = stepEditor(p, stepEntries(p)[0]);
+    parent = stepEditor(p, { entry: stepEntries(p)[0] });
 
   parent.form.days = ["mon"];
   assert.deepEqual(editorErrors(p, parent), {});
   const next = buildStep(p, parent);
   assert.deepEqual(next.steps?.dinner.days, ["mon"]);
   assert.deepEqual(next.steps?.bed, p.steps?.bed);
-  const child = stepEditor(next, stepEntries(next)[1]);
+  const child = stepEditor(next, { entry: stepEntries(next)[1] });
   child.form.days = ["tue"];
   assert.deepEqual(editorErrors(next, child), {});
   assert.deepEqual(buildStep(next, child).steps?.bed.days, ["tue"]);
@@ -124,7 +124,7 @@ void test("parent and dependent weekdays can be edited independently", () => {
 
 void test("cycle errors identify the relevant field", () => {
   const p = program(),
-    editor = stepEditor(p, stepEntries(p)[0]);
+    editor = stepEditor(p, { entry: stepEntries(p)[0] });
 
   editor.form.timing = {
     mode: "relative",
@@ -180,7 +180,7 @@ void test("service payloads and qualified actions remain editable", () => {
     entities: ["light.a"],
     data: { brightness_pct: 55 },
   };
-  const editor = stepEditor(p, stepEntries(p)[0]);
+  const editor = stepEditor(p, { entry: stepEntries(p)[0] });
   assert.equal(editor.form.kind, "service");
   editor.form.name = "Renamed";
   assert.deepEqual(buildStep(p, editor).steps?.dinner.data, {
@@ -196,7 +196,7 @@ void test("scene data and selection round-trip", () => {
     entities: ["scene.evening"],
     data: { transition: 5 },
   };
-  const editor = stepEditor(p, stepEntries(p)[0]);
+  const editor = stepEditor(p, { entry: stepEntries(p)[0] });
   assert.equal(editor.form.kind, "scene");
   assert.deepEqual(buildStep(p, editor).steps?.dinner.data, { transition: 5 });
   editor.form.entities.push("scene.other");
@@ -205,7 +205,7 @@ void test("scene data and selection round-trip", () => {
 
 void test("disabled state and edits leave siblings intact", () => {
   const p = program(),
-    editor = stepEditor(p, stepEntries(p)[0]);
+    editor = stepEditor(p, { entry: stepEntries(p)[0] });
 
   const sibling = copy(p.steps!.bed);
   assert.equal(hasStepChanges(editor), false);
@@ -283,30 +283,30 @@ void test("timing explanation describes signed offsets and window bounds directl
     ["1.5s", "", "Runs 1.5 seconds after Kitchen lights"],
   ]) {
     assert.equal(
-      timingExplanation({ ...base, startOffset, endOffset }, entries),
+      timingExplanation({ ...base, startOffset, endOffset }, { entries }),
       `${expected}${endOffset ? "" : ". Add an end offset to introduce randomness"}`,
     );
   }
 
   assert.equal(
-    timingExplanation({ ...base, startOffset: "bad" }, entries),
+    timingExplanation({ ...base, startOffset: "bad" }, { entries }),
     "Enter valid offsets to see when this step runs",
   );
   assert.equal(
     timingExplanation(
       { ...base, startOffset: "1h", endOffset: "-1h" },
-      entries,
+      { entries },
     ),
     "Enter valid offsets to see when this step runs",
   );
   assert.equal(
-    timingExplanation({ ...base, anchor: "" }, entries),
+    timingExplanation({ ...base, anchor: "" }, { entries }),
     "Choose a step or event",
   );
   assert.equal(
     timingExplanation(
       { ...base, anchor: "sun:sunset", startOffset: "-20m" },
-      entries,
+      { entries },
     ),
     "Runs 20 minutes before sunset. Add an end offset to introduce randomness",
   );
@@ -318,9 +318,7 @@ void test("timing explanation describes signed offsets and window bounds directl
   assert.equal(
     timingExplanation(
       { ...base, anchor: sources[0].value },
-      [],
-      translator(),
-      sources,
+      { entries: [], t: translator(), sources },
     ),
     "Runs at the same time as Work · start. Add an end offset to introduce randomness",
   );
@@ -351,7 +349,7 @@ void test("solar timing ranges mention the anchor once at a zero-offset boundary
       `Runs at a random time during the 30 minutes ${direction} dusk`,
     );
     assert.equal(
-      timingExplanation(timing, [], translator("sv")),
+      timingExplanation(timing, { entries: [], t: translator("sv") }),
       `Körs vid en slumpmässig tid inom 30 minuter ${direction === "before" ? "före" : "efter"} skymning`,
     );
   }

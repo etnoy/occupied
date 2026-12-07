@@ -83,7 +83,7 @@
         {actionSummary(entry, t)} ·
         {entitySummary(panel.catalog, actionTargets(entry), t)}
       </span>
-      {#if warnings.length}
+      {#if warnings.length > 0}
         <span class="step-row-warning" id={`step-warning-${entry.id}`}>
           <ha-icon icon="mdi:alert-outline" aria-hidden="true"></ha-icon>
           <span>
@@ -92,13 +92,11 @@
         </span>
       {:else if !editing}
         <span class="sr-only">
-          {timingSummary(
-            entry,
-            entries,
+          {timingSummary(entry, entries, {
             t,
-            panel.catalog.time_sources,
-            panel._hass.locale,
-          )}
+            sources: panel.catalog.time_sources,
+            locale: panel._hass.locale,
+          })}
         </span>
       {/if}
     </span>

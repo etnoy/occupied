@@ -175,8 +175,7 @@ export function timeSourceChoices(
 
 export function stepEditor(
   program: Program,
-  entry?: StepEntry | null,
-  parent?: StepEntry,
+  { entry, parent }: { entry?: StepEntry | null; parent?: StepEntry } = {},
 ): StepEditor {
   const source = entry || parent;
 

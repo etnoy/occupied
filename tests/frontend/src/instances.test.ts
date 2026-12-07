@@ -418,7 +418,9 @@ async function deletionFixture() {
     },
   };
   await f.panel.reloadSaved(true);
-  f.panel.stepEditor = stepEditor(f.panel.draft, stepEntries(f.panel.draft)[0]);
+  f.panel.stepEditor = stepEditor(f.panel.draft, {
+    entry: stepEntries(f.panel.draft)[0],
+  });
   f.panel.selectedStep = "evening";
 
   return f;
@@ -1678,7 +1680,7 @@ void test("Save step validates and saves new and edited steps, then closes the e
       absolute_time: { start: "18:00:00", end: "22:00:00" },
     });
 
-    startStep(f.panel, stepEntries(f.panel.draft)[0]);
+    startStep(f.panel, { entry: stepEntries(f.panel.draft)[0] });
     f.panel.stepEditor!.form.action = "turn_off";
     createStepEditorContext(f.panel).changed("action");
     await createStepEditorContext(f.panel).submit();

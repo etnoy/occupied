@@ -389,7 +389,7 @@ export class OccupiedPanel extends HTMLElement {
   }
 
   set narrow(value: boolean) {
-    const narrow = !!value;
+    const narrow = value;
 
     if (this.hasAttribute("narrow") === narrow) {
       return;

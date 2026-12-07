@@ -32,19 +32,19 @@ export function randomExplanation(
       name: entry.name,
     })),
   ];
-  const start = timingExplanation(
-    form.start,
+  const start = timingExplanation(form.start, {
     entries,
     t,
-    catalog.time_sources,
-    {
-      includeHints: false,
-      subject: "window_starts",
-      days: form.days,
-      locale,
-    },
-  );
-  let end = timingExplanation(form.end, entries, t, catalog.time_sources, {
+    sources: catalog.time_sources,
+    includeHints: false,
+    subject: "window_starts",
+    days: form.days,
+    locale,
+  });
+  let end = timingExplanation(form.end, {
+    entries,
+    t,
+    sources: catalog.time_sources,
     includeHints: false,
     subject: "window_ends",
     locale,

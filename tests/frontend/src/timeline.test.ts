@@ -121,8 +121,10 @@ void test("event details omit stagger metadata while preserving random labels, s
     "Evening",
     "UTC",
     translator(),
-    undefined,
-    { "light.a": "Kitchen", "light.b": "Hall" },
+    {
+      locale: undefined,
+      entityNames: { "light.a": "Kitchen", "light.b": "Hall" },
+    },
   );
 
   assert.equal(details.source, "Evening · Random end");
@@ -157,7 +159,7 @@ void test("event details localize time and common actions while preserving custo
       "Evening",
       "Europe/Stockholm",
       translator(),
-      { language: "en", time_format: "12" },
+      { locale: { language: "en", time_format: "12" } },
     );
 
     assert.equal(details.action, expected);
@@ -720,7 +722,9 @@ void test("Harmony service on/off actions render as state bars, including activi
       current,
       {},
       {
-        "remote.harmony": "Harmony Hub",
+        names: {
+          "remote.harmony": "Harmony Hub",
+        },
       },
     );
 
