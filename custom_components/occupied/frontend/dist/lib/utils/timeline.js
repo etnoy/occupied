@@ -58,9 +58,7 @@ function isStateEvent(event) {
 export function previewTimelineData(
   plan,
   program,
-  names = {},
-  t = translator(),
-  locale,
+  { names = {}, t = translator(), locale } = {},
 ) {
   const states = previewStateHistory(plan, program, names, t);
   const rows = new Map();
@@ -105,7 +103,7 @@ export function previewTimelineData(
       time: Date.parse(event.time),
       description: [
         row.name,
-        formatEventTime(event.time, plan.timezone, locale),
+        formatEventTime(event.time, { zone: plan.timezone, locale }),
         ...actions,
       ].join("\n"),
     });
@@ -268,12 +266,12 @@ export function calendarStateHistory(
     );
   return previewStateHistory({ ...day, events }, program, names, t);
 }
-export function stamp(value, zone, locale) {
+export function stamp(value, { zone, locale } = {}) {
   if (!value) {
     return "—";
   }
   try {
-    return formatTimestamp(value, zone, locale);
+    return formatTimestamp(value, { zone, locale });
   } catch {
     return value;
   }
@@ -283,8 +281,7 @@ export function eventDetails(
   label,
   timezone,
   t,
-  locale,
-  entityNames = {},
+  { locale, entityNames = {} } = {},
 ) {
   const kinds = {
     random_start: "random_start",
@@ -313,7 +310,7 @@ export function eventDetails(
     action += ` · ${t("superseded")}`;
   }
   return {
-    time: formatEventTime(event.time, timezone, locale),
+    time: formatEventTime(event.time, { zone: timezone, locale }),
     source: `${label} · ${t(lookup(kinds, event.kind) || event.kind)}`,
     action,
     actionState: ["on_label", "off_label"].includes(actionLabel || "")

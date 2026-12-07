@@ -34,7 +34,7 @@
   <p>
     {panel.t("delete_random_event_hint")}
   </p>
-  {#if dependents.length}
+  {#if dependents.length > 0}
     <p>{panel.t("used_by")}:</p>
     <ul>
       {#each dependents as entry (entry.id)}

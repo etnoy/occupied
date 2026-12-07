@@ -52,24 +52,22 @@ export async function deleteStep(panel: LoadedOccupiedPanel, id: string) {
 
 export function startStep(
   panel: LoadedOccupiedPanel,
-  entry?: StepEntry | null,
-  parent?: StepEntry,
+  { entry, parent }: { entry?: StepEntry | null; parent?: StepEntry } = {},
 ) {
   if (panel.activeEditor) {
-    panel.requestStepExit(() => startStep(panel, entry, parent));
+    panel.requestStepExit(() => startStep(panel, { entry, parent }));
 
     return;
   }
 
-  showStep(panel, entry, parent);
+  showStep(panel, { entry, parent });
 }
 
 function showStep(
   panel: LoadedOccupiedPanel,
-  entry?: StepEntry | null,
-  parent?: StepEntry,
+  { entry, parent }: { entry?: StepEntry | null; parent?: StepEntry } = {},
 ) {
-  panel.stepEditor = stepEditor(panel.draft, entry, parent);
+  panel.stepEditor = stepEditor(panel.draft, { entry, parent });
   panel.tab = "steps";
   panel.error = "";
   panel.issues = [];
@@ -112,7 +110,7 @@ export function openStep(panel: LoadedOccupiedPanel, entry: StepEntry) {
 }
 
 function showEntry(panel: LoadedOccupiedPanel, entry: StepEntry) {
-  showStep(panel, entry);
+  showStep(panel, { entry });
 }
 
 export function actionSummary(entry: StepEntry, t: Translate) {

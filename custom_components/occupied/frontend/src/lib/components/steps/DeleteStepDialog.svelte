@@ -43,7 +43,7 @@
   <h2 id="step-delete-title">{t("delete_step_confirm")}</h2>
   <div id="step-delete-description">
     <p>{entry.name}</p>
-    {#if dependents.length}
+    {#if dependents.length > 0}
       <p>{t("used_by")}:</p>
       <ul>
         {#each dependents as name, index (index)}

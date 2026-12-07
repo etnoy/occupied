@@ -205,7 +205,7 @@
           closeMenu();
 
           if (entry) {
-            startStep(panel, null, entry);
+            startStep(panel, { entry: null, parent: entry });
           }
         }}
       >

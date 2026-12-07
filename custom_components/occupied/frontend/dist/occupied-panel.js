@@ -103,7 +103,7 @@ function formatClock(value, locale) {
     timeZone: "UTC",
   }).format(date);
 }
-function formatEventTime(value, zone, locale) {
+function formatEventTime(value, { zone, locale } = {}) {
   return new Intl.DateTimeFormat(formatterLocale(locale), {
     timeStyle: "medium",
     hourCycle: hourCycle(locale),
@@ -1599,11 +1599,18 @@ function scheduleDaySuffix(selected, t) {
       : lastDay;
   return ` ${t("on")} ${dayList}`;
 }
-function timingSummary(entry, entries, t = translator(), sources = [], locale) {
+function timingSummary(
+  entry,
+  entries,
+  { t = translator(), sources = [], locale } = {},
+) {
   if (!entry.timing) {
     return `${t("repeated_activity_window")}${scheduleDaySuffix(entry.days, t)}`;
   }
-  return timingExplanation(timingForm(entry.timing), entries, t, sources, {
+  return timingExplanation(timingForm(entry.timing), {
+    entries,
+    t,
+    sources,
     includeHints: false,
     locale,
     days: entry.days,
@@ -1621,10 +1628,7 @@ function clockSeconds(value) {
 }
 function timingExplanation(
   input,
-  entries = [],
-  t = translator(),
-  sources = [],
-  options = {},
+  { entries = [], t = translator(), sources = [], ...options } = {},
 ) {
   const modified = input.latestAt || input.onlyBefore;
   const start = clockSeconds(input.start);
@@ -1632,7 +1636,10 @@ function timingExplanation(
     input.mode === "absolute" &&
     Number.isFinite(start) &&
     (!input.end || clockSeconds(input.end) === start);
-  let explanation = baseTimingExplanation(input, entries, t, sources, {
+  let explanation = baseTimingExplanation(input, {
+    entries,
+    t,
+    sources,
     ...options,
     ...(modified && { includeHints: false }),
   });
@@ -1651,7 +1658,10 @@ function timingExplanation(
       label2 =
         durationSeconds(String(boundary2.startOffset)) === 0
           ? t(boundary2.anchor.slice(4))
-          : baseTimingExplanation(boundary2, [], t, [], {
+          : baseTimingExplanation(boundary2, {
+              entries: [],
+              t,
+              sources: [],
               includeHints: false,
             }).slice(t("runs").length + 1);
     }
@@ -1666,10 +1676,15 @@ function timingExplanation(
 }
 function baseTimingExplanation(
   input,
-  entries = [],
-  t = translator(),
-  sources = [],
-  { includeHints = true, subject = "runs", locale, days: selectedDays } = {},
+  {
+    entries = [],
+    t = translator(),
+    sources = [],
+    includeHints = true,
+    subject = "runs",
+    locale,
+    days: selectedDays,
+  } = {},
 ) {
   const runs = `${t(subject)}${scheduleDaySuffix(selectedDays, t)}`;
   const time = {
@@ -15703,7 +15718,7 @@ function timeSourceChoices(
       }))),
   ];
 }
-function stepEditor(program, entry, parent) {
+function stepEditor(program, { entry, parent } = {}) {
   const source2 = entry || parent;
   const form = {
     ...actionForm(source2),
@@ -16599,15 +16614,15 @@ async function deleteStep(panel, id) {
   }
   return false;
 }
-function startStep(panel, entry, parent) {
+function startStep(panel, { entry, parent } = {}) {
   if (panel.activeEditor) {
-    panel.requestStepExit(() => startStep(panel, entry, parent));
+    panel.requestStepExit(() => startStep(panel, { entry, parent }));
     return;
   }
-  showStep(panel, entry, parent);
+  showStep(panel, { entry, parent });
 }
-function showStep(panel, entry, parent) {
-  panel.stepEditor = stepEditor(panel.draft, entry, parent);
+function showStep(panel, { entry, parent } = {}) {
+  panel.stepEditor = stepEditor(panel.draft, { entry, parent });
   panel.tab = "steps";
   panel.error = "";
   panel.issues = [];
@@ -16641,7 +16656,7 @@ function openStep(panel, entry) {
   showEntry(panel, entry);
 }
 function showEntry(panel, entry) {
-  showStep(panel, entry);
+  showStep(panel, { entry });
 }
 function actionSummary(entry, t) {
   const mapping = editableEntityMapping(entry);
@@ -16801,7 +16816,7 @@ function DeleteStepDialog($$anchor, $$props) {
       append($$anchor2, p_3);
     };
     if_block(node_1, ($$render) => {
-      if (get(dependents).length) $$render(consequent);
+      if (get(dependents).length > 0) $$render(consequent);
       else $$render(alternate, -1);
     });
   }
@@ -17391,7 +17406,7 @@ function StepActions($$anchor, $$props) {
       delegated("click", button_3, () => {
         closeMenu();
         if ($$props.entry) {
-          startStep($$props.panel, null, $$props.entry);
+          startStep($$props.panel, { entry: null, parent: $$props.entry });
         }
       });
       append($$anchor2, button_3);
@@ -18849,9 +18864,8 @@ function TimingEditor($$anchor, $$props) {
         ($0) => set_text(text_10, $0),
         [
           () =>
-            timingExplanation(
-              get(time),
-              [
+            timingExplanation(get(time), {
+              entries: [
                 ...stepEntries(
                   $$props.panel.draft,
                   $$props.panel.catalog,
@@ -18865,15 +18879,13 @@ function TimingEditor($$anchor, $$props) {
                   name: entry.name,
                 })),
               ],
-              get(t),
-              $$props.panel.catalog.time_sources,
-              {
-                locale: $$props.panel._hass.locale,
-                days: get(form).days,
-                subject: explanationSubject(),
-                includeHints: explanationSubject() === "runs",
-              },
-            ),
+              t: get(t),
+              sources: $$props.panel.catalog.time_sources,
+              locale: $$props.panel._hass.locale,
+              days: get(form).days,
+              subject: explanationSubject(),
+              includeHints: explanationSubject() === "runs",
+            }),
         ],
       );
       append($$anchor2, p_3);
@@ -19163,10 +19175,13 @@ function EntityRow($$anchor, $$props) {
         ($$anchor3, item) => {
           var button_2 = root_27();
           var text_1 = only_child(button_2, true);
-          template_effect(() => {
-            button_2.disabled = !!get(item).value;
-            set_text(text_1, get(item).label);
-          });
+          template_effect(
+            ($0) => {
+              button_2.disabled = $0;
+              set_text(text_1, get(item).label);
+            },
+            [() => Boolean(get(item).value)],
+          );
           delegated("click", button_2, () => {
             closeMenu();
             flushSync(() => setValue(get(item).key, get(item).initial));
@@ -23035,19 +23050,17 @@ function StepCard($$anchor, $$props) {
         ($0) => set_text(text_3, $0),
         [
           () =>
-            timingSummary(
-              $$props.entry,
-              $$props.entries,
-              get(t),
-              $$props.panel.catalog.time_sources,
-              $$props.panel._hass.locale,
-            ),
+            timingSummary($$props.entry, $$props.entries, {
+              t: get(t),
+              sources: $$props.panel.catalog.time_sources,
+              locale: $$props.panel._hass.locale,
+            }),
         ],
       );
       append($$anchor2, span_7);
     };
     if_block(node_2, ($$render) => {
-      if ($$props.warnings.length) $$render(consequent_1);
+      if ($$props.warnings.length > 0) $$render(consequent_1);
       else if (!get(editing)) $$render(consequent_2, 1);
     });
   }
@@ -23206,7 +23219,7 @@ function DeleteRandomDialog($$anchor, $$props) {
       append($$anchor2, fragment);
     };
     if_block(node, ($$render) => {
-      if (get(dependents).length) $$render(consequent);
+      if (get(dependents).length > 0) $$render(consequent);
     });
   }
   var div = sibling(node, 2);
@@ -23856,19 +23869,19 @@ function randomExplanation(
       name: entry.name,
     })),
   ];
-  const start = timingExplanation(
-    form.start,
+  const start = timingExplanation(form.start, {
     entries,
     t,
-    catalog.time_sources,
-    {
-      includeHints: false,
-      subject: "window_starts",
-      days: form.days,
-      locale,
-    },
-  );
-  let end = timingExplanation(form.end, entries, t, catalog.time_sources, {
+    sources: catalog.time_sources,
+    includeHints: false,
+    subject: "window_starts",
+    days: form.days,
+    locale,
+  });
+  let end = timingExplanation(form.end, {
+    entries,
+    t,
+    sources: catalog.time_sources,
     includeHints: false,
     subject: "window_ends",
     locale,
@@ -24734,35 +24747,29 @@ function RandomCard($$anchor, $$props) {
         ($0, $1) => set_text(text_3, `${$0 ?? ""}, ${$1 ?? ""}`),
         [
           () =>
-            timingExplanation(
-              timingForm($$props.entry.start),
-              $$props.entries,
-              get(t),
-              $$props.panel.catalog.time_sources,
-              {
-                subject: "starts",
-                includeHints: false,
-                locale: $$props.panel._hass.locale,
-              },
-            ),
+            timingExplanation(timingForm($$props.entry.start), {
+              entries: $$props.entries,
+              t: get(t),
+              sources: $$props.panel.catalog.time_sources,
+              subject: "starts",
+              includeHints: false,
+              locale: $$props.panel._hass.locale,
+            }),
           () =>
-            timingExplanation(
-              timingForm($$props.entry.end),
-              $$props.entries,
-              get(t),
-              $$props.panel.catalog.time_sources,
-              {
-                subject: "ends",
-                includeHints: false,
-                locale: $$props.panel._hass.locale,
-              },
-            ),
+            timingExplanation(timingForm($$props.entry.end), {
+              entries: $$props.entries,
+              t: get(t),
+              sources: $$props.panel.catalog.time_sources,
+              subject: "ends",
+              includeHints: false,
+              locale: $$props.panel._hass.locale,
+            }),
         ],
       );
       append($$anchor2, span_6);
     };
     if_block(node_2, ($$render) => {
-      if ($$props.warnings.length) $$render(consequent_1);
+      if ($$props.warnings.length > 0) $$render(consequent_1);
       else if (!get(editing)) $$render(consequent_2, 1);
     });
   }
@@ -26520,9 +26527,7 @@ function isStateEvent(event2) {
 function previewTimelineData(
   plan,
   program,
-  names = {},
-  t = translator(),
-  locale,
+  { names = {}, t = translator(), locale } = {},
 ) {
   const states = previewStateHistory(plan, program, names, t);
   const rows = /* @__PURE__ */ new Map();
@@ -26569,7 +26574,7 @@ function previewTimelineData(
       time: Date.parse(event2.time),
       description: [
         row.name,
-        formatEventTime(event2.time, plan.timezone, locale),
+        formatEventTime(event2.time, { zone: plan.timezone, locale }),
         ...actions,
       ].join("\n"),
     });
@@ -26710,7 +26715,13 @@ function previewStateHistory(plan, program, names = {}, t = translator()) {
   }
   return [...entities.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
-function eventDetails(event2, label2, timezone, t, locale, entityNames = {}) {
+function eventDetails(
+  event2,
+  label2,
+  timezone,
+  t,
+  { locale, entityNames = {} } = {},
+) {
   const kinds = {
     random_start: "random_start",
     random_end: "random_end",
@@ -26738,7 +26749,7 @@ function eventDetails(event2, label2, timezone, t, locale, entityNames = {}) {
     action2 += ` \xB7 ${t("superseded")}`;
   }
   return {
-    time: formatEventTime(event2.time, timezone, locale),
+    time: formatEventTime(event2.time, { zone: timezone, locale }),
     source: `${label2} \xB7 ${t(lookup(kinds, event2.kind) || event2.kind)}`,
     action: action2,
     actionState: ["on_label", "off_label"].includes(actionLabel || "")
@@ -26857,9 +26868,7 @@ function PreviewStateGraph($$anchor, $$props) {
           ) ?? $$props.plan)
         : $$props.plan,
       $$props.program,
-      names(),
-      $$props.t,
-      get(locale),
+      { names: names(), t: $$props.t, locale: get(locale) },
     ),
   );
   let config = user_derived(() => $$props.hass.config);
@@ -27200,11 +27209,10 @@ function Timeline($$anchor, $$props) {
       [
         () => t()("preview_now"),
         () =>
-          formatEventTime(
-            new Date(get(now)).toISOString(),
-            $$props.plan?.timezone,
-            $$props.locale,
-          ),
+          formatEventTime(new Date(get(now)).toISOString(), {
+            zone: $$props.plan?.timezone,
+            locale: $$props.locale,
+          }),
       ],
     );
     append($$anchor2, tbody);
@@ -27411,8 +27419,7 @@ function Timeline($$anchor, $$props) {
                       eventLabel(get(event2)),
                       $$props.plan.timezone,
                       t(),
-                      $$props.locale,
-                      entityNames(),
+                      { locale: $$props.locale, entityNames: entityNames() },
                     ),
                   );
                   var tr_2 = root_1110();
@@ -27910,11 +27917,10 @@ function LivePreviewControls($$anchor, $$props) {
               () => get(t)("simulated_time"),
               () => get(t)("simulated_time"),
               () =>
-                formatEventTime(
-                  get(session).simulated_time,
-                  $$props.panel.livePlan.timezone,
-                  $$props.panel._hass.locale,
-                ),
+                formatEventTime(get(session).simulated_time, {
+                  zone: $$props.panel.livePlan.timezone,
+                  locale: $$props.panel._hass.locale,
+                }),
             ],
           );
           append($$anchor3, span_3);
@@ -28502,9 +28508,7 @@ function UnsavedStepDialog($$anchor, $$props) {
   function keydown(event2) {
     if (!(
       event2.key === "Tab" &&
-      (event2.shiftKey
-        ? event2.target === keepEditing
-        : event2.target === discard)
+      event2.target === (event2.shiftKey ? keepEditing : discard)
     )) {
       return;
     }
@@ -29826,7 +29830,7 @@ var OccupiedPanel = class extends HTMLElement {
     void this._load();
   }
   set narrow(value) {
-    const narrow = !!value;
+    const narrow = value;
     if (this.hasAttribute("narrow") === narrow) {
       return;
     }

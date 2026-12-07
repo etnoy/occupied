@@ -56,7 +56,7 @@ void test("imported custom actions show one entity per line and save unchanged",
     },
   };
 
-  const editor = stepEditor(program, stepEntries(program)[0]);
+  const editor = stepEditor(program, { entry: stepEntries(program)[0] });
   assert.equal(
     editor.form.customYaml,
     [
@@ -211,7 +211,7 @@ void test("metadata and random edits retain complete ordered actions", () => {
     },
   };
 
-  const editor = stepEditor(program, stepEntries(program)[0]);
+  const editor = stepEditor(program, { entry: stepEntries(program)[0] });
   editor.form.name = "Renamed";
   editor.form.timing.start = "19:00";
   assert.deepEqual(

@@ -414,9 +414,8 @@
     <p class="timing-readout" data-timing-explanation aria-live="polite">
       <ha-icon icon="mdi:clock-outline" aria-hidden="true"></ha-icon>
       <span>
-        {timingExplanation(
-          time,
-          [
+        {timingExplanation(time, {
+          entries: [
             ...stepEntries(panel.draft, panel.catalog, panel.t),
             ...randomEntries(panel.draft, panel.catalog).map((entry) => ({
               id: `random:${entry.id}`,
@@ -424,14 +423,12 @@
             })),
           ],
           t,
-          panel.catalog.time_sources,
-          {
-            locale: panel._hass.locale,
-            days: form.days,
-            subject: explanationSubject,
-            includeHints: explanationSubject === "runs",
-          },
-        )}
+          sources: panel.catalog.time_sources,
+          locale: panel._hass.locale,
+          days: form.days,
+          subject: explanationSubject,
+          includeHints: explanationSubject === "runs",
+        })}
       </span>
     </p>
   {/if}

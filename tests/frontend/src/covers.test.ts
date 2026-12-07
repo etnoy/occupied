@@ -55,7 +55,7 @@ void test("all dedicated cover commands round-trip through the step editor as na
       },
     };
 
-    const editor = stepEditor(p, stepEntries(p)[0]);
+    const editor = stepEditor(p, { entry: stepEntries(p)[0] });
     assert.equal(editor.form.kind, "cover");
     assert.deepEqual(actionErrors(editor.form), {});
     assert.deepEqual(buildStep(p, editor), p);

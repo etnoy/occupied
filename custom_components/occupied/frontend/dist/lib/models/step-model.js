@@ -136,7 +136,7 @@ export function timeSourceChoices(
       }))),
   ];
 }
-export function stepEditor(program, entry, parent) {
+export function stepEditor(program, { entry, parent } = {}) {
   const source = entry || parent;
   const form = {
     ...actionForm(source),

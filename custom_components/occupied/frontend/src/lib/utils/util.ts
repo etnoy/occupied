@@ -285,18 +285,38 @@ function scheduleDaySuffix(selected: Array<string> | undefined, t: Translate) {
   return ` ${t("on")} ${dayList}`;
 }
 
+type TimingExplanationOptions = {
+  entries?: Array<Pick<StepEntry, "id" | "name">>;
+  t?: Translate;
+  sources?: Array<Pick<TimeSource, "value" | "name">>;
+  includeHints?: boolean;
+  subject?: "runs" | "window_starts" | "window_ends" | "starts" | "ends";
+  locale?: HomeAssistantLocale;
+  days?: Array<string>;
+};
+
 export function timingSummary(
   entry: Pick<StepEntry, "timing"> & Partial<Pick<StepEntry, "days">> & Action,
   entries: Array<Pick<StepEntry, "id" | "name">>,
-  t: Translate = translator(),
-  sources: Array<Pick<TimeSource, "value" | "name">> = [],
-  locale?: HomeAssistantLocale,
+  {
+    t = translator(),
+    sources = [],
+    locale,
+  }: {
+    t?: Translate;
+    sources?: Array<Pick<TimeSource, "value" | "name">>;
+    locale?: HomeAssistantLocale;
+  } = {},
 ) {
   if (!entry.timing) {
     return `${t("repeated_activity_window")}${scheduleDaySuffix(entry.days, t)}`;
   }
 
-  return timingExplanation(timingForm(entry.timing), entries, t, sources, {
+  return timingExplanation(timingForm(entry.timing), {
+    entries,
+    t,
+    sources,
+
     includeHints: false,
     locale,
     days: entry.days,
@@ -316,10 +336,12 @@ function clockSeconds(value: string | undefined) {
 
 export function timingExplanation(
   input: Pick<TimingForm, "mode"> & Partial<Omit<TimingForm, "mode">>,
-  entries: Array<Pick<StepEntry, "id" | "name">> = [],
-  t: Translate = translator(),
-  sources: Array<Pick<TimeSource, "value" | "name">> = [],
-  options: Parameters<typeof baseTimingExplanation>[4] = {},
+  {
+    entries = [],
+    t = translator(),
+    sources = [],
+    ...options
+  }: TimingExplanationOptions = {},
 ) {
   const modified = input.latestAt || input.onlyBefore;
   const start = clockSeconds(input.start);
@@ -329,7 +351,11 @@ export function timingExplanation(
     Number.isFinite(start) &&
     (!input.end || clockSeconds(input.end) === start);
 
-  let explanation = baseTimingExplanation(input, entries, t, sources, {
+  let explanation = baseTimingExplanation(input, {
+    entries,
+    t,
+    sources,
+
     ...options,
     ...(modified && { includeHints: false }),
   });
@@ -352,7 +378,11 @@ export function timingExplanation(
       label =
         durationSeconds(String(boundary.startOffset)) === 0
           ? t(boundary.anchor.slice(4))
-          : baseTimingExplanation(boundary, [], t, [], {
+          : baseTimingExplanation(boundary, {
+              entries: [],
+              t,
+              sources: [],
+
               includeHints: false,
             }).slice(t("runs").length + 1);
     }
@@ -371,20 +401,15 @@ export function timingExplanation(
 
 function baseTimingExplanation(
   input: Pick<TimingForm, "mode"> & Partial<Omit<TimingForm, "mode">>,
-  entries: Array<Pick<StepEntry, "id" | "name">> = [],
-  t: Translate = translator(),
-  sources: Array<Pick<TimeSource, "value" | "name">> = [],
   {
+    entries = [],
+    t = translator(),
+    sources = [],
     includeHints = true,
     subject = "runs",
     locale,
     days: selectedDays,
-  }: {
-    includeHints?: boolean;
-    subject?: "runs" | "window_starts" | "window_ends" | "starts" | "ends";
-    locale?: HomeAssistantLocale;
-    days?: Array<string>;
-  } = {},
+  }: TimingExplanationOptions = {},
 ) {
   const runs = `${t(subject)}${scheduleDaySuffix(selectedDays, t)}`;
 

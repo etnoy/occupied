@@ -116,8 +116,7 @@ export function formatClock(value: string, locale?: HomeAssistantLocale) {
 
 export function formatTimestamp(
   value: string,
-  zone?: string,
-  locale?: HomeAssistantLocale,
+  { zone, locale }: { zone?: string; locale?: HomeAssistantLocale } = {},
 ) {
   return new Intl.DateTimeFormat(formatterLocale(locale), {
     dateStyle: "short",
@@ -129,8 +128,7 @@ export function formatTimestamp(
 
 export function formatEventTime(
   value: string,
-  zone?: string,
-  locale?: HomeAssistantLocale,
+  { zone, locale }: { zone?: string; locale?: HomeAssistantLocale } = {},
 ) {
   return new Intl.DateTimeFormat(formatterLocale(locale), {
     timeStyle: "medium",

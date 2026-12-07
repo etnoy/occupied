@@ -38,15 +38,15 @@ export async function deleteStep(panel, id) {
   }
   return false;
 }
-export function startStep(panel, entry, parent) {
+export function startStep(panel, { entry, parent } = {}) {
   if (panel.activeEditor) {
-    panel.requestStepExit(() => startStep(panel, entry, parent));
+    panel.requestStepExit(() => startStep(panel, { entry, parent }));
     return;
   }
-  showStep(panel, entry, parent);
+  showStep(panel, { entry, parent });
 }
-function showStep(panel, entry, parent) {
-  panel.stepEditor = stepEditor(panel.draft, entry, parent);
+function showStep(panel, { entry, parent } = {}) {
+  panel.stepEditor = stepEditor(panel.draft, { entry, parent });
   panel.tab = "steps";
   panel.error = "";
   panel.issues = [];
@@ -80,7 +80,7 @@ export function openStep(panel, entry) {
   showEntry(panel, entry);
 }
 function showEntry(panel, entry) {
-  showStep(panel, entry);
+  showStep(panel, { entry });
 }
 export function actionSummary(entry, t) {
   const mapping = editableEntityMapping(entry);
