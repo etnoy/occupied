@@ -26,7 +26,7 @@ import { buildStep, stepEditor, stepEntries } from
 const program = JSON.parse(readFileSync(0, 'utf8'));
 console.log(JSON.stringify(stepEntries(program).map(entry => ({
   id: entry.id,
-  program: buildStep(program, stepEditor(program, entry)),
+  program: buildStep(program, stepEditor(program, { entry })),
 }))));
 """
 
