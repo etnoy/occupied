@@ -46,6 +46,6 @@
   },
   "dependencies": {
     "kumo-svelte": "0.19.1",
-    "svelte": "5.60.0"
+    "svelte": "5.60.2"
   }
 }
