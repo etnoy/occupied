@@ -11,10 +11,6 @@ export function isBoolean(value) {
 export function isObject(value) {
   return value !== null && typeof value === "object";
 }
-/**
-Narrows JSON.parse output to an object. Parsed JSON only ever holds JSON
-values, so the object's members are JsonValue.
-*/
 export function isJsonObject(value) {
   return isObject(value) && !Array.isArray(value);
 }

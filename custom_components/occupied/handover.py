@@ -1,5 +1,3 @@
-"""Pure bounded fade/step/stagger construction from observed lighting."""
-
 import hashlib
 import math
 from dataclasses import dataclass
@@ -38,12 +36,10 @@ def calls_for_target(
     data.pop("brightness_pct", None)
     service = "turn_on" if target.state == "on" else "turn_off"
     if not dimmable:
-        # Stable staggering avoids a whole-house simultaneous on/off edge.
         fraction = int.from_bytes(hashlib.sha256(entity.encode()).digest()[:8]) / (2**64 - 1)
         at = start + timedelta(seconds=duration * (0.5 + fraction / 2))
         return (HandoverCall(at, service, {}),)
     if target.state == "on" and target.brightness_pct is None:
-        # Delegate unspecified brightness to HA/the device instead of inventing it.
         payload = data | ({"transition": duration} if native_transition and duration else {})
         return (
             HandoverCall(

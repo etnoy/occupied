@@ -1,5 +1,3 @@
-"""Exercise cold imports without pytest collection warming Pydantic's plugin cache."""
-
 import subprocess
 import sys
 from textwrap import dedent

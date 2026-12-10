@@ -1,5 +1,3 @@
-"""Hard overlap errors cannot replace a controller's saved program."""
-
 from copy import deepcopy
 from datetime import timedelta
 

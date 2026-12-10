@@ -161,7 +161,6 @@ export function managedOffEntities(
   return [...overlaps];
 }
 
-// Targets remain inspectable while unrelated editor fields are incomplete.
 export function actionFormTargets(form: ActionForm): Action {
   return form.kind === "custom"
     ? {

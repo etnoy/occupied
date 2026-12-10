@@ -1,6 +1,5 @@
 import type { Issue, RandomEntry, StepEntry } from "../types.js";
 
-// Keep warnings without a visible card in the panel's general issue list.
 function warningEntryId(
   issue: Issue,
   entries: Array<Pick<StepEntry | RandomEntry, "id" | "path">>,

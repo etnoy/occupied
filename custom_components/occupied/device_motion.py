@@ -1,5 +1,3 @@
-"""Bounded recognition of device reports progressing toward a dispatched target."""
-
 import math
 from datetime import datetime, timedelta
 
@@ -47,7 +45,6 @@ def motion_for(action, observed, now):
         states = {observed["state"], state, "opening" if value > initial else "closing"}
     else:
         return None
-    # Unknown brightness cannot establish a safe direction of travel.
     if not targets or any(observed["attributes"].get(key) is None for key in targets):
         return None
     return {
@@ -62,7 +59,6 @@ def motion_for(action, observed, now):
 def progresses(motion, observed, now):
     if observed is None or now > datetime.fromisoformat(motion["deadline"]):
         return False
-    # Also reject off for persisted motions created before turn_on excluded it.
     if motion["state"] == "on" and observed["state"] == "off":
         return False
     previous, targets = motion["observed"], motion["targets"]
@@ -71,7 +67,6 @@ def progresses(motion, observed, now):
     if observed["state"] not in motion["states"]:
         return False
     attrs, before = observed["attributes"], previous["attributes"]
-    # HA derives color attributes from each other; compare the requested mode.
     ignored = (
         {"hs_color", "rgb_color", "color_temp_kelvin"}
         if any(key in targets for key in ("hs_color", "rgb_color", "color_temp_kelvin"))
@@ -109,8 +104,6 @@ def progresses(motion, observed, now):
                 initial = 0
             if not min(initial, end) - tolerance <= current <= max(initial, end) + tolerance:
                 return False
-            # Keep the furthest progress, so repeated rounding jitter cannot
-            # accumulate into a reversal that masks outside control.
             progress = (
                 max(initial, min(current, end))
                 if end >= initial

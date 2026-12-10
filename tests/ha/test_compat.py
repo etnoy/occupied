@@ -1,5 +1,3 @@
-"""Controller activity lookup across the supported device-registry APIs."""
-
 from types import SimpleNamespace
 from unittest.mock import Mock
 

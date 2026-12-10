@@ -45,7 +45,6 @@ export interface CoverPosition {
   tilt_position?: number;
 }
 
-// These are authored targets, without inferred travel times or stop positions.
 export function coverTarget(
   action: Pick<Action, "action" | "data">,
   previous: CoverPosition = {},

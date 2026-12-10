@@ -1,5 +1,3 @@
-"""Time-source changes recover enabled controllers and respect inactive gates."""
-
 from unittest.mock import AsyncMock
 
 import pytest
@@ -43,8 +41,6 @@ async def test_fixed_source_recovers_an_enabled_controller(
     ensure = engine._ensure_plans
 
     async def compile_source():
-        # Isolate the recovery path from the particular planner error. Invalid
-        # sampled windows and executor failures use this same exception path.
         if hass.states.get("input_datetime.clock").state == "broken":
             raise ValueError("Time source cannot currently be compiled")
         await ensure()

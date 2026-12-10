@@ -38,7 +38,6 @@ export function entityAvailability(
   );
 }
 
-// One background refresh at a time, with a trailing refresh for changes in flight.
 export class PanelRecovery {
   private connection?: HomeAssistant["connection"];
   private timer?: ReturnType<typeof setTimeout>;
@@ -135,9 +134,7 @@ export class PanelRecovery {
     let success = false;
 
     try {
-      success = await this.refresh();
-    } catch {
-      // A failed refresh must remain retryable without an unhandled rejection.
+      success = await this.refresh().catch(() => false);
     } finally {
       if (generation === this.generation) {
         this.running = false;

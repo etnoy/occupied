@@ -1,5 +1,3 @@
-"""Diagnostics omit controller details unless explicitly requested by an admin."""
-
 from homeassistant.components.diagnostics import REDACTED
 
 

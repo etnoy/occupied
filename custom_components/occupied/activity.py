@@ -1,5 +1,3 @@
-"""Readable device activity for successfully handled Occupied service calls."""
-
 from homeassistant.core import callback
 
 from .compat import controller_device
@@ -41,7 +39,6 @@ def _action_message(action, target, data):
 
 @callback
 def async_log_action(engine, action, targets, data, context):
-    """Attribute each target to the controller device and the service context."""
     device = controller_device(engine.hass, engine.entry_id)
     for entity_id in targets:
         state = engine.hass.states.get(entity_id)

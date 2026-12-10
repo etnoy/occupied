@@ -1,5 +1,3 @@
-"""Prove startup → gate → real HA timers → real service registry without a browser."""
-
 import asyncio
 from datetime import timedelta
 
@@ -41,7 +39,7 @@ async def test_already_armed_at_startup_drives_services_without_browser(
     assert engine.active
     assert engine.session == 1
     assert engine.status == "transitioning"
-    assert not devices  # No initial cutover.
+    assert not devices
 
     await advance(hass, freezer, 30)
     assert [(call.domain, call.service) for call in devices] == [("light", "turn_on")]

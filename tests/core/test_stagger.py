@@ -1,5 +1,3 @@
-"""Uniform ticks, one permutation per transition, and canonical scheduling contracts."""
-
 from datetime import UTC, date, datetime, timedelta
 
 import pytest

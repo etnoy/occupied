@@ -1,6 +1,3 @@
-// Historical HA shells can reject their own setup toast and navigation animations,
-// and HA 2025.5 can apply a theme update before a reloaded page has its config.
-// Keep these exceptions narrow so panel failures always reach the smoke assertion.
 export function expectedHaShellError(
   error: Error,
   panelStarted: boolean,

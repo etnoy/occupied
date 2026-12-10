@@ -1,5 +1,3 @@
-"""HA-free codecs for saved plans and resolved actions."""
-
 from datetime import UTC, date, datetime
 
 from .planner import PLANNER_VERSION, DailyPlan, PlanEvent, ResolvedAction
@@ -60,7 +58,6 @@ def plan_from_data(data):
                 f"{PLANNER_VERSION}; rebuilding plans"
             )
         raise ValueError("Unsupported saved planner version")
-    # The shape check rejects obsolete caches without changing version numbers.
     events = events_from_data(data["events"])
     start, end = instant(data["start"]), instant(data["end"])
     if (

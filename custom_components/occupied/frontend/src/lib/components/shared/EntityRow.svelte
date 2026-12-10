@@ -328,7 +328,6 @@
               }}
             ></state-badge>
           {/if}
-          <!-- HA selectors manage their native inputs inside the custom element. -->
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
           <ha-selector
             tabindex="0"
@@ -455,7 +454,6 @@
     flex: 1;
   }
 
-  /* HA’s RGB selector adds this spacing as an inner input margin. */
   .entity-property[data-property="rgbColor"] ha-selector {
     --ha-space-1: 0px;
   }

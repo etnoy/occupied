@@ -1,5 +1,3 @@
-"""Known light projection and handover without baseline or brightness invention."""
-
 from datetime import UTC, date, datetime
 
 import pytest

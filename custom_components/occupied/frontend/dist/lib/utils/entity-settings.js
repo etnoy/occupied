@@ -78,9 +78,7 @@ export function editableEntityMapping(source) {
       }),
       transition: String(settings.transition ?? ""),
       ...(settings.rgb_color !== undefined && {
-        rgbColor: [
-          .../* SAFETY: The preceding validation establishes a finite numeric value before constructing the entity setting. */ settings.rgb_color,
-        ],
+        rgbColor: [...settings.rgb_color],
       }),
       ...(settings.color_temp_kelvin !== undefined && {
         colorTemp: String(settings.color_temp_kelvin),

@@ -114,7 +114,6 @@ export interface EntitySettingsForm {
   transition: string;
   rgbColor?: Array<number>;
   colorTemp?: string;
-  // Keep device precision until the percentage is edited.
   rawBrightness?: number;
 }
 
@@ -541,7 +540,6 @@ declare global {
   }
 }
 
-// Requests carry JSON plus the explicitly modeled editor payloads.
 export interface WebSocketMessage {
   [key: string]: JsonValue | Program | Action | undefined;
 }

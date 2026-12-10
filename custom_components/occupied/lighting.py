@@ -1,5 +1,3 @@
-"""Project only known typed light intents; no invented initial state."""
-
 from dataclasses import asdict, dataclass
 from datetime import UTC, timedelta
 from typing import Literal
@@ -41,7 +39,6 @@ def project_lighting(program, plan, instant, *, yielded=frozenset()):
             "homeassistant.turn_on",
             "homeassistant.turn_off",
         }:
-            # Opaque calls can invalidate an earlier known intent on their explicit targets.
             for entity in action.targets:
                 states.pop(entity, None)
             continue

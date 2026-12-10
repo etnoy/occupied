@@ -1,5 +1,3 @@
-"""Reached HA timestamps keep their remaining events through local midnight."""
-
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 

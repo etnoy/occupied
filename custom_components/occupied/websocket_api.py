@@ -1,5 +1,3 @@
-"""Authenticated status and pure canonical draft/preview operations."""
-
 from datetime import date, datetime
 from functools import partial
 
@@ -14,7 +12,6 @@ from .const import DOMAIN
 
 @callback
 def _send_error(connection, message_id, code, error):
-    """Retain HA translation metadata when adapting exceptions to our API."""
     metadata = {}
     if isinstance(error, HomeAssistantError) and error.translation_key:
         metadata = {

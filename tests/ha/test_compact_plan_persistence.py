@@ -1,5 +1,3 @@
-"""Dispatch keeps its write-ahead journal without serializing full cached plans."""
-
 from copy import deepcopy
 from unittest.mock import patch
 
@@ -72,7 +70,6 @@ async def test_compact_dispatch_and_identical_restart(
             saved = hass_storage["occupied.compact-cache.runtime"]["data"]
             saved.pop("plan_fingerprints")
             saved["plans"] = list(before.values())
-        # Presentation edits must preserve the cached source revisions/fingerprints.
         restored = DailyEngine(
             hass, "compact-cache", validate_program(data | {"name": "After rename"})
         )

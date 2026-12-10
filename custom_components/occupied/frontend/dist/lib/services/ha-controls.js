@@ -1,6 +1,4 @@
 // Generated from custom_components/occupied/frontend/src/lib/services/ha-controls.ts by pnpm run build. Do not edit.
-// HA loads configuration controls lazily. Use its configuration route loader,
-// as other custom panels do, before assigning properties to native controls.
 export async function loadHaControls() {
   if (
     customElements.get("ha-selector") &&
@@ -22,8 +20,6 @@ export async function loadHaControls() {
     config.routerOptions.routes.automation.load(),
     config.routerOptions.routes.integrations.load(),
   ]);
-  // Older configuration pages do not import the app bar used by this panel.
-  // The history route registers it alongside the chart we also use.
   if (!customElements.get("ha-top-app-bar-fixed")) {
     await resolver
       ._getRoutes([{ url_path: "history", component_name: "history" }])
@@ -35,8 +31,6 @@ export async function loadHaControls() {
     customElements.whenDefined("ha-code-editor"),
   ]);
 }
-// Load HA's own chart implementation through its lazy history panel route.
-// The timeline component accepts supplied data and does not fetch recorder history.
 let historyChartLoad;
 export function loadHaHistoryChart() {
   if (customElements.get("state-history-chart-timeline")) {

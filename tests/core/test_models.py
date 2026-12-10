@@ -1,5 +1,3 @@
-"""Strict GUI model, normalization, references, and compact round trips."""
-
 import pytest
 
 from custom_components.occupied.file_config import export_yaml, load_yaml

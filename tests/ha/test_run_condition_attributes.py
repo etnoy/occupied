@@ -1,5 +1,3 @@
-"""GPS updates do not save runtime state; actual run-condition changes still do."""
-
 from unittest.mock import AsyncMock
 
 import pytest

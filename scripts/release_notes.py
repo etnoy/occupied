@@ -1,5 +1,3 @@
-"""Render release compatibility from the matrix."""
-
 from pathlib import Path
 
 import yaml

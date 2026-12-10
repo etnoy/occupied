@@ -144,7 +144,6 @@
       <span class="hint" role="status">{t("loading_schedule")}</span>
     {/if}
     <div class="day-navigation" role="group" aria-label={t("schedule_day")}>
-      <!-- HA supplies a keyboard-accessible button inside its shadow root. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <ha-icon-button
         title={t("previous_day")}
@@ -166,7 +165,6 @@
       >
         {t("today")}
       </button>
-      <!-- HA supplies a keyboard-accessible button inside its shadow root. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <ha-icon-button
         title={t("next_day")}

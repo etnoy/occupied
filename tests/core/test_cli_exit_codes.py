@@ -1,5 +1,3 @@
-"""CLI callers can distinguish input/transport failures from invalid programs."""
-
 import pytest
 import yaml
 

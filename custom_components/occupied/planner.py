@@ -1,5 +1,3 @@
-"""Pure deterministic step planning; no HA reads or device calls."""
-
 import hashlib
 import json
 import random
@@ -111,14 +109,12 @@ class PlanEvent:
 
     @property
     def group_id(self):
-        """One execution instant; staggered occurrences have one group per tick."""
         return (
             f"{self.occurrence_id}@{self.at.isoformat()}" if self.scheduled else self.occurrence_id
         )
 
     @property
     def occurrence_id(self):
-        """The parent authored occurrence/phase, independent of ticks and service batches."""
         return self.id.rsplit(":", 1)[0]
 
     @property
@@ -176,7 +172,6 @@ class DailyPlan:
     step_times: dict[str, datetime]
     issues: tuple[Issue, ...] = ()
     planner_version: int = PLANNER_VERSION
-    # Preview-only context: never dispatched or included in executable groups.
     history_events: tuple[PlanEvent, ...] = ()
     future_events: tuple[PlanEvent, ...] = ()
 
@@ -228,12 +223,10 @@ class DailyPlan:
 
 
 def occurrence_groups(plan):
-    """Keep planner member order; equal-time unrelated occurrences stay separate."""
     return tuple(sorted(plan.groups.values(), key=lambda events: events[0].order_key))
 
 
 def plan_actions(block, start, prefix, source_id, streams, *, sequence=None, kind="step"):
-    """One shuffle per authored action, followed by fixed, equally spaced ticks."""
     events, offset, index = [], 0, 0
     scheduled = block.stagger_span > 0
     custom = block.actions is not None or block.action == "set_state"
@@ -242,7 +235,6 @@ def plan_actions(block, start, prefix, source_id, streams, *, sequence=None, kin
         resolved = list(enumerate(resolve_actions(configured), start=index))
         index += len(resolved)
         if configured.stagger.enabled:
-            # Canonical IDs survive permutation changes; only execution order is shuffled.
             streams.rng("stagger", prefix, configured_index).shuffle(resolved)
         count = len(resolved)
         for position, (member_index, action) in enumerate(resolved):
@@ -272,7 +264,6 @@ def plan_actions(block, start, prefix, source_id, streams, *, sequence=None, kin
 
 
 def supersede_ticks(events):
-    """A newer direct intent cancels older ticks, including across source dates."""
     events = tuple(events)
     intents = {}
     for event in events:
@@ -296,8 +287,6 @@ def supersede_ticks(events):
             index = bisect_right(times, event.authored_at)
             if index < len(times):
                 newer = times[index]
-                # The next action at this block's final tick still runs AFTER that
-                # tick. External intents at the boundary cancel the older tick.
                 superseded |= newer < event.at or (
                     newer == event.at and intents[entity][newer] != {event.occurrence_id}
                 )
@@ -325,7 +314,6 @@ def recurring_boundary(timing, context):
 def random_window_issues(
     program, event, simulation_date, context, path, times=None, random_ends=None
 ):
-    """Check unsampled, independent bounds without treating an anchor sample as structural."""
     if not event.max_count:
         return ()
     if duration := event.end.duration:
@@ -353,7 +341,6 @@ def random_window_issues(
                     "error" if event.start.absolute_time and event.end.absolute_time else "warning",
                 ),
             )
-        # Preserve recoverable sampling skips for movable timestamp/step sources.
         if not (event.start.absolute_time and event.end.absolute_time):
             return ()
         minimum = (end_low - start_high).total_seconds()
@@ -563,7 +550,6 @@ def generate_plan(
 
 
 def apply_step_limits(day, timing, candidate, path, *, earliest=None):
-    """Clamp one sample, then filter it, before publishing any anchor or action."""
     resolved = {}
     for key in ("latest_at", "only_before"):
         boundary = getattr(timing, key)
@@ -694,7 +680,6 @@ def preview_dates(program: Program, dates: Iterable[date], seed, *, context=None
 
 
 def preview_calendar_dates(program, dates, seed, *, context=None, source_plans=()):
-    """Assemble actual local days from all bounded contributing source dates."""
     from .runtime_planning import MAX_CACHED_EVENTS, runtime_dates
 
     dates = tuple(dates)

@@ -1,5 +1,3 @@
-"""Device progress remains owned after HA drops a service context."""
-
 from datetime import timedelta
 from unittest.mock import AsyncMock
 

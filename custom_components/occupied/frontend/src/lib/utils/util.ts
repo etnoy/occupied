@@ -206,9 +206,6 @@ export function offsetErrors(
   return errors;
 }
 
-/**
-A short label for the days a schedule runs, or "" when it runs daily.
-*/
 export function scheduleDaysLabel(
   selected: Array<string> | undefined,
   t: Translate = translator(),

@@ -1,5 +1,3 @@
-"""One-time HA lifecycle listeners can fire before entry unload."""
-
 import logging
 
 import pytest
@@ -72,7 +70,6 @@ async def test_entry_reload_after_home_assistant_startup(
     await hass.async_block_till_done()
     original = entry.runtime_data
     if hasattr(hass.http, "server_port"):
-        # Older HA starts HTTP on the startup event; avoid a shared fixed port.
         hass.http.server_port = 0
     hass.set_state(CoreState.running)
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)

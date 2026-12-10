@@ -1,5 +1,3 @@
-"""Offline Occupied validation, deterministic previews, and typed ID migration."""
-
 import argparse
 import json
 import sys
@@ -19,8 +17,6 @@ from .validation import (
 
 
 class ArgumentParser(argparse.ArgumentParser):
-    """Reserve status 2 for invalid or infeasible programs."""
-
     def error(self, message):
         self.print_usage(sys.stderr)
         self.exit(1, f"{self.prog}: error: {message}\n")

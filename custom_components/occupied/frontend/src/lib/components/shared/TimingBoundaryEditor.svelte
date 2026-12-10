@@ -15,7 +15,6 @@
     modifier: "latestAt" | "onlyBefore";
   } = $props();
 
-  // The panel mutates forms in place; a fresh facade propagates each context update.
   let boundary = $derived(new Proxy(required(context.time[modifier]), {}));
 
   let fields: EditorContext = $derived({

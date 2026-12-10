@@ -1,5 +1,3 @@
-"""One source controller; managed YAML is read only and changes are serialized."""
-
 import asyncio
 from datetime import timedelta
 
@@ -23,7 +21,6 @@ def source_lock(hass, entry_id):
 
 
 async def async_path_in_use(hass, path, *, exclude_entry_id=None):
-    """Resolve current file owners off the event loop, including unloaded entries."""
     paths = [
         entry.data.get("config_file")
         for entry in hass.config_entries.async_entries(DOMAIN)
@@ -35,7 +32,6 @@ async def async_path_in_use(hass, path, *, exclude_entry_id=None):
         try:
             selected = managed_path(config_dir, path)
         except ProgramError:
-            # Bootstrap keeps invalid paths loadable for the normal Repairs flow.
             return False
         for existing in paths:
             try:
@@ -49,8 +45,6 @@ async def async_path_in_use(hass, path, *, exclude_entry_id=None):
 
 
 class SourceManager:
-    """Retain the last valid in-memory program on errors; never write a source file."""
-
     def __init__(self, hass, entry, engine, *, recovery=None):
         self.hass, self.entry, self.engine = hass, entry, engine
         self.mode = entry.data.get("source", "gui")
@@ -119,7 +113,6 @@ class SourceManager:
         return program, digest
 
     async def async_reload(self):
-        """Idempotent normalized reload, including raw changes and error recovery."""
         async with source_lock(self.hass, self.entry.entry_id):
             if self.closed or self.engine.closed:
                 raise HomeAssistantError(
@@ -175,7 +168,6 @@ class SourceManager:
                     ]
                 )
                 self._report(issues)
-            # A file replaced during validation must be seen by the next poll.
             self._fingerprint = fingerprint
             return {
                 "valid": not self.issues,
@@ -184,7 +176,6 @@ class SourceManager:
             }
 
     async def async_select(self, mode, path, expected_revision):
-        """Explicit in-place source change; invalid candidates leave the source intact."""
         async with source_lock(self.hass, self.entry.entry_id):
             if self.closed or self.engine.closed:
                 raise HomeAssistantError(
@@ -216,7 +207,6 @@ class SourceManager:
             data.pop("config_file", None)
             if self.path:
                 data["config_file"] = self.path
-            # Daily entry data changes are handled here, without reloading the engine.
             self.hass.config_entries.async_update_entry(self.entry, data=data, title=program.name)
             check_bootstrap(self.hass, self.entry, self.hass.data[DOMAIN].get("bootstrap"))
             self._report([])

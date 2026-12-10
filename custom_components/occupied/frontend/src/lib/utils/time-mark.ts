@@ -4,18 +4,12 @@ import { formatClock } from "./time-format.js";
 import type { HomeAssistantLocale } from "./time-format.js";
 import { durationSeconds } from "./util.js";
 
-/**
-How an activity row's time column presents its start.
-*/
 export interface TimeMark {
   kind: "clock" | "sun" | "after" | "duration" | "repeat";
   primary: string;
   secondary: string;
 }
 
-/**
-Whether an activity turns devices on, off, or does something else.
-*/
 export type LampState = "on" | "off" | "mixed";
 
 function compactOffset(value: string | number | undefined, signed: boolean) {
@@ -61,10 +55,6 @@ function offsetRange(time: TimingForm, t: Translate) {
   return end ? `${start || "0"} ${until(end, t)}` : start;
 }
 
-/**
-Summarises a timing as a short label for the list's time column. The full
-sentence stays in the row for screen readers; this column is decorative.
-*/
 export function timeMark(
   time: TimingForm | undefined,
   t: Translate,
@@ -112,9 +102,6 @@ export function timeMark(
   };
 }
 
-/**
-Classifies an action so the list can show a lit or dark lamp.
-*/
 export function lampState(action: Action | undefined): LampState {
   if (!action) {
     return "mixed";

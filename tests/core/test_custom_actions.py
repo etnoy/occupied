@@ -1,5 +1,3 @@
-"""Scene-style state resolution, strict block parsing, and complete-model retention."""
-
 from datetime import UTC, date, datetime
 
 import pytest

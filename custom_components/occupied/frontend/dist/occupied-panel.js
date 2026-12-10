@@ -3582,11 +3582,6 @@ var app_default = `/*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.co
     opacity: .5;
   }
 
-  .shadow {
-    --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, #0000001a), 0 1px 2px -1px var(--tw-shadow-color, #0000001a);
-    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  }
-
   .shadow-\\[inset_0_1px_0_0_var\\(--kumo-button-emphasis-bg\\)\\] {
     --tw-shadow: inset 0 1px 0 0 var(--tw-shadow-color, var(--kumo-button-emphasis-bg));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -15274,10 +15269,7 @@ function editableEntityMapping(source2) {
       }),
       transition: String(settings.transition ?? ""),
       ...(settings.rgb_color !== void 0 && {
-        rgbColor: [
-          .../* SAFETY: The preceding validation establishes a finite numeric value before constructing the entity setting. */
-          settings.rgb_color,
-        ],
+        rgbColor: [...settings.rgb_color],
       }),
       ...(settings.color_temp_kelvin !== void 0 && {
         colorTemp: String(settings.color_temp_kelvin),
@@ -16475,7 +16467,6 @@ function createStepEditorContext(panel) {
   };
   return {
     panel,
-    // New facades notify Svelte of in-place form and validation changes.
     editor: new Proxy(editor, {}),
     form: new Proxy(form, {}),
     time: new Proxy(time, {}),
@@ -18922,14 +18913,14 @@ var root_36 = from_html(
 );
 var root_44 = from_html(`<state-badge></state-badge>`);
 var root_53 = from_html(
-  `<div class="entity-property svelte-1oqxmbq"><div class="field svelte-1oqxmbq"><div class="property-control svelte-1oqxmbq" role="group"><!>  <ha-selector></ha-selector></div> <!></div> <button type="button" class="icon-button remove-property svelte-1oqxmbq">\xD7</button></div>`,
+  `<div class="entity-property svelte-1oqxmbq"><div class="field svelte-1oqxmbq"><div class="property-control svelte-1oqxmbq" role="group"><!> <ha-selector></ha-selector></div> <!></div> <button type="button" class="icon-button remove-property svelte-1oqxmbq">\xD7</button></div>`,
 );
 var root_63 = from_html(
   `<div><div class="entity-target svelte-1oqxmbq"><!> <!></div> <!></div>`,
 );
 var $$css3 = {
   hash: "svelte-1oqxmbq",
-  code: '.entity-row.svelte-1oqxmbq {margin-bottom:16px;min-width:0;}.entity-row.entity-warning.svelte-1oqxmbq {background:color-mix(\n      in srgb,\n      var(--warning-color, #ffa600) 10%,\n      var(--card-background-color, #fff)\n    );}.entity-target.svelte-1oqxmbq,\n  .entity-property.svelte-1oqxmbq {display:grid;grid-template-columns:minmax(0, 1fr) 36px 36px;align-items:center;gap:8px;}ha-selector.svelte-1oqxmbq,\n  .entity-name.svelte-1oqxmbq,\n  .field.svelte-1oqxmbq {min-width:0;}.entity-name.svelte-1oqxmbq {overflow-wrap:anywhere;}.entity-property.svelte-1oqxmbq {margin-top:8px;}.entity-property.svelte-1oqxmbq .field:where(.svelte-1oqxmbq) {margin:0;max-width:none;}.property-control.svelte-1oqxmbq {display:flex;align-items:center;gap:12px;min-width:0;}.property-control.svelte-1oqxmbq state-badge:where(.svelte-1oqxmbq) {flex:0 0 24px;width:24px;height:24px;}.property-control.svelte-1oqxmbq ha-selector:where(.svelte-1oqxmbq) {flex:1;}\n\n  /* HA\u2019s RGB selector adds this spacing as an inner input margin. */.entity-property[data-property="rgbColor"].svelte-1oqxmbq ha-selector:where(.svelte-1oqxmbq) {--ha-space-1: 0px;}.property-menu-trigger.svelte-1oqxmbq {grid-column:3;}.entity-row.svelte-1oqxmbq .icon-button:where(.svelte-1oqxmbq) {width:36px;height:36px;padding:4px;border:0;background:transparent;}ha-selector.svelte-1oqxmbq {display:block;}',
+  code: '.entity-row.svelte-1oqxmbq {margin-bottom:16px;min-width:0;}.entity-row.entity-warning.svelte-1oqxmbq {background:color-mix(\n      in srgb,\n      var(--warning-color, #ffa600) 10%,\n      var(--card-background-color, #fff)\n    );}.entity-target.svelte-1oqxmbq,\n  .entity-property.svelte-1oqxmbq {display:grid;grid-template-columns:minmax(0, 1fr) 36px 36px;align-items:center;gap:8px;}ha-selector.svelte-1oqxmbq,\n  .entity-name.svelte-1oqxmbq,\n  .field.svelte-1oqxmbq {min-width:0;}.entity-name.svelte-1oqxmbq {overflow-wrap:anywhere;}.entity-property.svelte-1oqxmbq {margin-top:8px;}.entity-property.svelte-1oqxmbq .field:where(.svelte-1oqxmbq) {margin:0;max-width:none;}.property-control.svelte-1oqxmbq {display:flex;align-items:center;gap:12px;min-width:0;}.property-control.svelte-1oqxmbq state-badge:where(.svelte-1oqxmbq) {flex:0 0 24px;width:24px;height:24px;}.property-control.svelte-1oqxmbq ha-selector:where(.svelte-1oqxmbq) {flex:1;}.entity-property[data-property="rgbColor"].svelte-1oqxmbq ha-selector:where(.svelte-1oqxmbq) {--ha-space-1: 0px;}.property-menu-trigger.svelte-1oqxmbq {grid-column:3;}.entity-row.svelte-1oqxmbq .icon-button:where(.svelte-1oqxmbq) {width:36px;height:36px;padding:4px;border:0;background:transparent;}ha-selector.svelte-1oqxmbq {display:block;}',
 };
 function EntityRow($$anchor, $$props) {
   push($$props, true);
@@ -27185,7 +27176,7 @@ var root_172 = from_html(`<p role="status"> </p>`);
 var root_182 = from_html(`<section><!> <!></section>`);
 var $$css9 = {
   hash: "svelte-1iz1525",
-  code: 'th.svelte-1iz1525,\n  td.svelte-1iz1525 {padding:6px 9px;}tbody.svelte-1iz1525 tr:where(.svelte-1iz1525):not(:last-child) td:where(.svelte-1iz1525):not([rowspan]) {border-bottom:0;}td[rowspan].svelte-1iz1525:not([rowspan="1"]) {vertical-align:top;}th.svelte-1iz1525:first-child,\n  .planned-time.svelte-1iz1525 {padding-left:24px;}.planned-time.svelte-1iz1525 {position:relative;font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap;color:var(--text-color-kumo-strong);}thead.svelte-1iz1525 th:where(.svelte-1iz1525) {border-bottom:1px solid var(--color-kumo-line);}.event-now.svelte-1iz1525 td:where(.svelte-1iz1525) {padding:8px 9px 8px 24px;border-bottom:0;}.now-marker.svelte-1iz1525 {display:flex;align-items:center;gap:12px;color:var(--color-kumo-brand);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}.now-marker.svelte-1iz1525::after {content:"";flex:1;min-width:24px;border-top:2px solid currentColor;}.hover-indicator.svelte-1iz1525 {position:absolute;left:6px;top:50%;transform:translateY(-50%);width:12px;height:12px;fill:none;stroke:var(--info-color, #039be5);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:0;pointer-events:none;}tbody.svelte-1iz1525:hover .hover-indicator:where(.svelte-1iz1525),\n  tbody.svelte-1iz1525:focus-within .hover-indicator:where(.svelte-1iz1525) {opacity:0.7;}.source-link.svelte-1iz1525 {min-height:30px;padding:3px 4px;margin:0;text-align:left;}.event-action.svelte-1iz1525 {display:inline-flex;align-items:center;gap:7px;}\n\n  /* The same lamp as the activity list: lit turns on, dark turns off. */.action-indicator.svelte-1iz1525 {display:inline-block;width:0.5rem;height:0.625rem;flex:0 0 0.5rem;border-radius:2px;box-shadow:inset 0 0 0 1.5px var(--text-color-kumo-subtle);}.action-indicator.on.svelte-1iz1525 {background:var(--occ-lamp);box-shadow:0 0 8px 1px var(--occ-lamp-glow);}tr.current.svelte-1iz1525 {background:var(--color-kumo-info-tint);box-shadow:inset 3px 0 0 var(--color-kumo-brand);}tr.completed.svelte-1iz1525 {background:var(--color-kumo-success-tint);}tr.completed.svelte-1iz1525 td:where(.svelte-1iz1525) {color:var(--text-color-kumo-subtle);}',
+  code: 'th.svelte-1iz1525,\n  td.svelte-1iz1525 {padding:6px 9px;}tbody.svelte-1iz1525 tr:where(.svelte-1iz1525):not(:last-child) td:where(.svelte-1iz1525):not([rowspan]) {border-bottom:0;}td[rowspan].svelte-1iz1525:not([rowspan="1"]) {vertical-align:top;}th.svelte-1iz1525:first-child,\n  .planned-time.svelte-1iz1525 {padding-left:24px;}.planned-time.svelte-1iz1525 {position:relative;font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap;color:var(--text-color-kumo-strong);}thead.svelte-1iz1525 th:where(.svelte-1iz1525) {border-bottom:1px solid var(--color-kumo-line);}.event-now.svelte-1iz1525 td:where(.svelte-1iz1525) {padding:8px 9px 8px 24px;border-bottom:0;}.now-marker.svelte-1iz1525 {display:flex;align-items:center;gap:12px;color:var(--color-kumo-brand);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}.now-marker.svelte-1iz1525::after {content:"";flex:1;min-width:24px;border-top:2px solid currentColor;}.hover-indicator.svelte-1iz1525 {position:absolute;left:6px;top:50%;transform:translateY(-50%);width:12px;height:12px;fill:none;stroke:var(--info-color, #039be5);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:0;pointer-events:none;}tbody.svelte-1iz1525:hover .hover-indicator:where(.svelte-1iz1525),\n  tbody.svelte-1iz1525:focus-within .hover-indicator:where(.svelte-1iz1525) {opacity:0.7;}.source-link.svelte-1iz1525 {min-height:30px;padding:3px 4px;margin:0;text-align:left;}.event-action.svelte-1iz1525 {display:inline-flex;align-items:center;gap:7px;}.action-indicator.svelte-1iz1525 {display:inline-block;width:0.5rem;height:0.625rem;flex:0 0 0.5rem;border-radius:2px;box-shadow:inset 0 0 0 1.5px var(--text-color-kumo-subtle);}.action-indicator.on.svelte-1iz1525 {background:var(--occ-lamp);box-shadow:0 0 8px 1px var(--occ-lamp-glow);}tr.current.svelte-1iz1525 {background:var(--color-kumo-info-tint);box-shadow:inset 3px 0 0 var(--color-kumo-brand);}tr.completed.svelte-1iz1525 {background:var(--color-kumo-success-tint);}tr.completed.svelte-1iz1525 td:where(.svelte-1iz1525) {color:var(--text-color-kumo-subtle);}',
 };
 function Timeline($$anchor, $$props) {
   push($$props, true);
@@ -28232,7 +28223,7 @@ var root32 = from_html(
 );
 var root_129 = from_html(`<span class="hint" role="status"> </span>`);
 var root_224 = from_html(
-  `<div class="schedule-heading svelte-1gez8n9"><div class="schedule-title svelte-1gez8n9"><h2 aria-live="polite" class="svelte-1gez8n9"> </h2> <!></div> <!> <div class="day-navigation svelte-1gez8n9" role="group"><ha-icon-button></ha-icon-button> <button type="button" class="text-button svelte-1gez8n9"> </button>  <ha-icon-button></ha-icon-button></div></div>`,
+  `<div class="schedule-heading svelte-1gez8n9"><div class="schedule-title svelte-1gez8n9"><h2 aria-live="polite" class="svelte-1gez8n9"> </h2> <!></div> <!> <div class="day-navigation svelte-1gez8n9" role="group"><ha-icon-button></ha-icon-button> <button type="button" class="text-button svelte-1gez8n9"> </button> <ha-icon-button></ha-icon-button></div></div>`,
 );
 var root_320 = from_html(`<!> <!>`, 1);
 var $$css11 = {
@@ -28975,87 +28966,100 @@ function App($$anchor, $$props) {
                 get(panel).selectedEntry &&
                 !get(panel).selectedInstance?.loaded,
             );
-            var consequent_6 = ($$anchor4) => {};
-            var d_2 = user_derived(() => !hasProgram(get(panel)));
-            var consequent_7 = ($$anchor4) => {
-              var button_4 = root34();
-              var text_14 = only_child(button_4, true);
-              template_effect(
-                ($0) => set_text(text_14, $0),
-                [() => get(t)("settings")],
-              );
-              delegated("click", button_4, () =>
-                get(panel).navigate("settings"),
-              );
-              append($$anchor4, button_4);
-            };
-            var consequent_8 = ($$anchor4) => {
-              StepEditor($$anchor4, {
-                get panel() {
-                  return get(panel);
-                },
-                get revision() {
-                  return get(revision);
-                },
-              });
-            };
-            var consequent_9 = ($$anchor4) => {
-              RandomEventEditor($$anchor4, {
-                get panel() {
-                  return get(panel);
-                },
-                get revision() {
-                  return get(revision);
-                },
-              });
-            };
-            var consequent_10 = ($$anchor4) => {
-              StepsView($$anchor4, {
-                get panel() {
-                  return get(panel);
-                },
-                get revision() {
-                  return get(revision);
-                },
-              });
-            };
-            var consequent_11 = ($$anchor4) => {
-              SettingsView($$anchor4, {
-                get panel() {
-                  return get(panel);
-                },
-                get revision() {
-                  return get(revision);
-                },
-              });
-            };
             var consequent_12 = ($$anchor4) => {
-              PreviewView($$anchor4, {
-                get panel() {
-                  return get(panel);
-                },
-                get revision() {
-                  return get(revision);
-                },
-              });
+              var fragment_6 = comment();
+              var node_10 = first_child(fragment_6);
+              {
+                var consequent_6 = ($$anchor5) => {
+                  var button_4 = root34();
+                  var text_14 = only_child(button_4, true);
+                  template_effect(
+                    ($0) => set_text(text_14, $0),
+                    [() => get(t)("settings")],
+                  );
+                  delegated("click", button_4, () =>
+                    get(panel).navigate("settings"),
+                  );
+                  append($$anchor5, button_4);
+                };
+                var consequent_7 = ($$anchor5) => {
+                  StepEditor($$anchor5, {
+                    get panel() {
+                      return get(panel);
+                    },
+                    get revision() {
+                      return get(revision);
+                    },
+                  });
+                };
+                var consequent_8 = ($$anchor5) => {
+                  RandomEventEditor($$anchor5, {
+                    get panel() {
+                      return get(panel);
+                    },
+                    get revision() {
+                      return get(revision);
+                    },
+                  });
+                };
+                var consequent_9 = ($$anchor5) => {
+                  StepsView($$anchor5, {
+                    get panel() {
+                      return get(panel);
+                    },
+                    get revision() {
+                      return get(revision);
+                    },
+                  });
+                };
+                var consequent_10 = ($$anchor5) => {
+                  SettingsView($$anchor5, {
+                    get panel() {
+                      return get(panel);
+                    },
+                    get revision() {
+                      return get(revision);
+                    },
+                  });
+                };
+                var consequent_11 = ($$anchor5) => {
+                  PreviewView($$anchor5, {
+                    get panel() {
+                      return get(panel);
+                    },
+                    get revision() {
+                      return get(revision);
+                    },
+                  });
+                };
+                if_block(node_10, ($$render) => {
+                  if (get(panel).recovering && get(panel).tab !== "settings")
+                    $$render(consequent_6);
+                  else if (
+                    get(panel).stepEditor &&
+                    !get(panel).stepEditor.existing
+                  )
+                    $$render(consequent_7, 1);
+                  else if (
+                    get(panel).randomEditor &&
+                    !get(panel).randomEditor.existing
+                  )
+                    $$render(consequent_8, 2);
+                  else if (get(panel).tab === "steps")
+                    $$render(consequent_9, 3);
+                  else if (get(panel).tab === "settings")
+                    $$render(consequent_10, 4);
+                  else if (get(panel).tab === "preview")
+                    $$render(consequent_11, 5);
+                });
+              }
+              append($$anchor4, fragment_6);
             };
+            var d_2 = user_derived(() => hasProgram(get(panel)));
             if_block(node_9, ($$render) => {
               if (get(d)) $$render(consequent_4);
               else if (get(d_1)) $$render(consequent_5, 1);
-              else if (get(d_2)) $$render(consequent_6, 2);
-              else if (get(panel).recovering && get(panel).tab !== "settings")
-                $$render(consequent_7, 3);
-              else if (get(panel).stepEditor && !get(panel).stepEditor.existing)
-                $$render(consequent_8, 4);
-              else if (
-                get(panel).randomEditor &&
-                !get(panel).randomEditor.existing
-              )
-                $$render(consequent_9, 5);
-              else if (get(panel).tab === "steps") $$render(consequent_10, 6);
-              else if (get(panel).tab === "settings")
-                $$render(consequent_11, 7);
-              else if (get(panel).tab === "preview") $$render(consequent_12, 8);
+              else if (get(d_2)) $$render(consequent_12, 2);
             });
           }
           append($$anchor3, fragment_5);
@@ -29067,7 +29071,7 @@ function App($$anchor, $$props) {
   reset(div_6);
   reset(main);
   reset(ha_top_app_bar_fixed);
-  var node_10 = sibling(ha_top_app_bar_fixed, 2);
+  var node_11 = sibling(ha_top_app_bar_fixed, 2);
   {
     var consequent_13 = ($$anchor2) => {
       UnsavedStepDialog($$anchor2, {
@@ -29079,7 +29083,7 @@ function App($$anchor, $$props) {
     var d_3 = user_derived(
       () => get(panel).pendingStepExit && hasProgram(get(panel)),
     );
-    if_block(node_10, ($$render) => {
+    if_block(node_11, ($$render) => {
       if (get(d_3)) $$render(consequent_13);
     });
   }
@@ -29537,8 +29541,7 @@ var PanelRecovery = class {
     this.running = true;
     let success = false;
     try {
-      success = await this.refresh();
-    } catch {
+      success = await this.refresh().catch(() => false);
     } finally {
       if (generation === this.generation) {
         this.running = false;
@@ -29590,15 +29593,12 @@ var OccupiedPanel = class extends HTMLElement {
   revision = "";
   stale = false;
   dirty = false;
-  // Draft edits bump version; validatedVersion records the last valid one.
   version = 0;
   validatedVersion = -1;
   issues = [];
   error = "";
   busy = false;
-  // Incremented on reload/disconnect so late responses are discarded.
   epoch = 0;
-  // View state
   tab = "steps";
   t = translator("en");
   stepEditor = null;

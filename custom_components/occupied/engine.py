@@ -1,5 +1,3 @@
-"""HA-owned timers for milestone one's deterministic activation-session proof."""
-
 import asyncio
 import heapq
 import logging
@@ -53,8 +51,6 @@ SERVICE_TIMEOUT = 10
 
 @dataclass(order=True)
 class ScheduledEvent:
-    """Absolute UTC event; insertion order breaks same-time ties."""
-
     at: datetime
     sequence: int
     kind: str = field(compare=False)
@@ -62,8 +58,6 @@ class ScheduledEvent:
 
 
 class OccupiedEngine:
-    """Keep permission separate from the gate and serialize all device dispatch."""
-
     def preview_inputs(self):
         raise HomeAssistantError("Load a schedule before opening Preview")
 
@@ -111,7 +105,6 @@ class OccupiedEngine:
         return self._queue[0].at if self._queue else None
 
     async def async_prepare(self) -> None:
-        """Restore permission; do not execute anything before HA finishes startup."""
         await self.gate.async_prepare()
         saved = await self._store.async_load() or {}
         self.enabled = saved.get("enabled", False)
@@ -119,7 +112,6 @@ class OccupiedEngine:
         await self.live_preview.async_prepare()
 
     async def async_start(self) -> None:
-        """Subscribe independently of any browser or panel connection."""
         if self.gate.entities:
             self._unsubs.append(
                 async_track_state_change_event(
@@ -147,14 +139,10 @@ class OccupiedEngine:
 
     @callback
     def _shutdown(self, event: Event) -> None:
-        # HA removes a one-time listener before calling it. Clear its handle
-        # synchronously, before shutdown or an entry unload can close us.
         self._stop_unsub = None
         self.hass.async_create_task(self._async_shutdown(event))
 
     async def _async_shutdown(self, _: Event) -> None:
-        # Device services may already be unavailable at shutdown. Persisted
-        # activity recovery is milestone 3; entry unload does explicit cleanup.
         await self.async_close(cleanup=False)
 
     def _effective_gate(self) -> tuple[bool, str]:
@@ -195,7 +183,6 @@ class OccupiedEngine:
 
     @callback
     def _invalidate(self) -> None:
-        """Invalidate queued/running generations immediately, before awaiting the lock."""
         self.generation += 1
         self.active = False
         self._queue.clear()
@@ -396,7 +383,6 @@ class OccupiedEngine:
         return True
 
     async def _end_remote(self) -> None:
-        """Explicit owned cleanup is allowed after the activation gate closes."""
         if not self.remote_owned:
             return
         self.remote_owned = False
@@ -431,7 +417,6 @@ class OccupiedEngine:
         async_dispatcher_send(self.hass, INSTANCE_SIGNAL)
 
     def snapshot(self) -> dict[str, Any]:
-        """Compact authenticated panel status; the panel is never the caller."""
         return {
             "config_entry_id": self.entry_id,
             "name": self.config["name"],

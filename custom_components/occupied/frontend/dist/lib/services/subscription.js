@@ -1,5 +1,4 @@
 // Generated from custom_components/occupied/frontend/src/lib/services/subscription.ts by pnpm run build. Do not edit.
-// Pending subscriptions and their callbacks must not outlive the selected panel.
 export class PanelSubscription {
   isConnected;
   onError;

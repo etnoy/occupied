@@ -49,9 +49,6 @@ import { liveRunning, mergeLiveSession } from "./lib/utils/live-preview.js";
 
 type PanelConfig = { config?: { config_entry_id?: string } };
 
-// Browsers ignore @property inside shadow roots, and Tailwind's shadow, ring
-// and transform utilities depend on those registrations. Register them once
-// for the document; they only define custom property defaults.
 function registerStyleProperties() {
   const id = "occupied-style-properties";
 
@@ -94,7 +91,6 @@ export class OccupiedPanel extends HTMLElement {
   stale = false;
   dirty = false;
 
-  // Draft edits bump version; validatedVersion records the last valid one.
   version = 0;
   validatedVersion = -1;
 
@@ -102,10 +98,8 @@ export class OccupiedPanel extends HTMLElement {
   error = "";
   busy = false;
 
-  // Incremented on reload/disconnect so late responses are discarded.
   epoch = 0;
 
-  // View state
   tab: Tab = "steps";
   t = translator("en");
   stepEditor: StepEditor | null = null;
@@ -309,7 +303,6 @@ export class OccupiedPanel extends HTMLElement {
       { type: "subscribe_events", event_type: "homeassistant_started" },
       () => this._startupFinished(),
       async () => {
-        // The event may have fired before the subscription was established.
         const config = await this._hass.callWS<{ state: string }>({
           type: "get_config",
         });
@@ -544,7 +537,6 @@ export class OccupiedPanel extends HTMLElement {
         return false;
       }
 
-      // Availability updates must not reset a draft, editor, YAML, or preview.
       this.document = doc;
       this.saved = doc.program;
       this.catalog = catalog;
@@ -569,7 +561,6 @@ export class OccupiedPanel extends HTMLElement {
 
       return this.instanceSubscription.active && !this.runtimeSubscriptionError;
     } catch {
-      // Startup requests may fail until HA and the integration finish loading.
       return epoch !== this.epoch;
     }
   }

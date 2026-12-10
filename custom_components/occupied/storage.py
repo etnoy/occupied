@@ -1,5 +1,3 @@
-"""HA stores and strict codecs for saved plans and immutable activity lifecycles."""
-
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
@@ -11,10 +9,7 @@ from .plan_codec import plan_from_data as plan_from_data
 
 
 class DurableStore(Store):
-    """Surface write failures that HA's base Store otherwise only logs."""
-
     async def _async_write_data(self, *args):
-        # Older HA passes (path, data); newer releases pass only (data,).
         try:
             await super()._async_write_data(*args)
         except Exception as err:

@@ -1,7 +1,6 @@
 import type { WebSocketMessage } from "../types.js";
 import type { HomeAssistant } from "../types.js";
 
-// Pending subscriptions and their callbacks must not outlive the selected panel.
 export class PanelSubscription<T> {
   private epoch = 0;
   private pending = false;

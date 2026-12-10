@@ -1,5 +1,3 @@
-"""Regenerate the published JSON schema from the canonical program models."""
-
 import json
 import sys
 from pathlib import Path

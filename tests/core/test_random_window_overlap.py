@@ -1,5 +1,3 @@
-"""Fixed overlaps are invalid; dynamic overlaps skip only their dated random item."""
-
 from datetime import date, timedelta
 
 import pytest
@@ -132,8 +130,6 @@ def test_midsummer_solar_overlap_keeps_unrelated_steps():
 
 @pytest.mark.parametrize("solar", [False, True])
 def test_overnight_rollover_uses_wholly_earlier_unsampled_bounds(solar):
-    # Under the selected rule, winter sunset is an overnight end when its
-    # entire range precedes the 20–21 start window, just like fixed 22–02.
     source = validate_program(
         program(
             clock("20:00", "21:00") if solar else clock("22:00"),

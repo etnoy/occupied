@@ -51,8 +51,6 @@ function onOffState(event: PlannedEvent, entity: string) {
   const [domain, service] = event.action.action.split(".", 2);
   const targetDomain = entity.split(".", 1)[0];
 
-  // Scene activation and script execution do not describe a persistent state.
-  // Covers use their position/tilt projection instead of binary on/off states.
   if (
     ["scene", "script", "cover"].includes(targetDomain) ||
     (domain !== "homeassistant" && domain !== targetDomain)
@@ -82,8 +80,6 @@ function isStateEvent(event: PlannedEvent) {
   );
 }
 
-// Known targets describe state intervals; opaque commands happen at an instant.
-// Synthetic rows let both share HA's native time axis and zoom.
 export function previewTimelineData(
   plan: Plan,
   program: Program,
@@ -319,8 +315,6 @@ export function previewStateHistory(
   return [...entities.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-// Calendar slices retain prior planned actions as chart context only. They do
-// not become executable events or appear in the selected day's event details.
 export function calendarStateHistory(
   plans: Array<Plan>,
   day: Plan,
@@ -417,8 +411,6 @@ export function eventDetails(
   };
 }
 
-// Insert the marker before the next complete group, or after the day's last one.
-// Absolute instants also distinguish repeated clock times on DST transition days.
 export function previewNowIndex(
   plan: Plan | undefined,
   groups: Array<{ event: Pick<PlannedEvent, "time"> }>,
@@ -469,7 +461,6 @@ export function groupPreviewEvents(events: Array<PlannedEvent>) {
       groups.set(key, group);
     }
 
-    // On/off calls can be split by entity domain by the planner.
     const service = /^(?:light|switch|homeassistant)\.turn_(on|off)$/.test(
       event.action.action,
     )

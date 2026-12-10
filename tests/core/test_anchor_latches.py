@@ -1,5 +1,3 @@
-"""Reached anchors survive while their source dates remain in the runtime window."""
-
 import json
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo

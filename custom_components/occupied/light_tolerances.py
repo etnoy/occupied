@@ -1,5 +1,3 @@
-"""Device reporting tolerances shared by target matching and native motion."""
-
 import math
 
 

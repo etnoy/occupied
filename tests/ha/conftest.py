@@ -1,5 +1,3 @@
-"""Run caller-proof tests inside real Home Assistant, with virtual device services."""
-
 import pytest
 from homeassistant.core import ServiceCall
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -9,7 +7,7 @@ from custom_components.occupied.const import DEFAULTS, DOMAIN
 
 @pytest.fixture(autouse=True)
 def custom_integrations(enable_custom_integrations):
-    """Allow HA to discover the custom integration from this repository."""
+    pass
 
 
 @pytest.fixture
@@ -28,7 +26,6 @@ def config():
 
 @pytest.fixture
 def controller_entity_id(hass):
-    """Resolve controls by stable identity independently of device names."""
     from homeassistant.helpers import entity_registry as er
 
     def find(entry, key, domain="sensor"):
@@ -50,7 +47,6 @@ def entry(hass, config):
 
 @pytest.fixture
 def devices(hass):
-    """Only the physical device integrations are mocked, via HA's service registry."""
     hass.states.async_set("sensor.alarm", "armed")
     hass.states.async_set(
         "light.proof", "on", {"brightness": 20, "supported_color_modes": ["brightness"]}
@@ -91,7 +87,6 @@ def saved_permission(hass_storage, entry):
 
 @pytest.fixture(autouse=True)
 def no_occupied_api_deprecations(caplog):
-    """Catch HA report_usage notices throughout each integration test."""
     yield
     notices = [
         record.getMessage()

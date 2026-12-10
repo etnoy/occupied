@@ -1,5 +1,3 @@
-"""Real authenticated HA API previews cannot touch the live timer queue or devices."""
-
 from datetime import date
 
 import pytest

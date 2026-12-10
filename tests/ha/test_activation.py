@@ -1,5 +1,3 @@
-"""Native state-list membership and conservative dependency handling."""
-
 import pytest
 import voluptuous as vol
 

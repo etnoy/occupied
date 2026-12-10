@@ -1,5 +1,3 @@
-"""CLI validates/exports replacements and previews without HA or source mutation."""
-
 import json
 import subprocess
 import sys

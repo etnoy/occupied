@@ -1,5 +1,3 @@
-"""Bad tags fail before verification; canonical prereleases stay prereleases."""
-
 import json
 from pathlib import Path
 

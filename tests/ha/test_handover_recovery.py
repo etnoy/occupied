@@ -1,5 +1,3 @@
-"""Restored native handovers keep future deadlines and respect current policy."""
-
 from datetime import timedelta
 
 import pytest
@@ -61,8 +59,6 @@ async def saved_handover(hass, freezer):
     await engine.async_prepare()
     await engine.async_start()
     await engine.async_set_enabled(True)
-    # A native transition's in-flight observation can already match its target.
-    # Persist that real runtime shape, with a deadline crossed during downtime.
     engine._owned["light.clock"] = engine._observe("light.clock")
     engine._native_fades.add("light.clock")
     engine._handover["light.clock"] = {

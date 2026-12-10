@@ -1,5 +1,3 @@
-"""Copy Home Assistant's known times for the pure planner and editor."""
-
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
@@ -17,7 +15,6 @@ SOLAR_EVENTS = {
 
 
 def time_source_snapshot(hass, entities=None):
-    """Read on HA's event loop, never from the planner's executor thread."""
     sources = {}
     states = (
         hass.states.async_all()
@@ -42,7 +39,6 @@ def time_source_snapshot(hass, entities=None):
             "start_time": attrs.get("start_time") if kind == "calendar" else None,
             "end_time": attrs.get("end_time") if kind == "calendar" else None,
         }
-        # HA datetime helpers store local time without a timezone.
         if state.domain == "input_datetime" and kind == "timestamp":
             stamp = attrs.get("timestamp")
             sources[state.entity_id]["state"] = (
@@ -66,7 +62,6 @@ def planning_context(hass, entities=None):
 
 
 def time_source_options(hass):
-    """Discover entities; solar semantics stay date-aware rather than next-only."""
     from homeassistant.helpers.sun import get_astral_event_date
     from homeassistant.util import dt as dt_util
 

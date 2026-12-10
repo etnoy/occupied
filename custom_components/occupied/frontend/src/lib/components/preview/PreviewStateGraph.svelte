@@ -56,8 +56,6 @@
     ),
   );
 
-  // Keep native axis labels/tooltips in the sampled plan's zone, even when
-  // HA's display timezone differs. This is a view-only copy of the HA object.
   let config = $derived(hass.config);
   let zone = $derived(plan.timezone);
   let start = $derived(plan.start);
@@ -152,7 +150,6 @@
         endTime,
         showNames: true,
         narrow,
-        // Let HA measure the entity names instead of reserving its maximum width.
         paddingYAxis: 0,
         clickForMoreInfo: false,
       }}

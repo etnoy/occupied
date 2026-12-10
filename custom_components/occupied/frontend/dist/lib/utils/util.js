@@ -145,9 +145,6 @@ export function offsetErrors(time) {
   }
   return errors;
 }
-/**
-A short label for the days a schedule runs, or "" when it runs daily.
-*/
 export function scheduleDaysLabel(selected, t = translator()) {
   if (!selected || days.every((day) => selected.includes(day))) {
     return "";

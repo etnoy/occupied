@@ -1,15 +1,10 @@
-"""Real HA config/options flows for independent controllers."""
-
 import pytest
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 
 
 @pytest.fixture(autouse=True)
 async def finish_flow_setup_before_shutdown(hass):
-    """Older HA can return a flow result before HTTP dependency setup finishes."""
     yield
-    # HTTP startup schedules a storage write. Let it finish and register its
-    # shutdown listeners before the hass fixture starts stopping HA.
     await hass.async_block_till_done()
 
 

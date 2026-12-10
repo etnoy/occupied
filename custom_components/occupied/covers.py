@@ -1,5 +1,3 @@
-"""Project authored cover targets without inventing travel or stopped positions."""
-
 from dataclasses import asdict, dataclass
 from datetime import UTC
 
@@ -30,7 +28,6 @@ class CoverPosition:
 
 
 def cover_target(action, previous=None):
-    """Stop invalidates its axis; opaque calls invalidate both explicit axes."""
     if action.action not in COVER_ACTIONS:
         return CoverPosition()
     field = (
@@ -65,7 +62,6 @@ def cover_target(action, previous=None):
 
 
 def project_covers(program, plan, instant, *, yielded=frozenset()):
-    """Project known axes for preview and explicit startup enforcement."""
     if instant.tzinfo is None:
         raise ProgramError([Issue("naive_projection", "Use a timezone-aware instant")])
     instant = instant.astimezone(UTC)

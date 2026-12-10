@@ -1,5 +1,3 @@
-"""Preserve invalid GUI input for repair without treating it as a live program."""
-
 import hashlib
 import json
 
@@ -7,7 +5,6 @@ import yaml
 
 
 def stored_program_recovery(source, issues):
-    """Run serialization in HA's executor alongside validation."""
     return {
         "yaml": source
         if isinstance(source, str)

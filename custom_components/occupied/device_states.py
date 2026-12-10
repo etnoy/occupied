@@ -1,8 +1,5 @@
-"""Restore explicit device states, never replay commands with unknown effects."""
-
 from dataclasses import replace
 
-# Services whose result is a persistent, directly observable state.
 POWER_DOMAINS = frozenset(
     {"switch", "input_boolean", "remote", "fan", "humidifier", "media_player", "light", "siren"}
 )
@@ -74,7 +71,6 @@ OBSERVED_ATTRIBUTES = frozenset(
 
 
 def state_effects(action, entity):
-    """Return known postconditions, or None for opaque/relative/one-shot calls."""
     domain, service = action.action.split(".")
     target_domain = entity.split(".")[0]
     if domain == "homeassistant" and service in {"turn_on", "turn_off"}:
@@ -132,8 +128,6 @@ def project_devices(program, plan, at, *, yielded=frozenset()):
                 states.pop(entity, None)
                 continue
             actions = states.setdefault(entity, [])
-            # New intent replaces calls touching the same property. An off action
-            # ends the previous powered session, including its activity/settings.
             if effects.get("_state") == "off":
                 actions.clear()
             retained = []
@@ -142,7 +136,6 @@ def project_devices(program, plan, at, *, yielded=frozenset()):
                 if not overlap:
                     retained.append(previous)
                 elif previous.action in SETTERS:
-                    # Preserve independent fields from multi-property setters.
                     spec = SETTERS[previous.action]
                     removed = {spec[attr][0] for attr in overlap if attr in spec}
                     if None in removed:

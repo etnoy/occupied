@@ -17,12 +17,6 @@
   );
 }
 
-/*
- * Kumo roles on Home Assistant's theme variables. HA switches these for light,
- * dark and custom themes, so the panel follows whatever theme the user picked.
- * Kumo's own neutrals fill the roles HA has no variable for; data-mode on
- * .occ-root selects their light or dark values.
- */
 .occ-root {
   --occ-lamp: var(--state-light-active-color, #f2b233);
   --occ-lamp-glow: color-mix(in srgb, var(--occ-lamp) 45%, transparent);
@@ -148,7 +142,6 @@
     font-weight: 500;
   }
 
-  /* Native buttons that are not Kumo components get Kumo's secondary look. */
   button:not([data-kumo-part]) {
     display: inline-flex;
     align-items: center;
@@ -260,7 +253,6 @@
     cursor: not-allowed;
   }
 
-  /* A checkbox drawn as a switch, for settings that turn a feature on. */
   input[type="checkbox"].switch {
     width: 2rem;
     height: 1.125rem;
@@ -325,10 +317,6 @@
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Panel shell
-   ------------------------------------------------------------------------ */
-
 main {
   max-width: 68rem;
   margin: 0 auto;
@@ -357,7 +345,6 @@ main {
   overflow-wrap: anywhere;
 }
 
-/* Segmented view switcher. */
 nav {
   display: inline-flex;
   gap: 2px;
@@ -500,7 +487,6 @@ nav button.tab-warning::after {
   fill: currentColor;
 }
 
-/* Surfaces. Sections are Kumo layer cards. */
 section {
   min-width: 0;
   margin: 0 0 1.25rem;
@@ -578,12 +564,6 @@ th {
   font-weight: 500;
   color: var(--text-color-kumo-subtle);
 }
-
-/* ---------------------------------------------------------------------------
-   Activity ledger: every step and random event as one row in a day plan.
-   The time column and lamp make the day scannable; a lit lamp turns
-   something on, a dark one turns it off.
-   ------------------------------------------------------------------------ */
 
 .step-list {
   --step-tree-indent: var(--occ-lamp-column);
@@ -921,10 +901,6 @@ th {
   margin: 0 0 1.25rem;
 }
 
-/* ---------------------------------------------------------------------------
-   Step and random event editors
-   ------------------------------------------------------------------------ */
-
 .step-editor,
 section.step-editor {
   position: relative;
@@ -939,7 +915,6 @@ section.step-editor {
   box-shadow: none;
 }
 
-/* A new step has no row above it, so its editor stands alone as a card. */
 #view > .step-editor,
 #view > section.step-editor {
   padding: 1.5rem;
@@ -1036,7 +1011,6 @@ section.step-editor {
   width: 100%;
 }
 
-/* Timing mode switcher: radio inputs styled as a segmented control. */
 .timing-options {
   margin: 0 0 0.75rem;
   padding: 0;
@@ -1093,7 +1067,6 @@ section.step-editor {
   outline-offset: 1px;
 }
 
-/* The sentence that says when a step runs. */
 .timing-readout {
   display: flex;
   align-items: flex-start;
@@ -1113,7 +1086,6 @@ section.step-editor {
   color: var(--text-color-kumo-subtle);
 }
 
-/* Editor menus and dialogs. Native popovers keep them in the shadow root. */
 .step-actions-menu {
   position: fixed;
   inset: auto;
@@ -1308,10 +1280,6 @@ section.step-editor {
     padding: 0.75rem;
   }
 }
-
-/* ---------------------------------------------------------------------------
-   Settings: label and description on the left, control on the right.
-   ------------------------------------------------------------------------ */
 
 .settings-heading {
   display: flex;

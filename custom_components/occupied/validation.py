@@ -1,5 +1,3 @@
-"""Strict step validation, typed references, and stable behavior identity."""
-
 import hashlib
 import heapq
 import json
@@ -66,7 +64,6 @@ def program_data(program):
 
 
 def program_revision(program):
-    # Presentation order matters to the editor, but never to scheduling.
     return hashlib.sha256(
         json.dumps(program_data(program), ensure_ascii=False).encode()
     ).hexdigest()
@@ -436,7 +433,6 @@ def validate_program(data: Program | Mapping[str, Any]) -> Program:
 
 def behavior_hash(program):
     data = program.model_dump(mode="json", exclude_none=True)
-    # Execution policy must not resample plans or change authored event identities.
     data.pop("run_condition", None)
 
     def normalize_action(action):
@@ -484,8 +480,6 @@ def validation_warnings(program):
     if not program.random:
         return tuple(warnings)
 
-    # Conservative source-date ranges expose overlap risk before an editor has
-    # a dated solar/entity snapshot or a sampled parent step.
     def bounds(timing, steps, random_ends):
         if timing.absolute_time:
             return _clock_window_bounds(timing.absolute_time)

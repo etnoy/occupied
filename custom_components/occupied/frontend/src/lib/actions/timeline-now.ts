@@ -13,8 +13,6 @@ interface TimelineSeries {
   id?: string;
 }
 
-// Use a native custom series so the marker follows HA's plot, zoom and resize.
-// Like the tooltip adapter, leave unsupported native chart versions alone.
 export interface NowPosition {
   x: number;
   alignRight: boolean;
@@ -126,9 +124,6 @@ export function timelineNow(
               current.onNowPosition?.(null);
             }
 
-            // HA 2026.5 assumes every rendered point has a graphic element
-            // while updating chart interactions. Keep clipped markers as an
-            // empty group instead of returning ECharts' null render result.
             return { type: "group", children: [] };
           }
 

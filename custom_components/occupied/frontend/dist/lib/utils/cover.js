@@ -32,7 +32,6 @@ function validCoverPosition(value) {
     isNumber(value) && Number.isSafeInteger(value) && value >= 0 && value <= 100
   );
 }
-// These are authored targets, without inferred travel times or stop positions.
 export function coverTarget(action, previous = {}) {
   if (!isCoverAction(action)) {
     return {};

@@ -1,5 +1,3 @@
-"""Daily steps through real HA timers, storage, services, and state listeners."""
-
 import sys
 from datetime import timedelta
 
@@ -17,7 +15,6 @@ from custom_components.occupied.validation import program_revision, validate_pro
 
 @pytest.fixture
 def mock_recorder_before_hass(request):
-    """Prepare recorder's database before the shared autouse HA fixture runs."""
     if "recorder_mock" in request.fixturenames:
         request.getfixturevalue("recorder_db_url")
 
@@ -756,8 +753,6 @@ async def test_device_activity_includes_successful_actions_and_survives_reload(
     await advance(hass, freezer, 60.001)
     assert any(event.data["message"] == "Turned on script.test" for event in events[1:])
     assert len(events) == len(daily_devices)
-    # Independent services may finish together; HA's listener delivery order
-    # need not match dispatch order. Preserve exact target/context attribution.
     assert sorted((event.data["entity_id"], event.context.id) for event in events) == sorted(
         (entity, call.context.id) for call in daily_devices for entity in call.data["entity_id"]
     )
@@ -902,7 +897,6 @@ async def test_timing_limit_edits_and_obsolete_cache_do_not_replay_completed_ste
     assert len(daily_devices) == 1
     await hass.config_entries.async_unload(daily_entry.entry_id)
     saved = hass_storage[f"occupied.{daily_entry.entry_id}.runtime"]["data"]
-    # Emulate a pre-feature journal together with a now-obsolete plan cache.
     saved["journal"] = {
         key.replace("live:step:", f"live:{'a' * 64}:"): value
         for key, value in saved["journal"].items()
@@ -924,14 +918,12 @@ async def test_rescheduled_state_step_runs_after_enforcement(
     hass, daily_entry, daily_devices, freezer, runtime_program, historical, reload
 ):
     runtime_program["steps"].pop("script")
-    # Keep reload focused on queue persistence rather than automatic light handover.
     runtime_program["run_condition"] = {
         "entity_id": "input_boolean.schedule",
         "state": "on",
         "enforce_state_on_start": False,
     }
     hass.states.async_set("input_boolean.schedule", "on")
-    # Exercise the GUI's set_state action and staggered per-entity journal keys.
     runtime_program["steps"]["off"].update(
         action="set_state",
         entities={"light.proof": {"state": "off"}, "switch.proof": {"state": "off"}},
@@ -1155,7 +1147,6 @@ async def test_custom_block_order_and_stop_on_failure(
             ],
         },
     }
-    # Entry construction copied the original program; deploy the changed candidate.
     hass.config_entries.async_update_entry(
         daily_entry, data={**daily_entry.data, "program": runtime_program}
     )
@@ -1179,11 +1170,10 @@ async def test_custom_block_order_and_stop_on_failure(
     assert ("blocked" in statuses) == fail
     assert ("failed" in statuses) == fail
     await advance(hass, freezer, 2)
-    assert len(attempted) == 1  # Opaque custom blocks are never retried wholesale.
+    assert len(attempted) == 1
 
 
 def register_stagger_switch(hass, calls):
-    # HA's switch platform setup replaces the fixture's service; restore the virtual device.
     async def handle(call):
         calls.append(call)
         for entity in call.data["entity_id"]:
@@ -1332,7 +1322,6 @@ async def test_custom_stagger_waits_for_an_earlier_deferred_action(
     engine._handover.clear()
     await advance(hass, freezer, 61)
     assert daily_devices[0].service == "toggle"
-    # A continuation deferred behind its predecessor remains queued, not spun at the same time.
     await advance(hass, freezer, 1)
     assert [c.service for c in daily_devices] == ["toggle", "turn_on", "turn_on", "turn_on"]
     assert daily_devices[-1].domain == "scene"
@@ -1929,8 +1918,6 @@ async def test_enforce_now_respects_new_manual_changes_during_reconciliation(
 ):
     import asyncio
 
-    # Keep the second target undispatched until the first handler reports manual control.
-    # Bounded parallel reconciliation has its own concurrency tests.
     monkeypatch.setattr("custom_components.occupied.engine_daily.ENFORCEMENT_CONCURRENCY", 1)
 
     engine = await load(hass, daily_entry, freezer)
@@ -2122,7 +2109,6 @@ async def test_run_condition_cancels_delay_and_stops_without_any_entity_commands
     await engine.async_set_enabled(True)
     await set_alarm(hass, "armed_away")
     await advance(hass, freezer, 20)
-    # Explicitly exercise the old cleanup path that would hold a native fade.
     engine._native_fades.add("light.proof")
     engine._owned["light.proof"] = engine._observe("light.proof")
     await set_alarm(hass, ended_state)
@@ -2303,7 +2289,6 @@ async def test_run_condition_loss_during_dispatch_prevents_remaining_calls(
 
     async def handle(call):
         calls.append(call)
-        # Own-context condition changes must still close the gate synchronously.
         hass.states.async_set(
             "alarm_control_panel.alarm",
             "disarmed",
@@ -2490,7 +2475,6 @@ async def test_extra_off_entities_follow_enforcement_delay_gate_and_manual_contr
     hass.states.async_set("switch.fan", "on")
     engine = await load(hass, daily_entry, freezer)
 
-    # Restore virtual switches after HA's switch platform installs its services.
     async def handle_switch(call):
         daily_devices.append(call)
         for entity in call.data["entity_id"]:

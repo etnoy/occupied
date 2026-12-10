@@ -1,5 +1,3 @@
-"""Source-date caps earlier than the whole base window are visible warnings."""
-
 from datetime import UTC, date, datetime
 
 import pytest

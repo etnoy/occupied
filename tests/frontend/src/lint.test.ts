@@ -148,7 +148,6 @@ void test("Oxlint applies the preset's anti-slop rules to Svelte scripts", async
       ].join("\n"),
     );
 
-    // Oxlint exits non-zero when it reports errors; the report is on stdout.
     const { stdout } = spawnSync(
       process.execPath,
       [

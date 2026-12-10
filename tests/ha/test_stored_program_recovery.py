@@ -1,5 +1,3 @@
-"""Invalid GUI data stays editable without enabling automatic device actions."""
-
 from copy import deepcopy
 
 import pytest
@@ -99,7 +97,6 @@ async def test_invalid_gui_program_can_be_repaired_without_losing_source(
     assert (await program_store(hass, entry.entry_id).async_load()) == program_data(
         validate_program(corrected)
     )
-    # A stale recovery editor must conflict even when the valid save matches the placeholder.
     await client.send_json(
         {
             "id": 3,

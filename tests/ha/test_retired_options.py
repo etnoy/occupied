@@ -1,5 +1,3 @@
-"""HA must never cache an enabled Configure button for retired legacy options."""
-
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.occupied.editor import current_revision

@@ -1,5 +1,3 @@
-"""Read-only Occupied YAML loader shared by deployment CLI and backend drafts."""
-
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
@@ -24,7 +22,6 @@ def _public_yaml(path: Path) -> bool:
 
 
 def managed_path(config_dir: str, relative: str) -> Path:
-    """Resolve on every read so replaced symlinks cannot escape the config directory."""
     root = Path(config_dir).resolve()
     path = Path(relative)
     if not relative.strip() or "\x00" in relative or path.is_absolute() or ".." in path.parts:
@@ -64,7 +61,6 @@ def file_fingerprint(config_dir: str, relative: str) -> tuple:
 
 
 def read_managed(config_dir: str, relative: str) -> tuple[str, str]:
-    """Bounded, read-only source snapshot; the raw hash differs from the program revision."""
     path = managed_path(config_dir, relative)
     try:
         with path.open("rb") as stream:
@@ -191,7 +187,6 @@ def load_program(source: str | dict[str, Any] | Program) -> Program:
 
 
 def read_program(path: str | Path) -> Program:
-    """No writes to a managed source; HA callers must use the executor."""
     try:
         source = Path(path).read_text(encoding="utf-8")
     except (OSError, UnicodeError) as err:
@@ -208,7 +203,6 @@ def export_yaml(program: Program) -> str:
 
 
 def _omit_all_days(value: Any) -> None:
-    """Drop explicit all-week selections, which are the implicit default."""
     if isinstance(value, dict):
         selected_days = value.get("days")
         if isinstance(selected_days, list) and set(selected_days) == set(WEEKDAYS):

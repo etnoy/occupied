@@ -1,5 +1,3 @@
-"""Home Assistant services and error responses carry translatable metadata."""
-
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.translation import async_get_translations

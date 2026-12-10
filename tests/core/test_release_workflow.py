@@ -1,5 +1,3 @@
-"""Every release-notes file referenced by the publish command must be shipped."""
-
 import json
 import shlex
 from pathlib import Path

@@ -1,5 +1,3 @@
-"""The standalone planner and CLI do not load Home Assistant."""
-
 import subprocess
 import sys
 

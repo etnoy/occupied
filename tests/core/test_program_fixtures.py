@@ -1,5 +1,3 @@
-"""Combined-feature fixtures exercise the shipped editor and actual planner."""
-
 import json
 import subprocess
 from datetime import UTC, date, datetime, timedelta

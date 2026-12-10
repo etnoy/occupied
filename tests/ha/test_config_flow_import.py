@@ -1,5 +1,3 @@
-"""Bootstrap imports accept managed-file declarations, not program documents."""
-
 import pytest
 from homeassistant.data_entry_flow import FlowResultType
 

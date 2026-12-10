@@ -32,7 +32,6 @@
   );
 </script>
 
-<!-- The row's text states the same timing in full for assistive technology. -->
 <span class="step-time" data-kind={mark.kind} aria-hidden="true">
   <span class="step-time-primary">
     {#if mark.kind !== "clock"}

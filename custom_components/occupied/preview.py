@@ -1,5 +1,3 @@
-"""Canonical backend draft operations shared with the offline CLI/model."""
-
 import hashlib
 import json
 from dataclasses import dataclass
@@ -23,8 +21,6 @@ from .validation import (
 
 @dataclass(frozen=True)
 class PreviewInputs:
-    """A read-only snapshot, captured under the controller lock before planning."""
-
     program: Program
     seed: str | int
     context: PlanningContext
@@ -39,7 +35,6 @@ class PreviewInputs:
 
 
 def planning_identity(program, context):
-    """Only sources used by this draft participate in planning freshness checks."""
     entities = {
         source.entity
         for _, timing in program_timings(program)
