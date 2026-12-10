@@ -8,8 +8,7 @@ function report(context, node, text) {
 
   context.report({
     loc: node.loc,
-    message:
-      "Comments are not allowed. Record a shortcut as an issue.",
+    message: "Comments are not allowed. Record a shortcut as an issue.",
   });
 }
 
