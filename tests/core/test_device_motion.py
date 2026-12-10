@@ -1,5 +1,3 @@
-"""Motion recognition stays bounded and compares the requested color mode."""
-
 from datetime import UTC, datetime, timedelta
 
 import pytest

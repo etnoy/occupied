@@ -1,5 +1,3 @@
-"""Queued configuration work cannot act after an engine has closed."""
-
 import asyncio
 from unittest.mock import AsyncMock
 
@@ -67,7 +65,7 @@ async def test_reconfiguration_after_close_sends_no_commands_or_extra_writes(
                 await reconfigure
                 if closing:
                     await closing
-            writes.assert_awaited_once()  # The close itself persists once.
+            writes.assert_awaited_once()
         else:
             await engine.async_close(cleanup=False)
             writes = AsyncMock(wraps=engine._store.async_save)

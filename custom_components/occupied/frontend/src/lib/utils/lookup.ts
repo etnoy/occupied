@@ -1,4 +1,3 @@
-// Read dynamic keys while retaining the finite contract of domain lookup tables.
 export function lookup<T extends object>(
   table: T,
   key: PropertyKey,

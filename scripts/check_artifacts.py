@@ -1,5 +1,3 @@
-"""Check built installable artifacts, including complete runtime assets and source fixtures."""
-
 import hashlib
 import json
 import sys

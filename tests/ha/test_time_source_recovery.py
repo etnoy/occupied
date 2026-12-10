@@ -1,5 +1,3 @@
-"""Time-source changes recover enabled controllers and respect inactive gates."""
-
 from unittest.mock import AsyncMock
 
 import pytest
@@ -43,8 +41,6 @@ async def test_fixed_source_recovers_an_enabled_controller(
     ensure = engine._ensure_plans
 
     async def compile_source():
-        # Isolate the recovery path from the particular planner error. Invalid
-        # sampled windows and executor failures use this same exception path.
         if hass.states.get("input_datetime.clock").state == "broken":
             raise ValueError("Time source cannot currently be compiled")
         await ensure()
@@ -92,16 +88,12 @@ async def test_actual_timestamp_window_recovers_when_original_source_is_restored
         assert engine.active
         hass.states.async_set("sensor.window_end", "2026-10-13T17:00:00+00:00", attributes)
         await hass.async_block_till_done()
-        # Random-sample feasibility is a separate fix. Recovery must work with
-        # both the current error policy and its independently proposed warning policy.
-        if engine.active:
-            assert any(
-                issue.code == "random_window" and issue.severity == "warning"
-                for plan in engine._plans.values()
-                for issue in plan.issues
-            )
-        else:
-            assert engine.status == "error"
+        assert engine.active
+        assert any(
+            issue.code == "random_window" and issue.severity == "warning"
+            for plan in engine._plans.values()
+            for issue in plan.issues
+        )
         hass.states.async_set("sensor.window_end", "2026-10-13T21:00:00+00:00", attributes)
         await hass.async_block_till_done()
         assert engine.active and engine.status == "active" and engine._cancel_timer is not None

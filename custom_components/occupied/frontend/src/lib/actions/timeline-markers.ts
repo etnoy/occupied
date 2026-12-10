@@ -5,8 +5,6 @@ interface MarkerPoint {
   value: [string, number, string];
 }
 
-// Replace the empty native series for command rows with point symbols. Keeping
-// their IDs preserves native row ordering, name measurement, zoom and resize.
 export function timelineMarkers(
   node: HTMLElement,
   data: Array<PreviewHistoryEntity>,
@@ -65,9 +63,6 @@ export function timelineMarkers(
             y < plot.y ||
             y > plot.y + plot.height
           ) {
-            // HA 2026.5 assumes every rendered point has a graphic element
-            // while updating chart interactions, so use an empty group for
-            // clipped points instead of ECharts' null render result.
             return { type: "group", children: [] };
           }
 

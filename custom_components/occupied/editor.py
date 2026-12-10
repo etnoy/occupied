@@ -1,5 +1,3 @@
-"""Authenticated editor documents, installed-action checks, and actual plan views."""
-
 import hashlib
 import json
 
@@ -109,7 +107,6 @@ async def async_catalog(hass):
 
 
 def installed_issues(hass, program):
-    """Validate installed services without dispatching them."""
     issues = []
     registry = hass.services.async_services()
     for path, step in program_actions(program, enabled_only=False):
@@ -149,7 +146,6 @@ def installed_issues(hass, program):
 
 
 def _generic_turn_issues(registry, path, action):
-    """Check the per-domain calls made by HA's generic turn services."""
     if action.action not in {
         "homeassistant.turn_on",
         "homeassistant.turn_off",
@@ -189,7 +185,6 @@ def _generic_turn_issues(registry, path, action):
 
 
 def _remote_activity_issues(hass, path, action):
-    """Advisory check for activity remotes which accept unknown names silently."""
     if action.action not in {"remote.turn_on", "homeassistant.turn_on", "homeassistant.toggle"}:
         return []
     activity = action.data.get("activity")

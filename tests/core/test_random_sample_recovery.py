@@ -1,5 +1,3 @@
-"""Random samples may skip an item without stopping unrelated daily work."""
-
 from copy import deepcopy
 from datetime import date, timedelta
 from pathlib import Path

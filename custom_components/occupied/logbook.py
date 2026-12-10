@@ -1,5 +1,3 @@
-"""Show Occupied's successful device actions in Home Assistant Activity."""
-
 from homeassistant.core import callback
 
 from .const import DOMAIN, EVENT_ACTION
@@ -7,8 +5,6 @@ from .const import DOMAIN, EVENT_ACTION
 
 @callback
 def async_describe_events(hass, async_describe_event):
-    """Register the controller's action events with the Activity integration."""
-
     @callback
     def describe(event):
         return {

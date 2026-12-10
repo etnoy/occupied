@@ -1,5 +1,3 @@
-"""Pure time and program fixtures without Home Assistant test plugins."""
-
 import pytest
 from freezegun import freeze_time
 

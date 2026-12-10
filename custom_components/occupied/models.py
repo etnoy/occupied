@@ -1,5 +1,3 @@
-"""Versioned, serializable behavior model with no Home Assistant API dependency."""
-
 import json
 import math
 import re
@@ -27,7 +25,6 @@ Clock = Annotated[str, StringConstraints(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d(?:
 
 
 def parse_duration(value: Any) -> float:
-    """Read signed ordered h/m/s units; YAML numbers and colon durations are rejected."""
     if (
         not isinstance(value, str)
         or not re.fullmatch(
@@ -440,8 +437,6 @@ class RandomEvent(Schedule):
     @field_validator("count", mode="before")
     @classmethod
     def validate_count(cls, value):
-        # Validate the selected shape first so errors point to editable fields,
-        # rather than exposing the internal union branch names.
         if isinstance(value, (dict, CountRange)):
             bounds = CountRange.model_validate(value)
             return bounds.min if bounds.min == bounds.max else bounds
@@ -509,8 +504,6 @@ class Program(Model):
 
 
 class Handover(Model):
-    """Internal runtime defaults, never serialized into user configuration."""
-
     duration: Duration = "10m"
     dimming: Literal["auto", "stepped_only"] = "auto"
     step_interval: PositiveDuration = "30s"
@@ -523,7 +516,6 @@ def controlled_entities(program: Program) -> frozenset[str]:
 
 
 def enforcement_off_entities(program: Program) -> frozenset[str]:
-    """Extra off targets never override entities declared in steps or random events."""
     scheduled = {
         entity
         for _, action in program_actions(program, enabled_only=False)
@@ -553,7 +545,6 @@ def projectable_lights(program: Program) -> frozenset[str]:
 
 
 def program_actions(program: Program, *, enabled_only=True):
-    """Visit every configured action with its editor path."""
     for key, step in program.steps.items():
         if step.enabled or not enabled_only:
             for index, action in enumerate(step.configured_actions()):

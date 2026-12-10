@@ -1,5 +1,3 @@
-"""One enforcement pass shares projections without hiding newer or manual intent."""
-
 from unittest.mock import Mock
 
 import pytest
@@ -170,6 +168,6 @@ async def test_enforcement_restores_harmony_activity_and_device_settings(
         assert hass.states.get("media_player.tv").attributes["source"] == "HDMI 1"
         assert engine.reconciliation["results"]["script.opaque"]["status"] == "skipped"
         await engine.async_enforce_state_now()
-        assert len(calls) == expected_calls  # Matching activities and numbers are not resent.
+        assert len(calls) == expected_calls
     finally:
         await engine.async_close(cleanup=False)

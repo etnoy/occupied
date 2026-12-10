@@ -1,5 +1,3 @@
-"""Managed-file acceptance through real HA setup, storage, timers, APIs and repairs."""
-
 import asyncio
 import json
 from copy import deepcopy
@@ -523,7 +521,6 @@ async def test_source_switch_cannot_take_another_controllers_file(
     assert engine.source_manager.mode == "gui"
     assert engine.program.name == "Other"
     assert file_entry.runtime_data is owner and not owner.closed
-    # Re-selecting the owner's own file remains allowed.
     response = await request(
         client,
         file_entry,

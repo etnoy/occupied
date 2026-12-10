@@ -1,5 +1,3 @@
-"""A bounded service wait must not cancel or replay an in-flight native handler."""
-
 import asyncio
 import logging
 

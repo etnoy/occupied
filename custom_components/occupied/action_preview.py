@@ -1,5 +1,3 @@
-"""Resolve and manually test an editor action without saving a program."""
-
 from homeassistant.core import Context
 
 from .actions import ServiceWaitTimeout, dispatch_service, service_payload
@@ -9,8 +7,6 @@ from .validation import validate_program
 
 
 async def async_preview_action(hass, source, *, execute=False, user_id=None):
-    # Use the same validation and resolution as scheduled actions, independently
-    # of incomplete timing, frequency, or other actions in the open editor.
     program = await hass.async_add_executor_job(
         validate_program,
         {

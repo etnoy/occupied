@@ -179,17 +179,20 @@ void test("cover projection tracks axes separately and does not guess stopped or
 const time = (hour: number) =>
   `2026-10-13T${String(hour).padStart(2, "0")}:00:00Z`;
 
-// SAFETY: The multiple-selection control emits an array of selected string values.
-const event = (hour: number, action: Action, kind = "step"): PlannedEvent => ({
-  time: time(hour),
-  source_id: "blinds",
-  kind,
-  action: {
-    action: action.action!,
-    entities: action.entities as Array<string>,
-    data: action.data,
-  },
-});
+const event = (hour: number, action: Action, kind = "step"): PlannedEvent => {
+  assert.ok(Array.isArray(action.entities));
+
+  return {
+    time: time(hour),
+    source_id: "blinds",
+    kind,
+    action: {
+      action: action.action!,
+      entities: action.entities,
+      data: action.data,
+    },
+  };
+};
 
 const plan = (events: Array<PlannedEvent>): Plan => ({
   simulation_date: "2026-10-13",

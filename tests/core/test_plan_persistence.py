@@ -1,5 +1,3 @@
-"""Compact provenance restores per-date source context and cross-date staggering."""
-
 from dataclasses import replace
 from datetime import date, timedelta
 

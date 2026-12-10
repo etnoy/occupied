@@ -92,7 +92,6 @@
     {/each}
     {#if !readOnlyTargets}
       {#if adding || form.entities.length === 0}
-        <!-- HA's picker supplies keyboard navigation inside the custom element. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <ha-selector
           tabindex="0"

@@ -1,5 +1,3 @@
-"""A local bundled panel using HA's public custom-panel contract."""
-
 import asyncio
 import hashlib
 from pathlib import Path
@@ -12,7 +10,6 @@ from .const import DOMAIN
 
 
 def _asset_version(frontend_path: Path) -> str:
-    """Return a content-based URL namespace for the complete frontend bundle."""
     digest = hashlib.sha256()
     for path in sorted(frontend_path.rglob("*")):
         if path.is_file():
@@ -40,15 +37,11 @@ async def _async_register_panel(hass, entry_id, data):
         await hass.http.async_register_static_paths(
             [StaticPathConfig(asset_url, str(frontend_path), True)]
         )
-        # HA's static-route API has no unregister operation. Keep each
-        # configuration-free, content-versioned asset route for panel reloads.
         registered_paths.add(asset_url)
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=DOMAIN,
         webcomponent_name="occupied-panel",
-        # A content hash keeps the entry module and relative imports on one
-        # bundle, with a new URL whenever any shipped asset changes.
         module_url=f"{asset_url}/occupied-panel.js",
         require_admin=True,
         config_panel_domain=DOMAIN,
@@ -60,8 +53,6 @@ async def _async_register_panel(hass, entry_id, data):
 def async_remove_panel(hass: HomeAssistant, entry_id: str, *, removing=False) -> None:
     entries = hass.data.get(DOMAIN, {}).get("panel_entries", set())
     entries.discard(entry_id)
-    # Unregistering during a reload makes HA navigate away and destroy drafts.
-    # Keep discovery/retry available until the last configured entry is removed.
     configured = any(
         not removing or entry.entry_id != entry_id
         for entry in hass.config_entries.async_entries(DOMAIN)

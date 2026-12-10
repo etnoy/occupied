@@ -1,5 +1,3 @@
-"""Admin instance discovery and declared device overlap warnings."""
-
 from homeassistant.config_entries import ConfigEntryState
 
 from .const import DOMAIN

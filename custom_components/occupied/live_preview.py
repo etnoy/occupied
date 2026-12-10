@@ -1,5 +1,3 @@
-"""Explicit, durable manual device dispatch, isolated from ordinary scheduling."""
-
 import asyncio
 import secrets
 from copy import deepcopy
@@ -32,8 +30,6 @@ class LivePreviewError(HomeAssistantError):
 
 
 class LivePreviewManager:
-    """All cursor and journal writes use the controller lock; cancellation does not."""
-
     def __init__(self, engine):
         self.engine, self.hass = engine, engine.hass
         self.store = DurableStore(
@@ -119,12 +115,9 @@ class LivePreviewManager:
         for outcome in self.session["outcomes"].values():
             if outcome["status"] == "pending":
                 outcome.update(status="uncertain", detail="Interrupted call is never replayed")
-        # Permission was durably paused before accepting Start. Its separately
-        # restored value also records a later explicit Resume; never overwrite it.
         await self._persist()
 
     def invalidate(self, detail="Preview stopped", *, interrupted=False):
-        """Synchronous: Stop takes effect before a service handler releases the lock."""
         self.generation += 1
         if self.running:
             self.session.update(state="interrupted" if interrupted else "stopping", detail=detail)
@@ -231,7 +224,6 @@ class LivePreviewManager:
                 )
 
     async def async_start(self, day, fingerprint, request_id, user_id):
-        # Serialize starts across controllers so overlapping sessions cannot both win.
         lock = self.hass.data.setdefault(DOMAIN, {}).setdefault("live_start_lock", asyncio.Lock())
         request_key = f"{user_id}:{request_id}"
         generation = self.generation
@@ -498,7 +490,6 @@ class LivePreviewManager:
                     break
                 if event.custom and outcome["status"] in {"failed", "uncertain", "service_missing"}:
                     break
-            # Include undispatched members so partial completion cannot look like success.
             for event in group:
                 self.session["outcomes"].setdefault(
                     event.id,

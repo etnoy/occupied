@@ -1,5 +1,3 @@
-"""Manual previews through real HA services, locking, storage and authentication."""
-
 import asyncio
 from copy import deepcopy
 from datetime import date
@@ -200,8 +198,6 @@ async def test_live_preview_activity_describes_each_target_and_keeps_user_contex
     scene_group = live_engine.live_preview.session["next_group"]["id"]
     await next_event(live_engine, "scene")
     await live_engine.hass.async_block_till_done()
-    # The cover and scene share a timestamp; HA may deliver their events in
-    # either order. Each target must still receive its own accurate message.
     assert {event.data["entity_id"]: event.data["message"] for event in events[3:]} == {
         "cover.blind": "Set position of cover.blind to 25%",
         "scene.evening": "Activated scene.evening",

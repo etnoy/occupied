@@ -1,5 +1,3 @@
-"""Support claims, reproducible environments, and rollover must move together."""
-
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -14,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.fixture
 def matrix_repo(tmp_path, monkeypatch):
-    """Fixed synthetic history keeps drift/rollover cases independent of live pins."""
     import hashlib
 
     policy = {
@@ -287,7 +284,6 @@ def test_browser_matrix_samples_six_month_intervals_and_both_boundaries(matrix_r
                 role="floor" if index == 0 else "newest" if index == window - 1 else "window",
             )
         )
-    # Selection must follow release order rather than YAML ordering.
     matrix.write_matrix(policy, list(reversed(lanes)), matrix_repo)
     browser = matrix.github_matrix("browser", matrix_repo)["include"]
     indices = sorted({*range(0, window, 6), window - 1})

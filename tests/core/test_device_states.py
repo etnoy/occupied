@@ -1,5 +1,3 @@
-"""Catch-up restores persistent intent and forgets opaque commands."""
-
 from datetime import UTC, datetime
 from types import SimpleNamespace
 

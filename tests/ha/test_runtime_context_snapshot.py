@@ -1,5 +1,3 @@
-"""Persist the context used to build plans, even when shutdown races source changes."""
-
 from copy import deepcopy
 
 from homeassistant.core import CoreState
@@ -44,8 +42,6 @@ async def test_shutdown_does_not_label_old_plans_with_new_source_context(
         await original.async_start()
         await original.async_set_enabled(True)
         planned_context = deepcopy(original._saved_context)
-        # Stop the listener to reproduce shutdown occurring after HA updated the
-        # state but before its queued Occupied replan callback can acquire the lock.
         original._state_unsub()
         original._state_unsub = None
         hass.states.async_set("input_datetime.clock", "18:03:00", attributes)

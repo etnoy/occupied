@@ -1,5 +1,3 @@
-"""Reload transport verifies results without printing tokens or response bodies."""
-
 import json
 from unittest.mock import MagicMock
 from urllib.error import HTTPError, URLError

@@ -1,5 +1,3 @@
-"""Verify canonical schema, examples, metadata and shipped assets before packaging."""
-
 import json
 import sys
 import tomllib

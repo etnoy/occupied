@@ -1,5 +1,3 @@
-"""Capability-aware HA service preparation and conservative observations."""
-
 import asyncio
 import logging
 
@@ -19,7 +17,6 @@ class ServiceWaitTimeout(TimeoutError):
 
 
 async def dispatch_service(hass, action, context, *, data=None, on_late_result=None):
-    """Await native handlers with a bound; callers own authorization and journaling."""
     domain, service = action.action.split(".")
     data = service_payload(hass, action) if data is None else data
 
@@ -27,8 +24,6 @@ async def dispatch_service(hass, action, context, *, data=None, on_late_result=N
         try:
             await hass.services.async_call(domain, service, data, blocking=True, context=context)
         except Exception as error:
-            # Python 3.14's shield logs late exceptions itself. Return the
-            # failure so our waiter or completion callback can handle it once.
             return error
         return None
 
@@ -81,8 +76,6 @@ async def dispatch_service(hass, action, context, *, data=None, on_late_result=N
         task.add_done_callback(completed)
         raise
     if failure is not None:
-        # Keep native failures, including their own TimeoutError, distinct from
-        # the bound on how long Occupied waits for an unfinished handler.
         raise failure
     return data
 
@@ -91,7 +84,6 @@ def observe(hass, entity):
     state = hass.states.get(entity)
     if state is None or state.state in {STATE_UNKNOWN, STATE_UNAVAILABLE}:
         return None
-    # Observe attributes relevant to ownership, rather than volatile telemetry.
     return {
         "state": state.state,
         "attributes": {
@@ -121,8 +113,6 @@ def light_observation(hass, entity):
     if value is None or value["state"] not in {STATE_ON, STATE_OFF}:
         return None
     attrs = value["attributes"]
-    # HA includes null attributes when a light is off or its active color mode
-    # does not supply them. Preserve unknown values rather than converting None.
     return LightState(
         value["state"],
         attrs["brightness"] * 100 / 255

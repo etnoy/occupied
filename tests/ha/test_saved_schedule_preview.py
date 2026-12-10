@@ -1,5 +1,3 @@
-"""The displayed saved schedule must describe the controller's actual choices."""
-
 from copy import deepcopy
 from dataclasses import replace
 from datetime import date, datetime, timedelta
@@ -105,7 +103,6 @@ async def test_saved_preview_matches_midnight_dispatch_and_survives_reload(
     timer = engine._cancel_timer
     stored = await engine._store.async_load()
 
-    # The old UI seed puts this very same occurrence on Tuesday.
     simulation = preview_draft(engine.program, DAY, 1, "preview-1", planning_context(hass))
     assert len(tuesday_ticks(simulation["plans"][0])) == 8
     yesterday = await preview(client, engine, DAY)
@@ -128,7 +125,6 @@ async def test_saved_preview_matches_midnight_dispatch_and_survives_reload(
     assert await engine._store.async_load() == stored
     assert not calls
 
-    # A refresh cannot resample the controller's choices.
     refreshed = await preview(client, engine, DAY + timedelta(days=1), request_id=3)
     assert refreshed == today
     assert await hass.config_entries.async_reload(entry.entry_id)
@@ -137,7 +133,6 @@ async def test_saved_preview_matches_midnight_dispatch_and_survives_reload(
     assert reloaded == today
     await client.close()
 
-    # Dispatch the actual midnight refresh and every tick advertised by Preview.
     for instant in ["2026-10-21T00:00:00+02:00", *[tick["time"] for tick in ticks]]:
         freezer.move_to(datetime.fromisoformat(instant) + timedelta(milliseconds=1))
         async_fire_time_changed(hass, dt_util.utcnow())
@@ -197,9 +192,6 @@ async def test_saved_preview_reuses_compiled_context_for_cached_dates(
     hass.states.async_set("input_datetime.bedtime", "23:30:00", attributes)
     await engine.async_replace_program(validate_program(draft))
     original = engine._plans[DAY]
-    # A retained per-date plan can have older context than the snapshot used
-    # to compile new dates. Change only Preview's input, without triggering a
-    # separate runtime replan through an HA state-change listener.
     context = planning_context(hass)
     context = replace(
         context,

@@ -183,7 +183,6 @@ export function createStepEditorContext(panel: LoadedOccupiedPanel) {
 
   return {
     panel,
-    // New facades notify Svelte of in-place form and validation changes.
     editor: new Proxy(editor, {}),
     form: new Proxy(form, {}),
     time: new Proxy(time, {}),

@@ -1,5 +1,3 @@
-"""Solar anchors follow the requested local date on either side of the date line."""
-
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -39,8 +37,6 @@ def test_solar_anchors_stay_on_the_local_schedule_date(zone, latitude, longitude
                 continue
             anchor = bounds[0].astimezone(ZoneInfo(zone))
             if sun == "midnight":
-                # Astral defines solar midnight as the occurrence nearest 00:00,
-                # which can be shortly before the start of the civil date.
                 assert abs(anchor - datetime.combine(day, time(), ZoneInfo(zone))) < timedelta(
                     hours=3
                 )

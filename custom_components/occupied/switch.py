@@ -1,5 +1,3 @@
-"""Persistent controller controls, independent of whether the activation gate passes."""
-
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity

@@ -1,5 +1,3 @@
-"""Durable UTC daily dispatch, projected handover, and explicit owned lifecycles."""
-
 import asyncio
 import heapq
 import logging
@@ -84,8 +82,6 @@ class RuntimeEvent:
 
 
 class DailyEngine:
-    """Serialize scheduling and journal writes; invalidate work when the gate closes."""
-
     def __init__(self, hass, entry_id, program):
         self.hass, self.entry_id, self.program = hass, entry_id, program
         self.config = {"name": program.name}
@@ -144,7 +140,6 @@ class DailyEngine:
 
     @property
     def next_event(self) -> datetime | None:
-        """Report scheduled work, keeping daily plan refreshes internal."""
         if not self._queue:
             return None
         next_due = self._queue[0]
@@ -155,8 +150,6 @@ class DailyEngine:
             (event.at for event in self._queue if event.kind != "boundary"), default=None
         )
 
-        # Only today's actions are queued. Use the already compiled plans to
-        # show upcoming work beyond midnight without changing timer dispatch.
         queued = {event.key for event in self._queue}
         next_planned = min(
             (
@@ -184,7 +177,6 @@ class DailyEngine:
         )
 
     def preview_inputs(self):
-        """Capture without changing latches, cached plans, timers, or the journal."""
         program = self.program
         context = planning_context(self.hass, source_entities(program))
         latches = AnchorLatches()
@@ -232,7 +224,6 @@ class DailyEngine:
         self.enabled = permission.get("enabled", False)
         self.paused = permission.get("paused", False)
         if "dry_run" in permission:
-            # Removing simulation must never turn an enabled rehearsal into a live run.
             if permission["dry_run"]:
                 self.enabled = False
         if "dry_run" in permission or "enforce_state_on_start" in permission:
@@ -290,7 +281,6 @@ class DailyEngine:
                         for record in records
                     }
                 else:
-                    # Accept the previous full cache, then migrate on the next save.
                     self._plans = {
                         p.simulation_date: p
                         for p in (plan_from_data(value) for value in saved.get("plans", []))
@@ -312,7 +302,6 @@ class DailyEngine:
         for entity, expected in list(self._owned.items()):
             observed = self._observe(entity)
             if observed is None:
-                # Devices can still be loading; missing state is not manual control.
                 self._owned.pop(entity)
                 self._handover.pop(entity, None)
                 self._native_fades.discard(entity)
@@ -362,7 +351,6 @@ class DailyEngine:
 
     @callback
     def _shutdown(self, event):
-        # The one-time listener has already been removed by HA.
         self._stop_unsub = None
         self.hass.async_create_task(self._async_shutdown(event))
 
@@ -380,9 +368,6 @@ class DailyEngine:
             if self.closed or not self.enabled:
                 return
             if not self.active:
-                # An enabled controller may be recovering from a planning error,
-                # or waiting on startup, pause or its run condition. Reevaluate
-                # those gates before compiling and rebuild the queue on recovery.
                 await self._reevaluate_locked()
                 return
             if self._saved_context == self._context_identity():
@@ -393,9 +378,6 @@ class DailyEngine:
                 await self._ensure_plans()
             except (ProgramError, ValueError) as err:
                 self._invalidate()
-                # A failed rebuild can leave only part of the cache populated.
-                # Returning a source to its previous good value must still
-                # trigger recovery, rather than matching that obsolete context.
                 self._saved_context = None
                 await self._stop_owned()
                 self.status, self.reason = "error", f"Cannot compile daily plan: {err}"
@@ -461,7 +443,6 @@ class DailyEngine:
 
     @callback
     def _forget_owned(self):
-        """Internal cancellation only: never hold a fade or stop a device."""
         self._handover.clear()
         self._owned.clear()
         self._native_fades.clear()
@@ -473,8 +454,6 @@ class DailyEngine:
         preview_gate = self.live_preview.condition_gate
         if entity in self.gate.entities or (preview_gate and entity in preview_gate.entities):
             old, new = event.data.get("old_state"), event.data.get("new_state")
-            # Daily and live-preview run conditions are state predicates. GPS
-            # and other attribute updates cannot change their result.
             if old is None or new is None or old.state != new.state:
                 if not self.run_condition_status()[0]:
                     self._invalidate()
@@ -494,8 +473,6 @@ class DailyEngine:
             state is None or state.state in {STATE_UNKNOWN, STATE_UNAVAILABLE}
             for state in (old, new)
         ):
-            # Availability changes do not establish an outside actor's intent.
-            # Drop ownership without holding a transition or suppressing future steps.
             self._owned.pop(entity, None)
             self._handover.pop(entity, None)
             self._native_fades.discard(entity)
@@ -581,7 +558,6 @@ class DailyEngine:
 
     @callback
     def _schedule_planning_retry(self):
-        """Reevaluate failed planning at the next local date while permission remains open."""
         self._saved_context = None
         if not self._effective_gate()[0]:
             return
@@ -703,7 +679,6 @@ class DailyEngine:
             await self._reevaluate_locked()
 
     async def async_enforce_state_now(self):
-        """Repair drift immediately, reclaiming yielded targets for this activation."""
         async with self._lock:
             passed, reason = self._effective_gate()
             if not passed:
@@ -738,7 +713,6 @@ class DailyEngine:
                     translation_key="enforce_controller_changed",
                 )
 
-            # Replace delayed activation, handover, and retries with current-time intent.
             self._invalidate()
             self.active = True
             self._restoring = False
@@ -858,7 +832,6 @@ class DailyEngine:
             self.reason = "Converging projected lighting" if self._handover else "Managing entities"
 
     def _pending_staggers(self):
-        """Include unfinished actions whose remaining ticks fall after the daily queue boundary."""
         groups = {}
         for plan in self._plans.values():
             for event in plan.events:
@@ -922,8 +895,6 @@ class DailyEngine:
 
     def _projection_plan(self, at, *, include_previous_day=False):
         current = self._plan_at(at)
-        # Enforcement carries explicit intent over midnight, using local calendar
-        # boundaries so the preceding day can be 23 or 25 hours long.
         start = (
             self._plan_at(current.start - timedelta(microseconds=1)).start
             if include_previous_day
@@ -955,7 +926,6 @@ class DailyEngine:
 
     @staticmethod
     def _restore_journal_key(key):
-        """Retain completed source-date steps when replacing obsolete saved plans."""
         parts = key.split(":", 3)
         if (
             len(parts) == 4
@@ -971,13 +941,8 @@ class DailyEngine:
 
     def _queue_plans(self, *, skip_through=None, since=None, preserve_pending=False):
         now = dt_util.utcnow()
-        # Only the daily boundary admits newly visible work from just before
-        # now. Source edits always use now; unchanged pending events survive
-        # separately below, including deferred handovers and retries.
         cutoff = now if since is None else max(since, now - BOUNDARY_GRACE)
         pending = {event.key: event for event in self._queue} if preserve_pending else {}
-        # Retries belong to calls already attempted, so their failed journal
-        # entries must not prevent them from surviving a new daily queue.
         self._queue = [event for event in pending.values() if event.kind == "retry"]
         heapq.heapify(self._queue)
         current = self._plan_at(now)
@@ -1013,8 +978,6 @@ class DailyEngine:
                 if not unchanged and (
                     event.at < cutoff or (skip_through is not None and event.at <= skip_through)
                 ):
-                    # Covers use future-only activation, including position/tilt
-                    # targets. Light handover never reconciles past cover calls.
                     self._journal[key] = {
                         "status": "historical_skipped",
                         "date": now.date().isoformat(),
@@ -1026,8 +989,6 @@ class DailyEngine:
                             continue
                         queued_groups.add(group)
                     if unchanged:
-                        # Preserve delayed handover/group ordering, while using
-                        # the refreshed plan for its other authored members.
                         self._push(
                             previous.at,
                             "plan",
@@ -1224,7 +1185,6 @@ class DailyEngine:
                 if self._observe(entity) is None:
                     outcomes.append("unavailable")
                     continue
-                # A preceding service handler can advance time past a newer intent.
                 actions = expected_at(dt_util.utcnow()).get(entity, [])
                 action = next((a for a in actions if a.action == original.action), None)
                 if action is None:
@@ -1397,7 +1357,6 @@ class DailyEngine:
             previous == "failed" and self._journal[key].get("late_result")
         ):
             return False
-        # Even cleanup calls must never touch devices after the run condition ends.
         if not self.run_condition_status()[0]:
             return False
         if not cleanup and (generation != self.generation or not self._effective_gate()[0]):
@@ -1457,7 +1416,6 @@ class DailyEngine:
         }
         if not await self._persist():
             return False
-        # Storage yields to state listeners; check permission/ownership again at dispatch.
         if (
             not self.run_condition_status()[0]
             or (not cleanup and (generation != self.generation or not self._effective_gate()[0]))
@@ -1566,8 +1524,6 @@ class DailyEngine:
 
     async def _execute_custom_group(self, plan, event, generation):
         group = plan.groups[event.group_id]
-        # A handover may have deferred an earlier execution group. Keep authored
-        # list order even while unrelated work and later ticks remain queued.
         unfinished = {
             self._key(plan, member)
             for member in plan.occurrences[event.occurrence_id]
@@ -1633,8 +1589,6 @@ class DailyEngine:
             if member.superseded:
                 self._finish(key, "superseded", member.action)
                 continue
-            # A new scheduled intent takes control again; retries and handover
-            # keep respecting outside changes made after that intent began.
             self._yielded.difference_update(member.action.targets)
             if member.action.action in {"light.turn_on", "light.turn_off"} and any(
                 entity in self._handover for entity in member.action.targets
@@ -1694,7 +1648,6 @@ class DailyEngine:
             if current.state == "on" and current.brightness_pct is not None:
                 data["brightness"] = max(1, round(current.brightness_pct * 255 / 100))
             action = ResolvedAction(f"light.turn_{current.state}", (entity,), data, (entity,), True)
-            # Hold only the controller's still-owned transition at its observed level.
             await self._call(
                 action,
                 f"cancel_fade:{self.session}:{entity}:{secrets.token_hex(4)}",
@@ -1708,7 +1661,6 @@ class DailyEngine:
         self._forget_owned()
 
     def _rearm_rescheduled_states(self, plans):
-        """Explicit edits can schedule a new future application of a known state."""
         previous = {
             event.id: (plan, event) for plan in self._plans.values() for event in plan.events
         }
@@ -1728,8 +1680,6 @@ class DailyEngine:
                     not in {"dispatched", "historical_skipped", "subsumed_handover"}
                 ):
                     continue
-                # Never replay scripts, toggles, covers, or a state action that
-                # belongs to an ordered block containing opaque service calls.
                 if not all(
                     member.action.replay_safe
                     for source, occurrence in ((old[0], old[1]), (plan, event))
@@ -1952,7 +1902,6 @@ class DailyEngine:
             await self.live_preview.finish_stop_locked()
             if cleanup:
                 await self._stop_owned()
-            # Shutdown preserves active-session continuity and lifecycle snapshots.
             self.active = was_active if not cleanup else False
             await self._persist()
             self.active = False

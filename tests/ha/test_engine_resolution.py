@@ -1,5 +1,3 @@
-"""Service entry resolution follows Home Assistant's setup lifecycle."""
-
 import asyncio
 
 import pytest

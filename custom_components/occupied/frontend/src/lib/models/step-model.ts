@@ -54,9 +54,6 @@ const actionLabels = {
   ...Object.fromEntries(coverActions),
 };
 
-/**
-Parses a service or scene step's data field, which must be a JSON object.
-*/
 function serviceData(text: string): Record<string, JsonValue> {
   const data: unknown = JSON.parse(text);
 

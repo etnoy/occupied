@@ -49,7 +49,6 @@ export function changeActionKind(form, value, confirmReplace) {
     if (compatible) {
       delete form.entitySettings;
       Object.assign(form, next);
-      // The next YAML conversion must reflect any edits in the GUI.
       delete form.customYaml;
       delete form.customAccepted;
       delete form.customActions;

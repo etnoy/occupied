@@ -20,7 +20,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
   page,
   request,
 }) => {
-  // Capture errors throughout HA setup and the installed panel, including reload.
   const errors: Array<string> = [];
   const saves: Array<{ steps?: ProgramDocument["program"]["steps"] }> = [];
   page.on("websocket", (socket) => {
@@ -100,7 +99,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
   );
 
   await page.goto("/config/integrations/dashboard");
-  // Newer HA frontends ask for confirmation before opening settings.
   const confirm = page.getByRole("button", { name: "Confirm", exact: true });
 
   const addIntegration = page.getByRole("button", {
@@ -220,7 +218,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
     .getByRole("textbox", { name: "Step name", exact: true })
     .fill("Evening light");
   await panel.getByRole("radio", { name: "Time of day", exact: true }).check();
-  // Interact with HA's real time and entity selectors through their native inputs.
   const clock = panel.locator('[data-builder-field="start"]');
   await clock.locator('input[name="hours"]').fill("7");
   await clock.locator('input[name="minutes"]').fill("15");
@@ -435,7 +432,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
     panel.getByRole("button", { name: /^Evening light(?:\s|$)/ }),
   ).toBeVisible();
 
-  // Entity warnings remain on their cards after save, editor changes, and reload.
   const unavailableState = await request.post(
     "/api/states/light.browser_unavailable",
     {
@@ -567,12 +563,11 @@ test("create, preview, delete and protect YAML edits in the installed release", 
   await expect(stepWarning.locator(".entity-warning")).toHaveCount(0);
   await panel.evaluate(async (element, program) => {
     // SAFETY: The fixture response for occupied/program contains the modeled program document.
-    await /* SAFETY: The fixture installs the OccupiedPanel custom element before creating or querying this panel. */ (
-      element as OccupiedPanel
-    ).save(JSON.parse(program) as ProgramDocument["program"]);
+    await (element as OccupiedPanel).save(
+      JSON.parse(program) as ProgramDocument["program"],
+    );
   }, beforeWarnings);
 
-  // A draft overlap marks both activities and only the relevant extra-off rows.
   const beforeConflicts = await panel.evaluate((element) => {
     // SAFETY: The fixture installs the OccupiedPanel custom element before creating or querying this panel.
     const controller = element as OccupiedPanel;
@@ -670,12 +665,11 @@ test("create, preview, delete and protect YAML edits in the installed release", 
   await expect(conflictRandom).not.toHaveClass(/step-warning/);
   await panel.evaluate(async (element, program) => {
     // SAFETY: The fixture response for occupied/program contains the modeled program document.
-    await /* SAFETY: The fixture installs the OccupiedPanel custom element before creating or querying this panel. */ (
-      element as OccupiedPanel
-    ).save(JSON.parse(program) as ProgramDocument["program"]);
+    await (element as OccupiedPanel).save(
+      JSON.parse(program) as ProgramDocument["program"],
+    );
   }, beforeConflicts);
 
-  // Start times order mixed branches and windows despite old browser preferences.
   await expect(panel.locator('[data-tab="random"]')).toHaveCount(0);
   await expect(panel.locator("[data-create-step]")).toBeVisible();
   await expect(panel.locator("[data-create-random]")).toBeVisible();
@@ -764,7 +758,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
 
   await expect.poll(stepIds).toEqual(ids);
 
-  // Dependent rows push their name and summary right of their parent's.
   const contentIndent = (selector: string) =>
     panel.locator(selector).evaluate((card) => {
       const row = card.querySelector(".step-row");
@@ -823,7 +816,7 @@ test("create, preview, delete and protect YAML edits in the installed release", 
               /* SAFETY: The fixture or queried native element supplies the DOM members exercised by this test. */ (
                 row as HTMLElement
               ).dataset.stepId ||
-              `random:${/* SAFETY: The fixture or queried native element supplies the DOM members exercised by this test. */ (row as HTMLElement).dataset.randomId}`,
+              `random:${(row as HTMLElement).dataset.randomId}`,
           ),
         ),
     )
@@ -852,7 +845,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
       panel.locator(".step-tree-branch").evaluateAll((branches) =>
         Math.max(
           ...branches.map((branch) => {
-            // The elbow joins the lamp on the row's first line.
             const lamp = branch
               .closest(".step-tree-item")!
               .querySelector(".step-lamp")!
@@ -975,7 +967,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
   ).toBe(true);
   await chartInputs.dispose();
 
-  // Exercise opaque commands on the real HA chart alongside predictable bars.
   const originalPreview = await panel.evaluateHandle((element) => {
     // SAFETY: The fixture installs the OccupiedPanel custom element before creating or querying this panel.
     const controller = element as OccupiedPanel;
@@ -1110,7 +1101,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
   expect(markerSeries.description).toContain("notify.send_message");
   await chart.locator("canvas").hover({ position: markerSeries.position });
 
-  // Older HA charts mount their tooltip under document.body.
   const markerTooltip = page.getByText(
     'notify.send_message · {"message":"<b>Preview only</b>"}',
     { exact: false },
@@ -1122,7 +1112,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
     path: "test-results/browser/action-markers.png",
     fullPage: true,
   });
-  // A service-only day still has a visible graph, without placeholder state bars.
   await panel.evaluate((element) => {
     // SAFETY: The fixture installs the OccupiedPanel custom element before creating or querying this panel.
     const controller = element as OccupiedPanel;
@@ -1153,7 +1142,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
     )
     .toBe(true);
 
-  // A generic on/off service for a remote uses the same native yellow bars.
   const harmonyState = await request.post("/api/states/remote.harmony", {
     headers: { Authorization: `Bearer ${tokens.access_token}` },
     data: { state: "off", attributes: { friendly_name: "Harmony Hub" } },
@@ -1340,7 +1328,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
       }),
   );
   expect(errors).toEqual([]);
-  // End of preview lifecycle regression.
 
   const savesBeforeDeletion = saves.length;
   await page.reload();
@@ -1523,7 +1510,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
         data: preserved,
       }),
     ]);
-    // Seed recovery from another HA page; open-panel reload is covered by B1.
     await page.goto("/config/integrations/dashboard");
 
     const response = await request.post(
@@ -1570,7 +1556,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
   const discarded = await readStoredProgram();
   expect(discarded.schema_version).toBe(1);
   expect(Object.keys(discarded.steps || {})).toEqual([]);
-  // Supply deterministic service descriptions; this exercises help without dispatch.
   await panel.evaluate((element) => {
     // SAFETY: The fixture installs the OccupiedPanel custom element before creating or querying this panel.
     const controller = element as OccupiedPanel;
@@ -1630,7 +1615,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
     panel.getByRole("button", { name: "Create your first step", exact: true }),
   ).toBeVisible();
 
-  // Disposable state only: this editor smoke test never dispatches a device call.
   const remoteState = await request.post("/api/states/remote.service_smoke", {
     headers: { Authorization: `Bearer ${tokens.access_token}` },
     data: {
@@ -1878,7 +1862,6 @@ test("create, preview, delete and protect YAML edits in the installed release", 
     .click();
   await expect(random).toHaveCount(0);
 
-  // Older programs can have relative boundaries at both ends of a random window.
   await panel.evaluate(async (element) => {
     // SAFETY: The fixture installs the OccupiedPanel custom element before creating or querying this panel.
     const controller = element as OccupiedPanel;

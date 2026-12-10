@@ -1,5 +1,3 @@
-"""Normal users can control the same controller through entities and services."""
-
 import pytest
 from homeassistant.auth.const import GROUP_ID_USER
 from homeassistant.core import Context

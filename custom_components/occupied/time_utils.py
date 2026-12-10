@@ -1,5 +1,3 @@
-"""Timezone, solar, and known HA times for a local calendar date."""
-
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -22,8 +20,6 @@ class PlanningContext:
 
 
 def resolve_local(naive: datetime, zone: ZoneInfo) -> tuple[datetime, str | None]:
-    """First occurrence of a repeated time; first valid instant following a gap."""
-
     def candidates(value):
         return sorted(
             {
@@ -43,8 +39,6 @@ def resolve_local(naive: datetime, zone: ZoneInfo) -> tuple[datetime, str | None
     for _ in range(48 * 60):
         probe += timedelta(minutes=1)
         if candidates(probe):
-            # Minute-sized search also covers historical timezone jumps of a
-            # whole day; refine to the exact second where civil time resumes.
             while candidates(probe - timedelta(seconds=1)):
                 probe -= timedelta(seconds=1)
             return candidates(probe)[0], "dst_gap"
@@ -115,8 +109,6 @@ class SimulationDay:
                     )
                 ]
             )
-        # Astral's calculation date follows longitude rather than civil zone
-        # offsets. Date-line zones can be a full day ahead of solar longitude.
         offset = datetime.combine(self.date, time(12), self.zone).utcoffset().total_seconds()
         solar_date = self.date - timedelta(
             days=round((offset - self.observer.longitude * 240) / 86400)
@@ -155,8 +147,6 @@ class SimulationDay:
                 anchor = self.clock(value, path)
             elif value and value not in {"unknown", "unavailable"}:
                 candidate = datetime.fromisoformat(value)
-                # Calendar attributes can be local datetimes; timestamp sensors
-                # must include a timezone, as required by Home Assistant.
                 if candidate.tzinfo is None and spec.attribute:
                     candidate = self._local(
                         candidate,

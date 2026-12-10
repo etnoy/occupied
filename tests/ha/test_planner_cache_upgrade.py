@@ -1,5 +1,3 @@
-"""Expected planner-cache upgrades are informational; damaged caches remain errors."""
-
 import logging
 
 import pytest

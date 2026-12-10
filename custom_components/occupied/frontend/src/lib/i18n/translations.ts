@@ -1,4 +1,3 @@
-// Keep UI wording here; call sites use stable, descriptive shorthand keys.
 export const en = {
   preview_event_start: "Preview event start",
   preview_event_end: "Preview event end",
@@ -590,7 +589,6 @@ export const en = {
 
 export type TranslationKey = keyof typeof en;
 
-// Missing translations fall back to English.
 export const sv: Partial<Record<TranslationKey, string>> = {
   preview_event_start: "Förhandsvisa händelsestart",
   preview_event_end: "Förhandsvisa händelseslut",

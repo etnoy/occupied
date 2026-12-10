@@ -1,5 +1,3 @@
-"""Replanning must retain startup qualification under an unchanged run policy."""
-
 from datetime import timedelta
 
 import pytest

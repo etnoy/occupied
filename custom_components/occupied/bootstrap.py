@@ -1,5 +1,3 @@
-"""Stable managed-instance identities and non-destructive YAML bootstrap."""
-
 from homeassistant.core import callback
 from homeassistant.helpers import issue_registry as ir
 
@@ -23,7 +21,6 @@ def existing_entry(hass, declaration):
     identity = unique_id(declaration)
     if entry := next((entry for entry in entries if entry.unique_id == identity), None):
         return entry
-    # Preserve the original entry and its stores when assigning a stable YAML ID.
     if "id" in declaration:
         return next(
             (

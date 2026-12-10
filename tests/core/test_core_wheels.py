@@ -1,5 +1,3 @@
-"""Expected next-Python wheel gaps are distinct from broken tests or resolver failures."""
-
 import subprocess
 from pathlib import Path
 

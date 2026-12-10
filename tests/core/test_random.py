@@ -1,5 +1,3 @@
-"""Random windows share deterministic planning, typed actions, and editor semantics."""
-
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -250,7 +248,6 @@ def test_count_sampling_is_independent_of_metadata_and_other_events(random_progr
     assert (
         tuple(e for e in planned(random_program).events if e.source_id == "living") == first.events
     )
-    # Count sampling must not move the existing occurrences' time/duration streams.
     event["count"] = 6
     expanded = {e.id: e for e in planned(random_program).events}
     assert all(expanded[e.id] == e for e in first.events)
@@ -470,8 +467,6 @@ def test_duration_limits_take_priority_over_event_count(random_program, count):
         assert timedelta(minutes=20) <= end.at - start.at <= timedelta(minutes=25)
         assert datetime(2026, 10, 13, 18, tzinfo=UTC) <= start.at
         assert end.at <= datetime(2026, 10, 13, 18, 30, tzinfo=UTC)
-    # The count cannot be accommodated sequentially. Events overlap instead of
-    # compressing their durations below the configured minimum.
     assert len(starts) * timedelta(minutes=20) > timedelta(minutes=30)
     assert max(e.at for e in starts.values()) < min(e.at for e in ends.values())
 

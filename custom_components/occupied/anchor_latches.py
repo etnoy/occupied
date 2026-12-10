@@ -1,5 +1,3 @@
-"""Keep reached HA time anchors while their source dates remain in the runtime window."""
-
 from dataclasses import replace
 from datetime import UTC, datetime, time
 from zoneinfo import ZoneInfo
@@ -18,8 +16,6 @@ def source_fields(program):
 
 
 class AnchorLatches:
-    """Remember candidates before their instant; only reached values become latches."""
-
     def __init__(self):
         self.records = {}
         self.timezone = None
@@ -65,8 +61,6 @@ class AnchorLatches:
             and key[2] in fields.get(key[1], ())
             and context.time_sources.get(key[1], {}).get("kind") in {None, value.get("kind")}
         }
-        # Promote retained candidates even when the first refresh after their
-        # instant is on a later date (including after a restart).
         self.records = {
             key: record | {"latched": True}
             if datetime.fromisoformat(record["instant"]) <= now

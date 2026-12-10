@@ -1,5 +1,3 @@
-"""Authenticated status and pure canonical draft/preview operations."""
-
 from datetime import date, datetime
 from functools import partial
 
@@ -8,12 +6,12 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
+from . import resolve_engine
 from .const import DOMAIN
 
 
 @callback
 def _send_error(connection, message_id, code, error):
-    """Retain HA translation metadata when adapting exceptions to our API."""
     metadata = {}
     if isinstance(error, HomeAssistantError) and error.translation_key:
         metadata = {
@@ -105,9 +103,6 @@ def websocket_instances_subscribe(hass, connection, msg):
 async def websocket_status(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
 ) -> None:
-    # Imported here to avoid the lifecycle module's registration cycle.
-    from . import resolve_engine
-
     try:
         engine = resolve_engine(hass, msg["config_entry_id"])
     except HomeAssistantError as err:
@@ -117,7 +112,6 @@ async def websocket_status(
 
 
 async def _draft_operation(hass, connection, msg, operation, *args):
-    from . import resolve_engine
     from .validation import ProgramError
 
     try:
@@ -167,7 +161,6 @@ async def websocket_validate(
 async def websocket_preview(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
 ):
-    from . import resolve_engine
     from .validation import ProgramError
 
     try:
@@ -239,7 +232,6 @@ async def websocket_apply(hass, connection, msg):
 
 
 async def _apply_program(hass, connection, msg, *, editor_save=False):
-    from . import resolve_engine
     from .editor import current_revision, installed_issues, program_document
     from .engine_daily import DailyEngine
     from .entry_metadata import async_sync_program_name
@@ -330,7 +322,6 @@ async def _apply_program(hass, connection, msg, *, editor_save=False):
 @websocket_api.require_admin
 @websocket_api.async_response
 async def websocket_action_preview(hass, connection, msg):
-    from . import resolve_engine
     from .action_preview import async_preview_action
     from .validation import ProgramError
 
@@ -351,7 +342,6 @@ _REQUEST_ID = vol.All(str, vol.Length(min=1, max=128))
 
 
 async def _live_operation(hass, connection, msg, operation):
-    from . import resolve_engine
     from .live_preview import LivePreviewError
     from .validation import ProgramError
 
@@ -451,7 +441,6 @@ async def websocket_live_stop(hass, connection, msg):
 @websocket_api.require_admin
 @websocket_api.async_response
 async def websocket_source(hass, connection, msg):
-    from . import resolve_engine
     from .editor import program_document
     from .validation import ProgramError, RevisionConflict
 
@@ -486,8 +475,6 @@ async def websocket_source(hass, connection, msg):
 @websocket_api.require_admin
 @websocket_api.async_response
 async def websocket_reload(hass, connection, msg):
-    from . import resolve_engine
-
     try:
         engine = resolve_engine(hass, msg["config_entry_id"])
         manager = getattr(engine, "source_manager", None)
@@ -506,7 +493,6 @@ async def websocket_reload(hass, connection, msg):
 @websocket_api.require_admin
 @websocket_api.async_response
 async def websocket_program(hass, connection, msg):
-    from . import resolve_engine
     from .editor import program_document
 
     try:
@@ -521,7 +507,6 @@ async def websocket_program(hass, connection, msg):
 @websocket_api.require_admin
 @websocket_api.async_response
 async def websocket_catalog(hass, connection, msg):
-    from . import resolve_engine
     from .editor import async_catalog
 
     try:
@@ -545,8 +530,6 @@ async def websocket_editor_validate(hass, connection, msg):
     def validate(source):
         return validate_draft(source)
 
-    # Pure loading runs in the executor; registry/state checks stay on HA's loop.
-    from . import resolve_engine
     from .validation import ProgramError
 
     try:
@@ -587,7 +570,6 @@ async def websocket_save(hass, connection, msg):
 @websocket_api.require_admin
 @websocket_api.async_response
 async def websocket_timeline(hass, connection, msg):
-    from . import resolve_engine
     from .editor import timeline_document
 
     try:
@@ -604,8 +586,6 @@ async def websocket_timeline(hass, connection, msg):
 @callback
 def websocket_subscribe(hass, connection, msg):
     from homeassistant.helpers.dispatcher import async_dispatcher_connect
-
-    from . import resolve_engine
 
     try:
         engine = resolve_engine(hass, msg["config_entry_id"])
@@ -636,7 +616,6 @@ def websocket_subscribe(hass, connection, msg):
 @websocket_api.require_admin
 @websocket_api.async_response
 async def websocket_diagnostics(hass, connection, msg):
-    from . import resolve_engine
     from .diagnostics import diagnostics_data
 
     try:
@@ -659,7 +638,6 @@ async def websocket_diagnostics(hass, connection, msg):
 @websocket_api.require_admin
 @websocket_api.async_response
 async def websocket_action_yaml(hass, connection, msg):
-    from . import resolve_engine
     from .custom_actions import parse_action_yaml
     from .validation import ProgramError
 

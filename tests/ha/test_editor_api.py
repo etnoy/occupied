@@ -1,5 +1,3 @@
-"""Editor revision isolation, native-schema validation and actual runtime streams."""
-
 import json
 import subprocess
 from copy import deepcopy
@@ -21,8 +19,6 @@ from custom_components.occupied.validation import program_data, validate_program
 @pytest.fixture(autouse=True)
 def editor_clock(freezer, monkeypatch):
     freezer.move_to("2026-10-06T18:00:00+00:00")
-    # Native descriptions for the installed virtual domains, without importing
-    # unrelated optional integration requirements into the minimal HA harness.
     monkeypatch.setattr(
         "homeassistant.helpers.service._base_components", lambda: {"light": light, "remote": remote}
     )
@@ -542,7 +538,6 @@ async def test_solar_choices_use_native_times_for_today(hass, freezer, instant):
     await hass.config.async_set_time_zone("Europe/Stockholm")
     await hass.config.async_update(latitude=59.3, longitude=18.1, elevation=0)
     freezer.move_to(instant)
-    # The native entity's next sunrise has already rolled over to tomorrow.
     hass.states.async_set("sun.sun", "below_horizon", {"next_rising": "2026-10-22T05:42:00Z"})
     choices = time_source_options(hass)
     assert [choice["value"] for choice in choices] == [

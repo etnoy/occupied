@@ -1,5 +1,3 @@
-"""Keep every shipped example and the published schema in the regular test gate."""
-
 import json
 from datetime import date, timedelta
 from pathlib import Path

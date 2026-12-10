@@ -1,5 +1,3 @@
-"""Create independent controllers; edit daily programs in the Occupied panel."""
-
 from typing import Any
 from uuid import uuid4
 
@@ -27,7 +25,6 @@ from .const import (
 
 
 def config_schema(current: dict[str, Any]) -> vol.Schema:
-    """Show native selectors; times are offsets from this activation session."""
     values = DEFAULTS | current
     schema: dict = {
         vol.Required("name", default=values["name"]): str,
@@ -71,7 +68,6 @@ def config_schema(current: dict[str, Any]) -> vol.Schema:
 
 
 def validate_input(data: dict[str, Any]) -> dict[str, Any]:
-    """Normalize flow input and reject invalid optional gate/remote settings."""
     result = config_schema(data)(data)
     result[CONF_LIGHT] = cv.entity_domain("light")(result[CONF_LIGHT])
     for key in (CONF_ACTIVATION_ENTITY, CONF_REMOTE):
@@ -89,12 +85,9 @@ def validate_input(data: dict[str, Any]) -> dict[str, Any]:
 
 
 class OccupiedConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Create independent controller engines with stable entry identities."""
-
     VERSION = 1
 
     async def async_step_import(self, user_input):
-        """Import managed-file bootstrap declarations."""
         if not isinstance(user_input, dict) or "config_file" not in user_input:
             return self.async_abort(reason="invalid_program")
         from homeassistant.helpers import issue_registry as ir
@@ -178,7 +171,6 @@ class OccupiedConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_proof(self, user_input=None):
-        """Keep the original caller-proof configuration available for development."""
         if self.unique_id is None:
             await self.async_set_unique_id(uuid4().hex)
         errors = {}

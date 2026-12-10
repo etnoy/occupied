@@ -65,8 +65,6 @@
         return;
       }
 
-      // Older HA time selectors emit an initial value with zero seconds.
-      // Opening an unchanged editor must not turn that formatting into an edit.
       const next = String(event.detail.value || "");
 
       if (
@@ -82,8 +80,6 @@
     update(String(control.value ?? ""));
     changed(key);
 
-    // Restore the displayed choice when a guarded conversion was canceled.
-    // Fields with choices render as a select.
     if (!nativeTime && options.choices) {
       control.value = String(value);
     }
@@ -102,7 +98,6 @@
     </div>
   {/if}
   {#if nativeTime}
-    <!-- HA provides keyboard interaction inside its custom element. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <ha-selector
       {id}

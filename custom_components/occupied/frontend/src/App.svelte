@@ -31,8 +31,6 @@
     { target: OccupiedPanel; value: unknown; bound: unknown } | undefined
   > = {};
 
-  // A fresh read-through facade makes mutable controller state reactive without
-  // proxying Home Assistant's large state object. Bind DOM methods to their host.
   let panel = $derived.by(() => {
     void $updates;
 
@@ -271,22 +269,25 @@
               <p>
                 {t("instance_unavailable_hint")}
               </p>
-            {:else if !hasProgram(panel)}
-              <!-- Initial loads recover automatically; keep an existing view mounted. -->
-            {:else if panel.recovering && panel.tab !== "settings"}
-              <button type="button" onclick={() => panel.navigate("settings")}>
-                {t("settings")}
-              </button>
-            {:else if panel.stepEditor && !panel.stepEditor.existing}
-              <StepEditor {panel} {revision} />
-            {:else if panel.randomEditor && !panel.randomEditor.existing}
-              <RandomEventEditor {panel} {revision} />
-            {:else if panel.tab === "steps"}
-              <StepsView {panel} {revision} />
-            {:else if panel.tab === "settings"}
-              <SettingsView {panel} {revision} />
-            {:else if panel.tab === "preview"}
-              <PreviewView {panel} {revision} />
+            {:else if hasProgram(panel)}
+              {#if panel.recovering && panel.tab !== "settings"}
+                <button
+                  type="button"
+                  onclick={() => panel.navigate("settings")}
+                >
+                  {t("settings")}
+                </button>
+              {:else if panel.stepEditor && !panel.stepEditor.existing}
+                <StepEditor {panel} {revision} />
+              {:else if panel.randomEditor && !panel.randomEditor.existing}
+                <RandomEventEditor {panel} {revision} />
+              {:else if panel.tab === "steps"}
+                <StepsView {panel} {revision} />
+              {:else if panel.tab === "settings"}
+                <SettingsView {panel} {revision} />
+              {:else if panel.tab === "preview"}
+                <PreviewView {panel} {revision} />
+              {/if}
             {/if}
           </svelte:boundary>
         {/key}

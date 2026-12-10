@@ -1,5 +1,3 @@
-"""Build the runtime zip for manual installs; it extracts into the domain directory."""
-
 import hashlib
 import json
 import sys

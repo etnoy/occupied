@@ -5,9 +5,6 @@ interface TooltipPoint {
   value: [string, Date | number, Date | number, ...Array<unknown>];
 }
 
-// HA's native timeline clips its final interval at endTime. Adapt only the
-// tooltip arguments so its native date/duration formatting can show the next
-// planned transition without changing the rendered interval or chart axis.
 export function timelineTooltip(
   node: HTMLElement,
   data: Array<PreviewHistoryEntity>,

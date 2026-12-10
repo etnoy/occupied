@@ -1,5 +1,3 @@
-"""Status, reason, and next-event entities."""
-
 from datetime import datetime
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
@@ -93,7 +91,6 @@ class OccupiedStatusReasonSensor(OccupiedEntity, SensorEntity):
 
     @property
     def native_value(self) -> str:
-        # HA limits state strings to 255 characters; Status retains the full reason attribute.
         return self.engine.reason[:255]
 
 

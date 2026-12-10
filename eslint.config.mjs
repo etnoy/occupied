@@ -9,6 +9,7 @@ import globals from "globals";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import typescriptEslint from "typescript-eslint";
+import noComments from "./scripts/eslint-no-comments.mjs";
 import svelteStyle from "./scripts/eslint-svelte-style.mjs";
 
 const configDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -165,6 +166,11 @@ export default typescriptEslint.config([
       "unicorn/prefer-uint8array-base64": "off",
       "unicorn/require-array-sort-compare": "off",
     },
+  },
+  {
+    files: [...sourceFiles, "tests/frontend/**/*.ts", "scripts/*.mjs"],
+    plugins: { occupied: noComments },
+    rules: { "occupied/no-comments": "error" },
   },
   {
     files: typescriptFiles,

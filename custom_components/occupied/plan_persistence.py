@@ -1,5 +1,3 @@
-"""Compact deterministic plan provenance instead of repeating full event arrays."""
-
 import logging
 from dataclasses import asdict, replace
 from datetime import date
@@ -38,7 +36,6 @@ def plan_fingerprint(plan, context):
 
 
 def restore_plan_fingerprints(program, records):
-    """Regenerate caches from saved contexts, tolerating fingerprint drift."""
     plans = {}
     for record in records:
         version = record["planner_version"]
@@ -58,8 +55,6 @@ def restore_plan_fingerprints(program, records):
             context=PlanningContext(**record["context"]),
             source_revision=record["source_revision"],
         )
-    # The runtime can supersede stagger ticks across adjacent source dates.
-    # A snapshot before queue construction still has the original per-date form.
     resolved = {
         event.id: event
         for event in supersede_ticks(event for plan in plans.values() for event in plan.events)

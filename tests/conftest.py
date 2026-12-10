@@ -1,5 +1,3 @@
-"""Pure shared program fixtures; HA plugin is optional for standalone core tests."""
-
 from importlib.util import find_spec
 
 import pytest
@@ -9,7 +7,6 @@ pytest_plugins = ["pytest_homeassistant_custom_component"] if find_spec("homeass
 
 @pytest.fixture
 def program_dict():
-    """Canonical GUI-editable steps with a typed dependency."""
     return {
         "schema_version": 1,
         "name": "House",

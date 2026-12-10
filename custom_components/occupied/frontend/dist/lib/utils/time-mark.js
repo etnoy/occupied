@@ -34,10 +34,6 @@ function offsetRange(time, t) {
   const end = compactOffset(time.endOffset, true);
   return end ? `${start || "0"} ${until(end, t)}` : start;
 }
-/**
-Summarises a timing as a short label for the list's time column. The full
-sentence stays in the row for screen readers; this column is decorative.
-*/
 export function timeMark(time, t, locale) {
   if (!time) {
     return { kind: "repeat", primary: "", secondary: "" };
@@ -74,9 +70,6 @@ export function timeMark(time, t, locale) {
     secondary: end ? until(end, t) : "",
   };
 }
-/**
-Classifies an action so the list can show a lit or dark lamp.
-*/
 export function lampState(action) {
   if (!action) {
     return "mixed";

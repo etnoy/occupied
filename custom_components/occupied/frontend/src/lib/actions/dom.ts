@@ -1,4 +1,3 @@
-// Native HA custom elements expose properties beyond HTMLElement's standard API.
 export function properties<T extends object>(node: HTMLElement, values: T) {
   // SAFETY: callers supply the native element's property contract; only those supplied keys are read/written.
   // SAFETY: The queried native HA element owns these documented DOM members; optional extension methods are checked before use.

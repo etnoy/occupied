@@ -1,5 +1,3 @@
-"""Equivalent HA color reports do not trigger another state-enforcement call."""
-
 import pytest
 
 from custom_components.occupied.actions import light_matches

@@ -391,7 +391,6 @@
     gap: 7px;
   }
 
-  /* The same lamp as the activity list: lit turns on, dark turns off. */
   .action-indicator {
     display: inline-block;
     width: 0.5rem;

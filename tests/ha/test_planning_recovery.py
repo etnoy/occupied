@@ -1,5 +1,3 @@
-"""Sampled skips preserve daily scheduling; genuine planning errors retry later."""
-
 import logging
 from datetime import date, timedelta
 from pathlib import Path
@@ -82,7 +80,6 @@ async def test_random_samples_do_not_stop_a_month_of_daily_steps(
     engine = await start("2026-01-01T00:00:00.001+00:00")
     end = dt_util.parse_datetime("2026-02-01T00:00:00+00:00")
     ticks = 0
-    # Drive internal refresh timers as well as the user-visible actions.
     while engine._queue and engine._queue[0].at < end:
         await fire(hass, freezer, engine._queue[0].at + timedelta(milliseconds=1))
         assert engine.active and engine.status != "error", engine.reason

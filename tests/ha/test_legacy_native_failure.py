@@ -1,5 +1,3 @@
-"""Unexpected native failures must not strand the caller-proof queue."""
-
 from datetime import timedelta
 
 from homeassistant.core import CoreState

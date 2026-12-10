@@ -1,5 +1,3 @@
-"""An on light can legitimately report an unknown brightness."""
-
 from datetime import timedelta
 
 import pytest

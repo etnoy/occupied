@@ -1,5 +1,3 @@
-"""Public HA panel registration, authenticated API, and browser-independent dispatch."""
-
 import re
 from datetime import timedelta
 from pathlib import Path

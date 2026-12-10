@@ -30,8 +30,6 @@
       return;
     }
 
-    // Export flushes controller updates synchronously. Start it after this
-    // render batch, and cancel if the view disappears or becomes busy first.
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) {

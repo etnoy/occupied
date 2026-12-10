@@ -1,5 +1,3 @@
-"""Managed-file polling avoids redundant reads and races with entry unload."""
-
 import asyncio
 from datetime import timedelta
 

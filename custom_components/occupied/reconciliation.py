@@ -1,5 +1,3 @@
-"""Known desired states at an instant, without replaying historical actions."""
-
 from .covers import project_covers
 from .device_states import project_devices
 from .lighting import project_lighting
@@ -31,7 +29,6 @@ def project_switches(program, plan, at, *, yielded=frozenset()):
 
 
 def expected_actions(program, plan, at, *, yielded=frozenset()):
-    """Return direct target calls only for explicitly known, supported intent."""
     actions = project_devices(program, plan, at, yielded=yielded)
     for entity, target in project_lighting(program, plan, at, yielded=yielded).items():
         data = target.to_dict() if target.state == "on" else {}

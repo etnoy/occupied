@@ -37,9 +37,6 @@ const actionLabels = {
   "scene.turn_on": "activate_scene",
   ...Object.fromEntries(coverActions),
 };
-/**
-Parses a service or scene step's data field, which must be a JSON object.
-*/
 function serviceData(text) {
   const data = JSON.parse(text);
   if (!isJsonObject(data)) {

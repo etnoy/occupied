@@ -14,8 +14,6 @@ export interface HistoryChartProperties {
   clickForMoreInfo?: boolean;
 }
 
-// Keep the timeline's series IDs stable while preview data changes. HA 2026.5's
-// chart update path does not guard null series returned by ECharts replaceMerge.
 export function historyChartProperties(
   node: HTMLElement,
   values: HistoryChartProperties,

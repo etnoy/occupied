@@ -1,5 +1,3 @@
-"""Constants for the initial caller-proof integration."""
-
 from homeassistant.const import Platform
 
 DOMAIN = "occupied"

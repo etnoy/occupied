@@ -1,5 +1,3 @@
-"""Plain HTTP to public or unresolved hosts emits a token-safe warning."""
-
 import logging
 from unittest.mock import MagicMock
 
@@ -36,7 +34,6 @@ def test_reload_warns_for_public_http_without_exposing_tokens(
     monkeypatch.setattr(
         "custom_components.occupied.deployment.build_opener", lambda *_args: transport
     )
-    # Classify literal addresses and localhost without resolving user-supplied names.
     monkeypatch.setattr("socket.getaddrinfo", MagicMock(side_effect=AssertionError("DNS lookup")))
     caplog.set_level(logging.WARNING, logger="custom_components.occupied.deployment")
     assert reload_file(origin, "house", token)["valid"]

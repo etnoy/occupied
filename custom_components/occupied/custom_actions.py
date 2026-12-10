@@ -1,5 +1,3 @@
-"""Strict action-block parsing for the GUI, using the managed-file YAML loader."""
-
 from dataclasses import replace
 
 from .file_config import load_yaml

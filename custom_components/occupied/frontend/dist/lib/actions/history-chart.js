@@ -1,7 +1,5 @@
 // Generated from custom_components/occupied/frontend/src/lib/actions/history-chart.ts by pnpm run build. Do not edit.
 import { properties } from "./dom.js";
-// Keep the timeline's series IDs stable while preview data changes. HA 2026.5's
-// chart update path does not guard null series returned by ECharts replaceMerge.
 export function historyChartProperties(node, values) {
   const known = new Map();
   const retainSeries = (next) => {

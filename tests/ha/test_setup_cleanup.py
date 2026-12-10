@@ -1,5 +1,3 @@
-"""Setup cleanup unloads platforms only after forwarding them completed."""
-
 from unittest.mock import AsyncMock
 
 import pytest

@@ -1,5 +1,3 @@
-"""Source-date caps and strict gates across schema, planning and persistence."""
-
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path

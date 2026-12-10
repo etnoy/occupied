@@ -1,10 +1,7 @@
-"""HA lifecycle; HA imports are deferred so the planner/CLI can run without HA."""
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-# Build Pydantic models in HA's import executor: first use scans plugin metadata on disk.
 from .validation import ProgramError, validate_program
 
 if TYPE_CHECKING:
@@ -19,7 +16,6 @@ type OccupiedConfigEntry = ConfigEntry[OccupiedEngine | DailyEngine]
 
 
 def _config_schema(config):
-    """Optional unattended bootstrap; retain pure CLI imports without HA dependencies."""
     import voluptuous as vol
 
     def distinct_instances(instances):
@@ -49,7 +45,6 @@ CONFIG_SCHEMA = _config_schema
 
 
 def resolve_engine(hass: HomeAssistant, entry_id: str) -> OccupiedEngine | DailyEngine:
-    """Reject ambiguous, missing, unloaded, and foreign integration entries."""
     from homeassistant.config_entries import ConfigEntryState
     from homeassistant.exceptions import HomeAssistantError
 
@@ -78,7 +73,6 @@ def resolve_engine(hass: HomeAssistant, entry_id: str) -> OccupiedEngine | Daily
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register services once; they resolve the currently loaded entry at call time."""
     import voluptuous as vol
     from homeassistant.core import SupportsResponse
     from homeassistant.exceptions import HomeAssistantError, Unauthorized
@@ -137,7 +131,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: OccupiedConfigEntry) -> bool:
-    """Initialize entities, a bundled panel, then HA state listeners and timers."""
     import voluptuous as vol
     from homeassistant.exceptions import ConfigEntryError
     from homeassistant.helpers import entity_registry as er
@@ -148,7 +141,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: OccupiedConfigEntry) -> 
     from .panel import async_register_panel, async_remove_panel
     from .storage import program_store
 
-    # Remove retired controls from existing entity registries.
     registry = er.async_get(hass)
     for control in ("dry_run", "enforce_state_on_start"):
         if entity_id := registry.async_get_entity_id(
@@ -176,7 +168,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: OccupiedConfigEntry) -> 
             )
             source = await hass.async_add_executor_job(load_yaml, text)
         except ProgramError:
-            # Keep an invalid initial entry loadable, with an error status and Repairs.
             pass
     if managed or source is not None or "program" in entry.data:
         from .engine_daily import DailyEngine
@@ -246,7 +237,6 @@ async def _async_options_updated(hass: HomeAssistant, entry: OccupiedConfigEntry
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: OccupiedConfigEntry) -> bool:
-    """Invalidate pending work first, then end an owned activity and remove resources."""
     from .const import PLATFORMS
     from .panel import async_remove_panel
 
@@ -258,7 +248,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: OccupiedConfigEntry) ->
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: OccupiedConfigEntry) -> None:
-    """Remove this entry's private stores after HA unloads it; retain managed YAML."""
     from homeassistant.helpers import issue_registry as ir
 
     from .const import DOMAIN

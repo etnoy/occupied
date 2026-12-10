@@ -60,7 +60,6 @@ async function fixture(startupState?: string, reportedState = startupState) {
     accepted = false,
     confirmations = 0;
 
-  // Svelte initializes its DOM helpers from these prototypes when the bundle is imported.
   class StubNode {
     get firstChild() {
       return null;
@@ -244,12 +243,8 @@ async function fixture(startupState?: string, reportedState = startupState) {
       // SAFETY: The request selects one of the response keys declared in this fixture.
       return String(message.type).startsWith("occupied/live_preview/") &&
         liveOverride
-        ? /* SAFETY: The fixture dispatches the response for the requested command; the matching caller chooses T. */ ((await liveOverride(
-            message,
-          )) as T)
-        : /* SAFETY: The fixture dispatches the response for the requested command; the matching caller chooses T. */ (responses[
-            String(message.type) as keyof typeof responses
-          ] as T);
+        ? ((await liveOverride(message)) as T)
+        : (responses[String(message.type) as keyof typeof responses] as T);
     },
     connection: {
       addEventListener: (event, callback) => {
@@ -2395,7 +2390,6 @@ for (const kind of ["step", "random"] as const) {
         ),
         false,
       );
-      // A callback retained by the old view must also stay inert.
       await submit();
       assert.deepEqual(f.panel.draft, f.documents.guest.program);
     } finally {
@@ -2978,6 +2972,5 @@ void test("switching between random events and steps protects unsaved editors in
   }
 });
 
-// Subscription fixtures include both websocket replies and pushed runtime snapshots.
 type FixtureResponse =
   WebSocketResponses[keyof WebSocketResponses] | RuntimeSnapshot | JsonValue;

@@ -29,8 +29,6 @@ MATRIX_END = "        # ha-matrix:end\n"
 
 
 class MatrixDumper(yaml.SafeDumper):
-    """Match workflow formatting while rewriting only the matrix block."""
-
     def increase_indent(self, flow=False, indentless=False):
         return super().increase_indent(flow, False)
 
@@ -110,7 +108,6 @@ def pins(text):
 
 
 def requirement_constraints(text):
-    """Read exact and ranged official constraints for security repairs."""
     result = {}
     for line in text.splitlines():
         if not line.strip() or line.lstrip().startswith(("#", "--")):
@@ -307,7 +304,6 @@ def security_pins(policy, constrained):
 
 
 def check_installed(lane_id, root=ROOT):
-    """Check dependencies, allowing only declared HA security-pin repairs."""
     policy, lanes = load(root)
     lane = next((item for item in lanes if item.id == lane_id), None)
     if lane is None:
@@ -363,7 +359,6 @@ def security_header(security):
 
 
 def patched_constraints(source, security):
-    """Preserve every official pin except explicitly recorded security repairs."""
     return (
         "\n".join(
             line
@@ -375,9 +370,7 @@ def patched_constraints(source, security):
 
 
 def compatibility_constraints(constrained):
-    """Constrain unbounded transitive APIs that predate their breaking release."""
     if "aiodns" in constrained and Version(constrained["aiodns"]) < Version("3.6"):
-        # aiodns 3.5 evaluates pycares result types removed in pycares 5.
         return [Requirement("pycares<5")]
     return []
 
@@ -391,7 +384,6 @@ def overrides(lane, security=None):
 
 
 def with_dev_python(source, minimum):
-    """Keep the newest dev environment independent of the published CLI floor."""
     value = f'dev = {{requires-python = ">={minimum}"}}'
     if "[tool.uv.dependency-groups]" not in source:
         return source + f"\n[tool.uv.dependency-groups]\n{value}\n"
@@ -424,8 +416,6 @@ def compile_lanes(root=ROOT):
         override_file.write_text(overrides(lane, security))
         requirement_file = path.with_suffix(".txt")
         expected.update((override_file.name, requirement_file.name))
-        # Historical compiler inputs retain their interpreter floor and
-        # apply only the security repairs explicitly recorded in the policy.
         with tempfile.TemporaryDirectory(prefix="occupied-compile-") as temporary:
             project = Path(temporary) / "pyproject.toml"
             project.write_text(
@@ -492,8 +482,6 @@ def github_matrix(kind="ha", root=ROOT):
         }
     chosen = ha_lanes(lanes)
     if kind == "browser":
-        # Sample from the floor every six months, always including the newest
-        # release even when the inclusive window is not a multiple of six.
         chosen = [
             lane for index, lane in enumerate(chosen) if index % 6 == 0 or lane.role == "newest"
         ]
@@ -622,7 +610,6 @@ def requires_python(version):
 
 @cache
 def latest_python(minimum):
-    """Use stable CPython release tags within the HA-required interpreter family."""
     floor = Version(minimum)
     family = f"{floor.major}.{floor.minor}"
     refs = json.loads(

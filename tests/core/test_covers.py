@@ -1,5 +1,3 @@
-"""Cover previews are authored targets; activation never replays movement."""
-
 from datetime import UTC, date, datetime
 
 import pytest

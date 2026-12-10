@@ -1,5 +1,3 @@
-"""Authoritative program renames keep HA entry labels and uniqueness in sync."""
-
 import pytest
 import yaml
 from homeassistant.core import CoreState

@@ -1,5 +1,3 @@
-"""Optional authenticated reload client; no HA dependency or background process."""
-
 import json
 import logging
 from ipaddress import ip_address
@@ -64,5 +62,4 @@ def reload_file(url: str, entry_id: str, token_file: Path, *, timeout: float = 1
     result = document.get("service_response") if isinstance(document, dict) else None
     if not isinstance(result, dict) or not isinstance(result.get("valid"), bool):
         raise ValueError("Home Assistant returned no Occupied reload result")
-    # Tokens, source paths and server response bodies never appear in CLI output.
     return {key: result.get(key) for key in ("valid", "changed", "mode", "status")}

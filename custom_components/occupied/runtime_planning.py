@@ -1,5 +1,3 @@
-"""Bound live planning for overnight and relative steps."""
-
 import math
 from datetime import timedelta
 
@@ -58,7 +56,6 @@ def runtime_dates(program, today):
             end_high = high + duration.latest_duration
         else:
             end_low, end_high = timing_bounds(event.end, bounds)
-        # A recurring end may roll to the next local date for an overnight window.
         if not event.end.duration and not (event.end.relative_to and event.end.relative_to.step):
             end_high += DAY
         random_bounds[key] = end_low, end_high

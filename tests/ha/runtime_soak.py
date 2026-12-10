@@ -1,5 +1,3 @@
-"""Opt-in real-timer soak: pytest tests/ha/runtime_soak.py (floor and newest)."""
-
 import logging
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -108,7 +106,6 @@ async def test_sixty_days_of_late_timer_dispatch(hass, freezer, path, month, cap
         }
         finished = set()
         ticks = 0
-        # Drive internal refresh timers as well as the user-visible actions.
         while engine._queue and engine._queue[0].at < end:
             freezer.move_to(engine._queue[0].at + timedelta(milliseconds=1))
             async_fire_time_changed(hass, dt_util.utcnow())

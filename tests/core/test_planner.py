@@ -1,5 +1,3 @@
-"""Determinism, midnight/DST, and source-date scheduling."""
-
 from datetime import UTC, date, datetime, timedelta
 
 import pytest

@@ -1,5 +1,3 @@
-"""Native HA state predicates, with unresolved dependencies failing closed."""
-
 from collections.abc import Callable, Mapping
 from types import SimpleNamespace
 from typing import Any
@@ -12,7 +10,6 @@ from homeassistant.helpers import config_validation as cv
 
 
 def validate_conditions(conditions: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Limit native condition syntax to state predicates and Boolean composition."""
     validated = [cv.CONDITION_SCHEMA(item) for item in conditions]
 
     def check(item: Mapping[str, Any]) -> None:
@@ -31,8 +28,6 @@ def validate_conditions(conditions: list[dict[str, Any]]) -> list[dict[str, Any]
 
 
 class ActivationGate:
-    """Compile HA predicates once and check dependencies before Boolean evaluation."""
-
     def __init__(self, hass: HomeAssistant, conditions: list[dict[str, Any]]) -> None:
         self.hass = hass
         self.conditions = validate_conditions(conditions)
@@ -77,13 +72,11 @@ class ActivationGate:
         return passed, reason
 
     async def async_prepare(self) -> None:
-        """Build the checks through HA's own condition implementation."""
         self._checks = [
             await condition.async_from_config(self.hass, item) for item in self.conditions
         ]
 
     def evaluate(self, states=None) -> tuple[bool, str]:
-        """Missing dependencies also block a negated condition."""
         source = self.hass if states is None else SimpleNamespace(states=states)
         for entity_id in sorted(self.entities):
             state = source.states.get(entity_id)

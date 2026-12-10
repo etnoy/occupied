@@ -1,5 +1,3 @@
-"""Program replacement previews use the candidate's sources and isolated latches."""
-
 from copy import deepcopy
 
 import pytest

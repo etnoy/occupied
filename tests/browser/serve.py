@@ -1,5 +1,3 @@
-"""Serve the release ZIP in an isolated Home Assistant instance for browser tests."""
-
 import json
 import os
 import signal
@@ -17,7 +15,6 @@ port = int(os.environ.get("HA_BROWSER_PORT", "18123"))
 config = Path(tempfile.mkdtemp(prefix="ha-", dir=artifacts))
 with ZipFile(ROOT / "dist" / "occupied.zip") as archive:
     archive.extractall(config / "custom_components" / "occupied")
-# Prefer the extracted release over the editable checkout's namespace package.
 (config / "custom_components" / "__init__.py").touch()
 (config / "configuration.yaml").write_text(
     """homeassistant:
@@ -47,8 +44,6 @@ template:
         turn_off: []
 """.replace("server_port: 18123", f"server_port: {port}")
 )
-# Skip HA's location/analytics/integration recommendations, which otherwise add
-# unrelated internet services. The test creates its owner through HA onboarding.
 (config / ".storage").mkdir()
 (config / ".storage" / "onboarding").write_text(
     json.dumps(
@@ -60,8 +55,6 @@ template:
         }
     )
 )
-# Use HA's complete runtime: its frontend imports optional integrations that the
-# unit-test lock intentionally does not install. Pin the multi-architecture image.
 image = os.environ.get("HA_IMAGE")
 if not image:
     import yaml
@@ -70,7 +63,6 @@ if not image:
     matrix = workflow["jobs"]["matrix"]["strategy"]["matrix"]["include"][0]
     image = next(lane["image"] for lane in matrix["lanes"] if lane["role"] == "newest")
 container = f"occupied-browser-{uuid4().hex[:12]}"
-# Seed/read recovery storage through this disposable container, not host permissions.
 (artifacts / "active-container").write_text(container)
 command = [
     "docker",
@@ -98,7 +90,6 @@ command = [
 
 
 def stop(signum, _frame):
-    """Let Playwright's shutdown signal run the container cleanup below."""
     raise SystemExit(128 + signum)
 
 

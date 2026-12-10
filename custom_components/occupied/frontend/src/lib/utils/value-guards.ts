@@ -1,4 +1,3 @@
-// Representation checks are confined to reusable guards at HA/DOM boundaries.
 import type { JsonValue } from "../types.js";
 
 export function isString(value: unknown): value is string {
@@ -17,10 +16,6 @@ export function isObject(value: unknown): value is object {
   return value !== null && typeof value === "object";
 }
 
-/**
-Narrows JSON.parse output to an object. Parsed JSON only ever holds JSON
-values, so the object's members are JsonValue.
-*/
 export function isJsonObject(
   value: unknown,
 ): value is Record<string, JsonValue> {
