@@ -41,7 +41,7 @@ export default defineConfig({
     "unicorn/consistent-function-scoping": "off",
     // ESLint's newer Unicorn rule prefer-global-number-constants asks for the
     // opposite: NaN rather than Number.NaN.
-    "unicorn/prefer-number-properties": "off",
+    "unicorn/prefer-number-properties": ["error", { checkNaN: false }],
     // Matches ESLint: error callbacks name their argument `cause`.
     "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],
     // Assertions are allowed when a SAFETY comment justifies them, which
