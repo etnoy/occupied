@@ -32,7 +32,7 @@ mise format         # check the format
 ## Rules for contributions
 
 - Pull request titles must obey [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
-- The code has no comments. Write the reason for a decision that is not obvious in an architecture decision record (ADR) in [`docs/adr`](https://github.com/etnoy/occupied/tree/main/docs/adr). Write a shortcut as an issue.
+- The code has no comments. Names, types and tests must show what the code does. Write a shortcut as an issue.
 
 ## The documentation site
 

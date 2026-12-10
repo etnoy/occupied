@@ -10,7 +10,6 @@ This site is a [Docusaurus](https://docusaurus.io/) project in the `docs/` direc
 - The pages are Markdown files in `docs/docs/`.
 - The sidebar is in `docs/sidebars.ts`.
 - The theme is in `docs/src/css/custom.css`. It uses the colors and the font of the panel in Home Assistant.
-- The architecture decision records are in `docs/adr/`. They are not part of the site.
 
 ## Run the site on your computer
 
