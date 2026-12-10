@@ -23,7 +23,7 @@ DIRECTIVE = re.compile(r"#\s*(pylint:|type:|noqa|pragma|fmt:|ruff:|remove_when_f
 CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 STYLE_BLOCK = re.compile(r"<style\b[^>]*>(.*?)</style>", re.DOTALL)
 CONFIG_COMMENT = re.compile(r"^\s*/\*|(^|\s)//\s", re.MULTILINE)
-HINT = "Comments are banned (docs/adr/0001-decisions-live-in-adrs-not-comments.md)"
+HINT = "Comments are banned"
 
 
 def _python_files():
