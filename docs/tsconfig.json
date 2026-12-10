@@ -1,0 +1,8 @@
+{
+  "extends": "@docusaurus/tsconfig",
+  "compilerOptions": {
+    "baseUrl": null
+  },
+  "include": ["src", "*.ts"],
+  "exclude": [".docusaurus", "build", "node_modules"]
+}

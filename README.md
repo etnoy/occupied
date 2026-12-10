@@ -12,6 +12,8 @@ Your timers shouldn't be that predictable. Therefore, Occupied has built in supp
 
 Occupied is the spiritual successor of [Occusim](https://github.com/acockburn/occusim) which is no longer maintained.
 
+The full guide and the YAML reference are on the [documentation site](https://occupied-docs.jogenfors.workers.dev/).
+
 # Use cases
 
 * Make your home look occupied while you are away by turning lights on and off at varied times, activating scenes, or opening and closing covers.
@@ -20,7 +22,7 @@ Occupied is the spiritual successor of [Occusim](https://github.com/acockburn/oc
 
 # Requirements
 
-Occupied supports the last 18 monthly Home Assistant releases, currently 2025.5–2026.10. CI runs the Python suite on every supported monthly release and the complete browser suite on the oldest release, every six months after it, and the newest release. Earlier versions might work but are untested. See the [compatibility test policy](docs/compatibility.md) for historical CI dependency handling.
+Occupied supports the last 18 monthly Home Assistant releases, currently 2025.5–2026.10. CI runs the Python suite on every supported monthly release and the complete browser suite on the oldest release, every six months after it, and the newest release. Earlier versions might work but are untested. See the [compatibility test policy](https://occupied-docs.jogenfors.workers.dev/reference/compatibility) for historical CI dependency handling.
 
 # Installation
 
@@ -59,7 +61,7 @@ You can now create more steps and have those steps either be absolute in time, o
 
 *Dinner lights come on at a different time each evening, within a 30-minute window.*
 
-Use the **⋯** menu next to a light to add brightness, color, color temperature, or transition. Each light has independent properties. Remove a property with its **×** to leave that value unchanged when turning the light on or off. For mixed on/off states in one action or ordered action lists, use **Custom YAML**. See [Custom YAML actions](docs/schema.md#custom-yaml-action-editor).
+Use the **⋯** menu next to a light to add brightness, color, color temperature, or transition. Each light has independent properties. Remove a property with its **×** to leave that value unchanged when turning the light on or off. For mixed on/off states in one action or ordered action lists, use **Custom YAML**. See [Custom YAML actions](https://occupied-docs.jogenfors.workers.dev/yaml/actions#custom-yaml-action-editor).
 
 ## Create a Random Event
 
@@ -170,7 +172,7 @@ While we've put a lot of effort into the GUI, it is still very powerful to do pl
 
 Open **Settings** in the controller to edit the YAML directly or load a file, then choose **Save changes** to validate and apply it. If you are an agent wanting to edit Occupied settings, this is the way to do it!
 
-See the [YAML reference](docs/schema.md) and [example programs](examples/house.yaml) for more options.
+See the [YAML reference](https://occupied-docs.jogenfors.workers.dev/yaml) and [example programs](examples/house.yaml) for more options.
 
 ## Use a managed YAML file
 

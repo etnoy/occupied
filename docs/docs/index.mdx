@@ -1,0 +1,73 @@
+---
+sidebar_label: Introduction
+slug: /
+title: Occupied
+description: Occupied is an occupancy simulator for Home Assistant. It turns lights, covers and other devices on and off at times that change each day.
+---
+
+import DayPlan from "@site/src/components/DayPlan";
+
+# Occupied
+
+Occupied is an occupancy simulator for Home Assistant. It turns lights, covers and other devices on and off on a schedule, at times that change each day. Your home looks occupied when nobody is there.
+
+<DayPlan
+  label="An example day plan in Occupied"
+  rows={[
+    {
+      time: "05:30",
+      lamp: "on",
+      title: "Early morning lights",
+      summary: "Turn on · Kitchen window lights and 6 more",
+    },
+    {
+      time: "Sunrise",
+      sun: "rise",
+      detail: "+1h 25m to +1h 45m",
+      lamp: "off",
+      title: "Sunrise lights",
+      summary: "Turn off · Bedroom window lights and 22 more",
+    },
+    {
+      time: "Sunset",
+      sun: "set",
+      detail: "−1h 50m to −1h 20m",
+      lamp: "on",
+      title: "Sunset lights",
+      summary: "Turn on · Bedroom window lights and 16 more",
+    },
+    {
+      time: "18:00",
+      detail: "to 22:30",
+      lamp: "mixed",
+      title: "Kitchen visits",
+      summary: "2 to 4 times, 5 to 15 minutes each",
+    },
+    {
+      time: "23:00",
+      detail: "to 23:45",
+      lamp: "off",
+      title: "Bedtime",
+      summary: "Turn off · Living room lamps and 4 more",
+    },
+  ]}
+/>
+
+A timer that turns on the lights at 18:00 each day is easy to see from the street. A burglar can learn the pattern after 2 or 3 evenings. Occupied uses a random time in a window that you set. The lights come on at a different time each day.
+
+Occupied is the successor of [Occusim](https://github.com/acockburn/occusim). Occusim is not maintained.
+
+## What you can do with Occupied
+
+- Turn lights on and off at random times when you are away. Occupied can also activate scenes and open or close covers.
+- Schedule lights relative to sunrise and sunset, with a random window in place of a fixed time.
+- Let the schedule run only when the alarm is armed. When you arm the alarm, Occupied can also turn off lights that you forgot, for example in a bathroom without windows.
+
+You make the schedule in a panel in Home Assistant. You can also write the schedule in [YAML](yaml/index.md).
+
+## Where to start
+
+1. Make sure that your Home Assistant version is supported. Read [Requirements](install/requirements.md).
+2. [Install Occupied](install/installation.md).
+3. [Create your first step](usage/steps.md).
+4. [Preview the schedule](usage/preview.md) before you enable it.

@@ -39,3 +39,29 @@ run = [
   "ruff format custom_components tests scripts",
   "pnpm run format:fix",
 ]
+
+[tasks."docs:install"]
+description = "Install the docs site's Node dependencies"
+dir = "docs"
+run = "pnpm install --frozen-lockfile"
+
+[tasks."docs:dev"]
+description = "Start the docs site's dev server on http://localhost:3000"
+dir = "docs"
+depends = ["docs:install"]
+run = "pnpm start"
+
+[tasks."docs:build"]
+description = "Build the docs site into docs/build"
+dir = "docs"
+run = "pnpm run build"
+
+[tasks."docs:check"]
+description = "Check the docs site's formatting and types, build it and dry-run the deploy"
+dir = "docs"
+run = ["pnpm run format", "pnpm run typecheck", "pnpm run deploy:dry-run"]
+
+[tasks."docs:format"]
+description = "Format the docs site"
+dir = "docs"
+run = "pnpm run format:fix"
